@@ -10,26 +10,30 @@
      data-inspector-open="true" | "false"
      data-feedback-open="true" | "false"
      data-rev="<revId>"
-   - Drafting Sheet Visual Contract:
-     1. Warm architectural monochrome palette (Light & Dark) — zero blue
-        chrome, zero pastel card or badge fills, zero colored card top
-        borders.
-     2. Pinpoint semantic colors ONLY (--wb-ok, --wb-wait, --wb-stop) on
-        small status glyphs, SVG gate paths/dots, and compact markers.
+   - Drafting Sheet Visual Contract (Workbench v3):
+     1. Pure achromatic Black/White/Grey palette (Light & Dark) — zero warm
+        beige/taupe tints, zero blue chrome, zero pastel card or badge fills,
+        zero colored card top borders.
+     2. Option B1 Point-Color Structural Status Cues (--wb-ok, --wb-wait,
+        --wb-stop, --wb-neutral) on small status glyphs, node left accent
+        bars, segmented progress/coverage bars, crisp 1px badge borders,
+        3px verdict/decision left rules, and SVG gate paths/dots.
      3. Pure monochrome ink inversion for primary controls, active revision
         switchers, active filter chips, playing transport buttons, and
         active step balloons.
-     4. Square 1px ink-framed sheets (.wb-sheet) separated by warm grey
-        ground (--wb-ground) with 1px internal hairlines (--wb-rule), ruled
+     4. Square 1px ink-framed sheets (.wb-sheet) separated by neutral grey
+        ground (--wb-ground) with crisp internal hairlines (--wb-rule), ruled
         Title Blocks (.wb-tb), boxed section numbers (.wb-sno), 4-cluster
         monochrome summary strips (.wb-strip), 3-column sheet indexes
         (.wb-index-grid), monochrome segmented transport (.wb-tp), operations
-        step strips (.wb-step-strip), and 3-bar severity meters (.wb-sev-bars).
+        step strips (.wb-step-strip), 3-bar severity meters (.wb-sev-bars),
+        and exemplary Discussion decision matrices & cross-link chips.
      5. Always-fixed collapsible monochrome rail (>= 768px) sitting directly
         on --wb-ground + compact 44px topbar that scales cleanly to 320px.
-     6. ISO 128 semantic SVG wire grammar + 4-level luminance surface ladder
-        (>= 1.8:1 edge contrast in Light & Dark, zero SVG filter shadows).
-     7. VS Code Light+ / Dark+ syntax tokens (.tok-* / .wb-tok-*) and crisp
+     6. ISO 128 semantic SVG wire grammar + unmistakable 4-level achromatic
+        surface ladder (scoped strictly to shapes so SVG text is never
+        stroked; zero SVG filter shadows) + full-color official brand icons.
+     7. WCAG AA editorial color syntax tokens (.tok-* / .wb-tok-*) and crisp
         monochrome docked Inspector & Feedback drawers.
    ========================================================================== */
 
@@ -39,7 +43,7 @@
    Local Inter / Pretendard / JetBrains Mono or system UI and monospace
    stacks render cleanly with zero network requests. */
 
-/* ---- 2. Design Tokens (Light Default — Warm Architectural Paper) ---- */
+/* ---- 2. Design Tokens (Light Default — Pure Neutral Architectural Paper) ---- */
 :root {
   color-scheme: light;
 
@@ -55,55 +59,61 @@
   --wb-text-xl: 1.5rem;       /* 24px title block floor */
   --wb-text-2xl: 1.75rem;     /* 28px title block ceiling */
 
-  /* Warm Architectural Monochrome Palette */
-  --wb-ground: #ebebe9;
-  --wb-paper: #fbfbf9;
-  --wb-ink: #161616;
-  --wb-mid: #686865;
-  --wb-rule: #d4d4d1;
-  --wb-rule-ink: #161616;
-  --wb-band: #f0f0ec;
-  --wb-hl: #e4e4de;
+  /* Pure Achromatic Black/White/Grey Palette */
+  --wb-ground: #e5e5e5;
+  --wb-paper: #ffffff;
+  --wb-ink: #111111;
+  --wb-mid: #555555;
+  --wb-rule: #bdbdbd;
+  --wb-rule-ink: #111111;
+  --wb-band: #f4f4f4;
+  --wb-hl: #e2e2e2;
 
-  /* Surface, Ink & Hairline Aliases (100% Monochrome) */
+  /* Surface, Ink & Hairline Aliases (100% Pure Achromatic) */
   --wb-surface: var(--wb-paper);
   --wb-surface-elevated: #ffffff;
   --wb-surface-subtle: var(--wb-band);
-  --wb-surface-frosted: rgba(251, 251, 249, 0.92);
-  --wb-code-bg: #f6f6f3;
+  --wb-surface-frosted: rgba(255, 255, 255, 0.92);
+  --wb-code-bg: #ffffff;
 
-  --wb-ink-secondary: #3c3c39;
+  --wb-ink-secondary: #333333;
   --wb-ink-muted: var(--wb-mid);
-  --wb-ink-faint: #8a8a85;
+  --wb-ink-faint: #737373;
 
   --wb-border: var(--wb-rule);
   --wb-border-strong: var(--wb-rule-ink);
-  --wb-border-subtle: #e4e4e0;
+  --wb-border-subtle: #d4d4d4;
   --wb-hover-bg: var(--wb-hl);
-  --wb-active-bg: #dadad3;
-  --wb-backdrop: rgba(22, 22, 22, 0.36);
+  --wb-active-bg: #d6d6d6;
+  --wb-backdrop: rgba(17, 17, 17, 0.36);
 
-  /* Pinpoint Semantic Colors ONLY (never card/badge background fills) */
-  --wb-ok: #1b7a3c;
-  --wb-wait: #8f5b00;
-  --wb-stop: #b8281c;
-  --wb-neutral: var(--wb-mid);
+  /* Point-Color Structural Status Cues ONLY (Option B1 — never tinted card/row fills) */
+  --wb-ok: #166534;
+  --wb-wait: #9a5500;
+  --wb-stop: #b91c1c;
+  --wb-neutral: #525252;
 
-  /* SVG Surface Ladder (nested rounded diagram regions ONLY; >= 1.8:1 edge contrast) */
-  --wb-el-1: #e9e7e1;
-  --wb-el-2: #efeee9;
-  --wb-el-3: #f7f6f3;
+  /* SVG Nested Layer Ladder (pure neutral, unmistakable step separation) */
+  --wb-el-1: #c4c4c4;
+  --wb-el-2: #d8d8d8;
+  --wb-el-3: #ececec;
   --wb-el-4: #ffffff;
-  --wb-el-well: #f1f0ec;
+  --wb-el-well: #e6e6e6;
 
-  --wb-eg-1: #9a958a;
-  --wb-eg-2: #9a958a;
-  --wb-eg-3: #9a958a;
-  --wb-eg-4: #a09b90;
-  --wb-eg-line: #847f74;
+  --wb-eg-1: #555555;
+  --wb-eg-2: #444444;
+  --wb-eg-3: #333333;
+  --wb-eg-4: #181818;
+  --wb-eg-well: #666666;
+  --wb-eg-line: #333333;
+
+  /* SVG Semantic Wire Ink Tokens */
+  --wb-wire-cmd: #242424;
+  --wb-wire-meta: #333333;
+  --wb-wire-bound: #484848;
 
   /* Brand Sprite Optical Helpers */
-  --wb-brand-af-hub: #4a4848;
+  --wb-brand-af-hub: #484848;
   --wb-logo-ground: #ffffff;
   --af-hub: var(--wb-brand-af-hub);
   --logo-ground: var(--wb-logo-ground);
@@ -127,14 +137,14 @@
   /* Floating-Plane Shadows ONLY (drawers, modals, popovers, toasts; zero SVG filter shadows) */
   --wb-specular-rim: none;
   --wb-shadow-sm:
-    0 1px 2px rgba(22, 22, 22, 0.08),
-    0 2px 6px rgba(22, 22, 22, 0.06);
+    0 1px 2px rgba(17, 17, 17, 0.08),
+    0 2px 6px rgba(17, 17, 17, 0.06);
   --wb-shadow-md:
-    0 2px 4px rgba(22, 22, 22, 0.10),
-    0 10px 24px rgba(22, 22, 22, 0.10);
+    0 2px 4px rgba(17, 17, 17, 0.10),
+    0 10px 24px rgba(17, 17, 17, 0.10);
   --wb-shadow-lg:
-    0 4px 10px rgba(22, 22, 22, 0.12),
-    0 20px 44px rgba(22, 22, 22, 0.16);
+    0 4px 10px rgba(17, 17, 17, 0.12),
+    0 20px 44px rgba(17, 17, 17, 0.16);
 
   /* 4-Plane Depth Stack */
   --wb-z-base: 0;
@@ -160,15 +170,15 @@
   --wb-dur-med: 220ms;
   --wb-dur-slow: 320ms;
 
-  /* Monochrome Syntax Token Palette (code panes only — zero blue) */
-  --wb-tok-kw: #161616;
-  --wb-tok-str: #4a4a47;
-  --wb-tok-num: #323230;
-  --wb-tok-fn: #1f1f1e;
-  --wb-tok-type: #3f3f3c;
-  --wb-tok-com: #767672;
-  --wb-tok-op: #5a5a56;
-  --wb-tok-prop: #2b2b29;
+  /* Editorial Color Syntax Token Palette (WCAG AA >= 4.5:1 on #ffffff; code panes only) */
+  --wb-tok-kw: #6131a1;
+  --wb-tok-str: #8c3022;
+  --wb-tok-num: #075b77;
+  --wb-tok-fn: #704b00;
+  --wb-tok-type: #00665e;
+  --wb-tok-com: #626262;
+  --wb-tok-op: #242424;
+  --wb-tok-prop: #234f86;
 }
 
 @media (min-width: 1880px) {
@@ -177,56 +187,61 @@
   }
 }
 
-/* ---- Dark Mode — Warm Drafting Obsidian + Subtle Specular Top Rim ---- */
+/* ---- Dark Mode — Pure Achromatic Drafting Obsidian + Subtle Specular Top Rim ---- */
 :root[data-theme="dark"] {
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --wb-ground: #0c0c0c;
-  --wb-paper: #161616;
-  --wb-ink: #e9e9e6;
-  --wb-mid: #9d9d99;
-  --wb-rule: #30302e;
-  --wb-rule-ink: #e9e9e6;
-  --wb-band: #1e1e1d;
-  --wb-hl: #2c2c2a;
+  --wb-ground: #0a0a0a;
+  --wb-paper: #141414;
+  --wb-ink: #f2f2f2;
+  --wb-mid: #a0a0a0;
+  --wb-rule: #3a3a3a;
+  --wb-rule-ink: #d8d8d8;
+  --wb-band: #1c1c1c;
+  --wb-hl: #2a2a2a;
 
   --wb-surface: var(--wb-paper);
-  --wb-surface-elevated: #1c1c1b;
+  --wb-surface-elevated: #1c1c1c;
   --wb-surface-subtle: var(--wb-band);
-  --wb-surface-frosted: rgba(22, 22, 22, 0.92);
-  --wb-code-bg: #121211;
+  --wb-surface-frosted: rgba(20, 20, 20, 0.92);
+  --wb-code-bg: #181818;
 
-  --wb-ink-secondary: #c6c6c1;
+  --wb-ink-secondary: #cccccc;
   --wb-ink-muted: var(--wb-mid);
-  --wb-ink-faint: #757570;
+  --wb-ink-faint: #787878;
 
   --wb-border: var(--wb-rule);
   --wb-border-strong: var(--wb-rule-ink);
-  --wb-border-subtle: #252523;
+  --wb-border-subtle: #2c2c2c;
   --wb-hover-bg: var(--wb-hl);
-  --wb-active-bg: #363633;
+  --wb-active-bg: #363636;
   --wb-backdrop: rgba(0, 0, 0, 0.64);
 
-  /* Pinpoint Semantic Colors ONLY */
-  --wb-ok: #5cc983;
-  --wb-wait: #e2a740;
-  --wb-stop: #ff7c6e;
-  --wb-neutral: var(--wb-mid);
+  /* Point-Color Structural Status Cues ONLY (Dark) */
+  --wb-ok: #4ade80;
+  --wb-wait: #fbbf24;
+  --wb-stop: #f87171;
+  --wb-neutral: #a3a3a3;
 
-  /* SVG Surface Ladder (Dark; >= 1.8:1 edge contrast) */
-  --wb-el-1: #1c1c1b;
-  --wb-el-2: #222221;
-  --wb-el-3: #282826;
-  --wb-el-4: #34342f;
-  --wb-el-well: #2b2b28;
+  /* SVG Nested Layer Ladder (Dark — pure neutral, crisp separation) */
+  --wb-el-1: #1c1c1c;
+  --wb-el-2: #2c2c2c;
+  --wb-el-3: #404040;
+  --wb-el-4: #555555;
+  --wb-el-well: #222222;
 
-  --wb-eg-1: #504f4a;
-  --wb-eg-2: #595852;
-  --wb-eg-3: #63625b;
-  --wb-eg-4: #747269;
-  --wb-eg-line: #838076;
+  --wb-eg-1: #6b6b6b;
+  --wb-eg-2: #8a8a8a;
+  --wb-eg-3: #aaaaaa;
+  --wb-eg-4: #e0e0e0;
+  --wb-eg-well: #787878;
+  --wb-eg-line: #b8b8b8;
+
+  --wb-wire-cmd: #e0e0e0;
+  --wb-wire-meta: #c0c0c0;
+  --wb-wire-bound: #9c9c9c;
 
   --wb-brand-af-hub: #ffffff;
   --wb-logo-ground: #ffffff;
@@ -244,15 +259,15 @@
     0 8px 24px rgba(0, 0, 0, 0.65),
     0 24px 56px rgba(0, 0, 0, 0.55);
 
-  /* Monochrome Dark Syntax Token Palette (code panes only — zero blue) */
-  --wb-tok-kw: #f2f2ef;
-  --wb-tok-str: #c2c2bc;
-  --wb-tok-num: #d6d6d0;
-  --wb-tok-fn: #e9e9e6;
-  --wb-tok-type: #cfcfc9;
-  --wb-tok-com: #8a8a85;
-  --wb-tok-op: #a8a8a3;
-  --wb-tok-prop: #dcdcd7;
+  /* Editorial Color Syntax Token Palette (WCAG AA >= 4.5:1 on #181818; code panes only) */
+  --wb-tok-kw: #cfaaff;
+  --wb-tok-str: #f2aa91;
+  --wb-tok-num: #8bd5eb;
+  --wb-tok-fn: #e8cd82;
+  --wb-tok-type: #78d6c5;
+  --wb-tok-com: #adadad;
+  --wb-tok-op: #e0e0e0;
+  --wb-tok-prop: #9bc8ff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -261,48 +276,53 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 
-    --wb-ground: #0c0c0c;
-    --wb-paper: #161616;
-    --wb-ink: #e9e9e6;
-    --wb-mid: #9d9d99;
-    --wb-rule: #30302e;
-    --wb-rule-ink: #e9e9e6;
-    --wb-band: #1e1e1d;
-    --wb-hl: #2c2c2a;
+    --wb-ground: #0a0a0a;
+    --wb-paper: #141414;
+    --wb-ink: #f2f2f2;
+    --wb-mid: #a0a0a0;
+    --wb-rule: #3a3a3a;
+    --wb-rule-ink: #d8d8d8;
+    --wb-band: #1c1c1c;
+    --wb-hl: #2a2a2a;
 
     --wb-surface: var(--wb-paper);
-    --wb-surface-elevated: #1c1c1b;
+    --wb-surface-elevated: #1c1c1c;
     --wb-surface-subtle: var(--wb-band);
-    --wb-surface-frosted: rgba(22, 22, 22, 0.92);
-    --wb-code-bg: #121211;
+    --wb-surface-frosted: rgba(20, 20, 20, 0.92);
+    --wb-code-bg: #181818;
 
-    --wb-ink-secondary: #c6c6c1;
+    --wb-ink-secondary: #cccccc;
     --wb-ink-muted: var(--wb-mid);
-    --wb-ink-faint: #757570;
+    --wb-ink-faint: #787878;
 
     --wb-border: var(--wb-rule);
     --wb-border-strong: var(--wb-rule-ink);
-    --wb-border-subtle: #252523;
+    --wb-border-subtle: #2c2c2c;
     --wb-hover-bg: var(--wb-hl);
-    --wb-active-bg: #363633;
+    --wb-active-bg: #363636;
     --wb-backdrop: rgba(0, 0, 0, 0.64);
 
-    --wb-ok: #5cc983;
-    --wb-wait: #e2a740;
-    --wb-stop: #ff7c6e;
-    --wb-neutral: var(--wb-mid);
+    --wb-ok: #4ade80;
+    --wb-wait: #fbbf24;
+    --wb-stop: #f87171;
+    --wb-neutral: #a3a3a3;
 
-    --wb-el-1: #1c1c1b;
-    --wb-el-2: #222221;
-    --wb-el-3: #282826;
-    --wb-el-4: #34342f;
-    --wb-el-well: #2b2b28;
+    --wb-el-1: #1c1c1c;
+    --wb-el-2: #2c2c2c;
+    --wb-el-3: #404040;
+    --wb-el-4: #555555;
+    --wb-el-well: #222222;
 
-    --wb-eg-1: #504f4a;
-    --wb-eg-2: #595852;
-    --wb-eg-3: #63625b;
-    --wb-eg-4: #747269;
-    --wb-eg-line: #838076;
+    --wb-eg-1: #6b6b6b;
+    --wb-eg-2: #8a8a8a;
+    --wb-eg-3: #aaaaaa;
+    --wb-eg-4: #e0e0e0;
+    --wb-eg-well: #787878;
+    --wb-eg-line: #b8b8b8;
+
+    --wb-wire-cmd: #e0e0e0;
+    --wb-wire-meta: #c0c0c0;
+    --wb-wire-bound: #9c9c9c;
 
     --wb-brand-af-hub: #ffffff;
     --wb-logo-ground: #ffffff;
@@ -320,14 +340,14 @@
       0 8px 24px rgba(0, 0, 0, 0.65),
       0 24px 56px rgba(0, 0, 0, 0.55);
 
-    --wb-tok-kw: #f2f2ef;
-    --wb-tok-str: #c2c2bc;
-    --wb-tok-num: #d6d6d0;
-    --wb-tok-fn: #e9e9e6;
-    --wb-tok-type: #cfcfc9;
-    --wb-tok-com: #8a8a85;
-    --wb-tok-op: #a8a8a3;
-    --wb-tok-prop: #dcdcd7;
+    --wb-tok-kw: #cfaaff;
+    --wb-tok-str: #f2aa91;
+    --wb-tok-num: #8bd5eb;
+    --wb-tok-fn: #e8cd82;
+    --wb-tok-type: #78d6c5;
+    --wb-tok-com: #adadad;
+    --wb-tok-op: #e0e0e0;
+    --wb-tok-prop: #9bc8ff;
   }
 }
 
@@ -941,7 +961,7 @@ pre code {
   transition: opacity var(--wb-dur-med) var(--wb-ease-out), visibility var(--wb-dur-med) var(--wb-ease-out);
 }
 
-/* Main Stage on Warm Grey Drafting Ground */
+/* Main Stage on Neutral Grey Drafting Ground */
 .wb-stage {
   position: relative;
   z-index: var(--wb-z-base);
@@ -2937,8 +2957,8 @@ a.wb-strip-cell:hover,
   font-variant-numeric: tabular-nums;
 }
 
-/* Monochrome Drafting Syntax Tokens (weight + luminance hierarchy, zero blue) */
-.tok-kw, .wb-tok-kw { color: var(--wb-tok-kw); font-weight: 650; }
+/* Editorial Color Syntax Tokens (WCAG AA >= 4.5:1; code viewers only) */
+.tok-kw, .wb-tok-kw { color: var(--wb-tok-kw); font-weight: 600; }
 .tok-str, .wb-tok-str { color: var(--wb-tok-str); }
 .tok-num, .wb-tok-num { color: var(--wb-tok-num); font-weight: 550; }
 .tok-fn, .wb-tok-fn { color: var(--wb-tok-fn); font-weight: 550; }
@@ -2946,10 +2966,10 @@ a.wb-strip-cell:hover,
 .tok-com, .wb-tok-com { color: var(--wb-tok-com); font-style: italic; }
 .tok-op, .wb-tok-op { color: var(--wb-tok-op); }
 .tok-prop, .wb-tok-prop { color: var(--wb-tok-prop); }
-.wb-tok-tag { color: var(--wb-tok-kw); font-weight: 650; }
+.wb-tok-tag { color: var(--wb-tok-kw); font-weight: 600; }
 .wb-tok-attr { color: var(--wb-tok-prop); }
 
-/* Asset Specimen Grid & Neutral Switchable Grounds */
+/* Asset Specimen Grid & Pure Neutral Switchable Grounds */
 .wb-specimen-grid {
   display: flex;
   flex-direction: column;
@@ -2976,85 +2996,91 @@ a.wb-strip-cell:hover,
 
 .wb-ground-light,
 .wb-ground-checker {
-  --wb-paper: #fbfbf9;
-  --wb-band: #f0f0ec;
-  --wb-ink: #161616;
-  --wb-ink-secondary: #3c3c39;
-  --wb-mid: #686865;
-  --wb-rule: #d4d4d1;
-  --wb-rule-ink: #161616;
-  --wb-el-1: #e9e7e1;
-  --wb-el-2: #efeee9;
-  --wb-el-3: #f7f6f3;
+  --wb-paper: #ffffff;
+  --wb-band: #f4f4f4;
+  --wb-ink: #111111;
+  --wb-ink-secondary: #333333;
+  --wb-mid: #555555;
+  --wb-rule: #bdbdbd;
+  --wb-rule-ink: #111111;
+  --wb-el-1: #c4c4c4;
+  --wb-el-2: #d8d8d8;
+  --wb-el-3: #ececec;
   --wb-el-4: #ffffff;
-  --wb-eg-1: #9a958a;
-  --wb-eg-2: #9a958a;
-  --wb-eg-3: #9a958a;
-  --wb-eg-4: #a09b90;
-  --wb-ok: #1b7a3c;
-  --wb-wait: #8f5b00;
-  --wb-stop: #b8281c;
+  --wb-el-well: #e6e6e6;
+  --wb-eg-1: #555555;
+  --wb-eg-2: #444444;
+  --wb-eg-3: #333333;
+  --wb-eg-4: #181818;
+  --wb-eg-well: #666666;
+  --wb-ok: #166534;
+  --wb-wait: #9a5500;
+  --wb-stop: #b91c1c;
+  --wb-neutral: #525252;
 }
 
 .wb-ground-light {
-  background-color: #fbfbf9;
-  color: #161616;
+  background-color: #ffffff;
+  color: #111111;
 }
 
 .wb-ground-dark {
-  --wb-paper: #161616;
-  --wb-band: #1e1e1d;
-  --wb-ink: #e9e9e6;
-  --wb-ink-secondary: #c6c6c1;
-  --wb-mid: #9d9d99;
-  --wb-rule: #30302e;
-  --wb-rule-ink: #e9e9e6;
-  --wb-el-1: #1c1c1b;
-  --wb-el-2: #222221;
-  --wb-el-3: #282826;
-  --wb-el-4: #34342f;
-  --wb-eg-1: #504f4a;
-  --wb-eg-2: #595852;
-  --wb-eg-3: #63625b;
-  --wb-eg-4: #747269;
-  --wb-ok: #5cc983;
-  --wb-wait: #e2a740;
-  --wb-stop: #ff7c6e;
-  background-color: #161616;
-  color: #e9e9e6;
+  --wb-paper: #141414;
+  --wb-band: #1c1c1c;
+  --wb-ink: #f2f2f2;
+  --wb-ink-secondary: #cccccc;
+  --wb-mid: #a0a0a0;
+  --wb-rule: #3a3a3a;
+  --wb-rule-ink: #d8d8d8;
+  --wb-el-1: #1c1c1c;
+  --wb-el-2: #2c2c2c;
+  --wb-el-3: #404040;
+  --wb-el-4: #555555;
+  --wb-el-well: #222222;
+  --wb-eg-1: #6b6b6b;
+  --wb-eg-2: #8a8a8a;
+  --wb-eg-3: #aaaaaa;
+  --wb-eg-4: #e0e0e0;
+  --wb-eg-well: #787878;
+  --wb-ok: #4ade80;
+  --wb-wait: #fbbf24;
+  --wb-stop: #f87171;
+  --wb-neutral: #a3a3a3;
+  background-color: #141414;
+  color: #f2f2f2;
 }
 
 .wb-ground-checker {
-  background-color: #efeee9;
+  background-color: #eaeaea;
   background-image:
-    linear-gradient(45deg, rgba(22, 22, 22, 0.08) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(22, 22, 22, 0.08) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(22, 22, 22, 0.08) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(22, 22, 22, 0.08) 75%);
+    linear-gradient(45deg, rgba(17, 17, 17, 0.08) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(17, 17, 17, 0.08) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(17, 17, 17, 0.08) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(17, 17, 17, 0.08) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-  color: #161616;
+  color: #111111;
 }
 
 :root[data-theme="dark"] .wb-ground-checker {
-  background-color: #1e1e1d;
+  background-color: #1c1c1c;
   background-image:
     linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
     linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
     linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%),
     linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%);
-  color: #e9e9e6;
+  color: #f2f2f2;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .wb-ground-checker {
-    background-color: #1e1e1d;
+    background-color: #1c1c1c;
     background-image:
       linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
       linear-gradient(-45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
       linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%),
       linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.07) 75%);
-    color: #e9e9e6;
+    color: #f2f2f2;
   }
 }
 
@@ -3159,43 +3185,75 @@ table.wb-ledger-table {
   background: var(--wb-hl);
 }
 
-/* ---- 9. Brand Icon Optical Treatment ---- */
+/* ---- 9. Official Brand Icons (Always Full Color Everywhere) ---- */
 .wb-brand-icon {
   display: inline-block;
   flex: none;
-  filter: grayscale(1) opacity(0.72);
-  transition:
-    filter var(--wb-dur-med) var(--wb-ease-out),
-    opacity var(--wb-dur-med) var(--wb-ease-out);
-}
-
-.wb-brand-icon:hover,
-.wb-brand-icon-color,
-.wb-tile .wb-brand-icon,
-.wb-svg .wb-brand-icon,
-.wb-diagram-svg .wb-brand-icon,
-.wb-active .wb-brand-icon,
-.wb-selected .wb-brand-icon,
-.is-active .wb-brand-icon,
-.is-selected .wb-brand-icon,
-.wb-node:hover .wb-brand-icon,
-.wb-node:focus-visible .wb-brand-icon,
-.wb-node-active .wb-brand-icon,
-.wb-diagram-node:hover .wb-brand-icon,
-.wb-diagram-node:focus-visible .wb-brand-icon,
-.wb-diagram-node.is-selected .wb-brand-icon,
-.wb-diagram-node.is-step-active .wb-brand-icon,
-[data-wb-target]:hover .wb-brand-icon,
-[data-wb-target]:focus-visible .wb-brand-icon,
-[data-wb-target].wb-selected .wb-brand-icon,
-[data-wb-target].is-selected .wb-brand-icon,
-[aria-pressed="true"] .wb-brand-icon,
-[aria-current="page"] .wb-brand-icon {
   filter: none;
   opacity: 1;
 }
 
-/* ---- 10. Technical SVG Diagram Grammar (ISO 128 + 4-Step Luminance Ladder) ---- */
+.wb-brand-icon-color {
+  filter: none;
+  opacity: 1;
+}
+
+.wb-brand-icon-inline,
+.wb-icon.wb-brand-icon-inline {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-right: 6px;
+  vertical-align: -3px;
+  filter: none;
+  opacity: 1;
+}
+
+.wb-index-brand-strip,
+.wb-index-brand-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wb-decision-option-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wb-verdict-title-wrap {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wb-index-brand-strip .wb-brand-icon-inline,
+.wb-index-brand-strip .wb-icon.wb-brand-icon-inline,
+.wb-index-brand-icons .wb-brand-icon-inline,
+.wb-index-brand-icons .wb-icon.wb-brand-icon-inline,
+.wb-decision-option-title-wrap .wb-brand-icon-inline,
+.wb-decision-option-title-wrap .wb-icon.wb-brand-icon-inline {
+  margin-right: 0;
+}
+
+.wb-verdict-title-wrap .wb-brand-icon-inline,
+.wb-verdict-title-wrap .wb-icon.wb-brand-icon-inline {
+  margin-right: 0;
+  margin-top: 2px;
+}
+
+.wb-brand-icon-inline.is-lg,
+.wb-icon.wb-brand-icon-inline.is-lg {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3.5px;
+}
+
+/* ---- 10. Technical SVG Diagram Grammar (ISO 128 + 4-Step Neutral Ladder) ---- */
 .wb-svg {
   display: block;
   width: 100%;
@@ -3208,6 +3266,16 @@ table.wb-ledger-table {
 .wb-svg text {
   fill: var(--wb-ink);
   font-family: var(--wb-font-sans);
+}
+
+/* Unconditional SVG text reset: SVG labels NEVER inherit shape strokes */
+.wb-svg text,
+.wb-svg tspan,
+.wb-diagram-svg text,
+.wb-diagram-svg tspan {
+  stroke: none;
+  stroke-width: 0;
+  paint-order: normal;
 }
 
 .wb-svg .wb-svg-mono {
@@ -3234,9 +3302,9 @@ table.wb-ledger-table {
 }
 
 .wb-node-box {
-  fill: var(--wb-paper);
-  stroke: var(--wb-ink);
-  stroke-width: 1.2;
+  fill: var(--wb-el-4);
+  stroke: var(--wb-eg-4);
+  stroke-width: 1.45;
   rx: var(--wb-r-p);
   ry: var(--wb-r-p);
   transition:
@@ -3245,73 +3313,67 @@ table.wb-ledger-table {
     fill var(--wb-dur-fast) var(--wb-ease-out);
 }
 
-/* Luminance-Stepped Rounded Diagram Surface Planes ONLY (zero SVG filter shadows) */
-.wb-el-1 {
+/* Luminance-Stepped Rounded Diagram Surface Planes — STRICTLY SCOPED TO SHAPES ONLY (never <g>) */
+rect.wb-el-1,
+.wb-container-rect.wb-el-1,
+.wb-node-rect.wb-el-1,
+.wb-node-box.wb-el-1 {
   fill: var(--wb-el-1);
   stroke: var(--wb-eg-1);
-  stroke-width: 1;
+  stroke-width: 1.25;
   rx: var(--wb-r-1);
   ry: var(--wb-r-1);
 }
 
-.wb-el-2 {
+rect.wb-el-2,
+.wb-container-rect.wb-el-2,
+.wb-node-rect.wb-el-2,
+.wb-node-box.wb-el-2 {
   fill: var(--wb-el-2);
   stroke: var(--wb-eg-2);
-  stroke-width: 1;
+  stroke-width: 1.25;
   rx: var(--wb-r-2);
   ry: var(--wb-r-2);
 }
 
-.wb-el-3 {
+rect.wb-el-3,
+.wb-container-rect.wb-el-3,
+.wb-node-rect.wb-el-3,
+.wb-node-box.wb-el-3 {
   fill: var(--wb-el-3);
   stroke: var(--wb-eg-3);
-  stroke-width: 1;
+  stroke-width: 1.25;
   rx: var(--wb-r-3);
   ry: var(--wb-r-3);
 }
 
-.wb-el-4 {
+rect.wb-el-4,
+.wb-container-rect.wb-el-4,
+.wb-node-rect.wb-el-4,
+.wb-node-box.wb-el-4 {
   fill: var(--wb-el-4);
   stroke: var(--wb-eg-4);
-  stroke-width: 1;
+  stroke-width: 1.45;
   rx: var(--wb-r-4);
   ry: var(--wb-r-4);
 }
 
-.wb-el-well {
+rect.wb-el-well,
+.wb-node-box.wb-el-well {
   fill: var(--wb-el-well);
   stroke: none;
   rx: var(--wb-r-w);
   ry: var(--wb-r-w);
 }
 
-.wb-el-x {
+rect.wb-el-x,
+path.wb-el-x {
   fill: none;
   stroke: var(--wb-eg-line);
   stroke-width: 1.5;
   stroke-linejoin: round;
   rx: var(--wb-r-2);
   ry: var(--wb-r-2);
-}
-
-.wb-node-box.wb-el-1 {
-  fill: var(--wb-el-1);
-  stroke: var(--wb-eg-1);
-}
-
-.wb-node-box.wb-el-2 {
-  fill: var(--wb-el-2);
-  stroke: var(--wb-eg-2);
-}
-
-.wb-node-box.wb-el-3 {
-  fill: var(--wb-el-3);
-  stroke: var(--wb-eg-3);
-}
-
-.wb-node-box.wb-el-4 {
-  fill: var(--wb-el-4);
-  stroke: var(--wb-eg-4);
 }
 
 .wb-node:hover .wb-node-box,
@@ -3329,17 +3391,23 @@ table.wb-ledger-table {
   fill: var(--wb-hl);
 }
 
+/* Legible step playback dimming (labels stay crisp and readable) */
 .wb-node-quiet,
 .wb-diagram-node.is-step-dimmed,
-.wb-edge-path.is-step-dimmed {
-  opacity: 0.28;
+.wb-diagram-node.is-dimmed {
+  opacity: 0.62;
+}
+
+.wb-edge-path.is-step-dimmed,
+.wb-edge-path.is-dimmed {
+  opacity: 0.45;
 }
 
 /* Numbered Step Balloons (.wb-bl) — Inverted Ink when Active */
 .wb-bl circle {
   fill: var(--wb-paper);
   stroke: var(--wb-ink);
-  stroke-width: 1.2;
+  stroke-width: 1.25;
   transition: fill var(--wb-dur-fast) var(--wb-ease-out);
 }
 
@@ -3365,27 +3433,27 @@ table.wb-ledger-table {
   fill: var(--wb-paper);
 }
 
-/* ISO 128 Semantic Wire Grammar + Pinpoint Gate Paths */
+/* ISO 128 Semantic Wire Grammar + Darker Crisp Connectors + Pinpoint Gate Paths */
 .wb-edge-data {
   fill: none;
   stroke: var(--wb-ink);
-  stroke-width: 2.4;
+  stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .wb-edge-cmd {
   fill: none;
-  stroke: var(--wb-ink);
-  stroke-width: 1.15;
+  stroke: var(--wb-wire-cmd);
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .wb-edge-meta {
   fill: none;
-  stroke: var(--wb-ink);
-  stroke-width: 1.15;
+  stroke: var(--wb-wire-meta);
+  stroke-width: 1.4;
   stroke-dasharray: 6 4;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -3393,7 +3461,7 @@ table.wb-ledger-table {
 
 .wb-edge-mount {
   fill: none;
-  stroke: var(--wb-ink);
+  stroke: var(--wb-wire-cmd);
   stroke-width: 1.6;
   stroke-dasharray: 0.1 4.4;
   stroke-linecap: round;
@@ -3401,9 +3469,9 @@ table.wb-ledger-table {
 
 .wb-edge-bound {
   fill: none;
-  stroke: var(--wb-mid);
-  stroke-width: 1.1;
-  stroke-dasharray: 16 4 2 4;
+  stroke: var(--wb-wire-bound);
+  stroke-width: 1.35;
+  stroke-dasharray: 8 4 2 4;
   stroke-linejoin: round;
 }
 
@@ -4059,7 +4127,7 @@ table.wb-ledger-table {
 .wb-container-rect {
   fill: var(--wb-el-1);
   stroke: var(--wb-eg-1);
-  stroke-width: 1;
+  stroke-width: 1.25;
 }
 
 .wb-container-label {
@@ -4083,38 +4151,72 @@ table.wb-ledger-table {
 }
 
 .wb-node-rect {
-  fill: var(--wb-paper);
-  stroke: var(--wb-ink);
-  stroke-width: 1.2;
+  fill: var(--wb-el-4);
+  stroke: var(--wb-eg-4);
+  stroke-width: 1.45;
   transition:
     stroke var(--wb-dur-fast) var(--wb-ease-out),
     stroke-width var(--wb-dur-fast) var(--wb-ease-out),
     fill var(--wb-dur-fast) var(--wb-ease-out);
 }
 
-/* Explicit 4-step SVG luminance depth overrides */
+/* Explicit 4-step SVG luminance depth overrides (crisp dark borders) */
 .wb-container-rect.wb-el-1,
 .wb-node-rect.wb-el-1 {
   fill: var(--wb-el-1);
   stroke: var(--wb-eg-1);
+  stroke-width: 1.25;
 }
 
 .wb-container-rect.wb-el-2,
 .wb-node-rect.wb-el-2 {
   fill: var(--wb-el-2);
   stroke: var(--wb-eg-2);
+  stroke-width: 1.25;
 }
 
 .wb-container-rect.wb-el-3,
 .wb-node-rect.wb-el-3 {
   fill: var(--wb-el-3);
   stroke: var(--wb-eg-3);
+  stroke-width: 1.25;
 }
 
 .wb-container-rect.wb-el-4,
 .wb-node-rect.wb-el-4 {
   fill: var(--wb-el-4);
   stroke: var(--wb-eg-4);
+  stroke-width: 1.45;
+}
+
+/* SVG Node Left Status Accent Bar (Option B1 — pure neutral node + point-color left bar) */
+.wb-node-status-bar {
+  fill: var(--wb-neutral);
+  stroke: none;
+}
+
+.wb-node-status-bar.wb-status-ok,
+.wb-diagram-node.wb-status-ok .wb-node-status-bar {
+  fill: var(--wb-ok);
+}
+
+.wb-node-status-bar.wb-status-wait,
+.wb-diagram-node.wb-status-wait .wb-node-status-bar {
+  fill: var(--wb-wait);
+}
+
+.wb-node-status-bar.wb-status-stop,
+.wb-diagram-node.wb-status-stop .wb-node-status-bar {
+  fill: var(--wb-stop);
+}
+
+.wb-node-status-bar.wb-status-neutral,
+.wb-diagram-node.wb-status-neutral .wb-node-status-bar {
+  fill: var(--wb-neutral);
+}
+
+.wb-diagram-node.wb-status-neutral .wb-node-rect {
+  stroke-dasharray: 5 3;
 }
 
 /* Monochrome Ink Focus & Selection on SVG Nodes (Zero Blue) */
@@ -4147,8 +4249,8 @@ table.wb-ledger-table {
 
 .wb-node-chip-bg {
   fill: var(--wb-el-well);
-  stroke: var(--wb-eg-2);
-  stroke-width: 0.85;
+  stroke: var(--wb-eg-well);
+  stroke-width: 0.9;
 }
 
 .wb-node-chip-text {
@@ -4160,7 +4262,7 @@ table.wb-ledger-table {
 .wb-wire-label-bg {
   fill: var(--wb-paper);
   stroke: var(--wb-rule);
-  stroke-width: 0.75;
+  stroke-width: 1;
 }
 
 .wb-wire-label {
@@ -4419,21 +4521,50 @@ table.wb-ledger-table {
 }
 
 .wb-progress-track {
+  display: flex;
+  align-items: stretch;
   flex: none;
   width: 100%;
-  height: 6px;
+  height: 7px;
   border-radius: 0;
-  background: var(--wb-band);
+  background: #e5e5e5;
   border: 1px solid var(--wb-rule);
   overflow: hidden;
 }
 
-.wb-progress-fill {
+:root[data-theme="dark"] .wb-progress-track {
+  background: #2a2a2a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .wb-progress-track {
+    background: #2a2a2a;
+  }
+}
+
+.wb-progress-fill,
+.wb-progress-seg {
   height: 100%;
   border: 0;
   border-radius: 0;
   background: var(--wb-ink);
   transition: width var(--wb-dur-med) var(--wb-ease-out);
+}
+
+.wb-progress-seg-ok {
+  background: var(--wb-ok);
+}
+
+.wb-progress-seg-wait {
+  background: var(--wb-wait);
+}
+
+.wb-progress-seg-stop {
+  background: var(--wb-stop);
+}
+
+.wb-progress-seg-neutral {
+  background: transparent;
 }
 
 .wb-dag-lower {
@@ -4729,12 +4860,40 @@ tr.wb-ontology-row {
   gap: 6px;
 }
 
-/* Verdicts & Prose Diffs */
+/* Verdicts & Prose Diffs (Option B1: 3px semantic left rule on neutral paper) */
 .wb-verdict-grid,
 .wb-prose-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 14px;
+}
+
+.wb-verdict-card {
+  background: var(--wb-paper);
+  border-left: 3px solid var(--wb-rule-ink);
+}
+
+.wb-verdict-card.wb-status-ok,
+.wb-verdict-card.is-accept,
+.wb-verdict-card[data-verdict="accept"],
+.wb-verdict-card:has(.wb-verdict-badges .wb-status-ok) {
+  border-left: 3px solid var(--wb-ok);
+}
+
+.wb-verdict-card.wb-status-wait,
+.wb-verdict-card.is-revise,
+.wb-verdict-card.is-stale,
+.wb-verdict-card[data-verdict="revise"],
+.wb-verdict-card[data-verdict="stale-needs-rerun"],
+.wb-verdict-card:has(.wb-verdict-badges .wb-status-wait) {
+  border-left: 3px solid var(--wb-wait);
+}
+
+.wb-verdict-card.wb-status-stop,
+.wb-verdict-card.is-reject,
+.wb-verdict-card[data-verdict="reject"],
+.wb-verdict-card:has(.wb-verdict-badges .wb-status-stop) {
+  border-left: 3px solid var(--wb-stop);
 }
 
 .wb-verdict-badges {
@@ -5061,14 +5220,14 @@ tr.wb-ontology-row {
   color: var(--wb-mid);
 }
 
-/* Compact badges, chips, pills, and headings: paper ground + 1px hairline + pinpoint dot */
+/* Compact badges, chips, pills, and headings: neutral paper ground + crisp 1px semantic border (Option B1) */
 .wb-badge.wb-status-ok,
 .wb-chip.wb-status-ok,
 .wb-metric-pill.wb-status-ok,
 .wb-tradeoff-heading.wb-status-ok {
   background: var(--wb-paper);
-  border: 1px solid var(--wb-rule);
-  color: var(--wb-ink);
+  border: 1px solid var(--wb-ok);
+  color: var(--wb-ok);
 }
 
 .wb-badge.wb-status-wait,
@@ -5076,7 +5235,7 @@ tr.wb-ontology-row {
 .wb-metric-pill.wb-status-wait,
 .wb-tradeoff-heading.wb-status-wait {
   background: var(--wb-paper);
-  border: 1px solid var(--wb-rule);
+  border: 1px solid var(--wb-wait);
   color: var(--wb-wait);
 }
 
@@ -5085,7 +5244,7 @@ tr.wb-ontology-row {
 .wb-metric-pill.wb-status-stop,
 .wb-tradeoff-heading.wb-status-stop {
   background: var(--wb-paper);
-  border: 1px solid var(--wb-rule);
+  border: 1px solid var(--wb-stop);
   color: var(--wb-stop);
 }
 
@@ -5094,8 +5253,8 @@ tr.wb-ontology-row {
 .wb-metric-pill.wb-status-neutral,
 .wb-tradeoff-heading.wb-status-neutral {
   background: var(--wb-paper);
-  border: 1px solid var(--wb-rule);
-  color: var(--wb-mid);
+  border: 1px dashed var(--wb-neutral);
+  color: var(--wb-neutral);
 }
 
 .wb-badge.wb-status-ok:not(:has(svg, .wb-status-dot))::before,
@@ -5176,12 +5335,32 @@ tr.wb-ontology-row {
   color: var(--wb-ink);
 }
 
-/* Thin progress track fill (100% pure monochrome ink — never colored bars) */
+/* Plan segmented progress track fills (Option B1 point-color structural cues) */
 .wb-progress-fill.wb-status-ok,
+.wb-progress-seg.wb-status-ok,
+.wb-progress-seg-ok {
+  background: var(--wb-ok);
+  border: 0;
+}
+
 .wb-progress-fill.wb-status-wait,
+.wb-progress-seg.wb-status-wait,
+.wb-progress-seg-wait {
+  background: var(--wb-wait);
+  border: 0;
+}
+
 .wb-progress-fill.wb-status-stop,
-.wb-progress-fill.wb-status-neutral {
-  background: var(--wb-ink);
+.wb-progress-seg.wb-status-stop,
+.wb-progress-seg-stop {
+  background: var(--wb-stop);
+  border: 0;
+}
+
+.wb-progress-fill.wb-status-neutral,
+.wb-progress-seg.wb-status-neutral,
+.wb-progress-seg-neutral {
+  background: transparent;
   border: 0;
 }
 
@@ -5676,7 +5855,23 @@ tr.wb-ontology-row {
 }
 
 .wb-status-inline > .wb-badge {
-  border-color: var(--wb-rule);
+  background: var(--wb-paper);
+}
+
+.wb-status-inline > .wb-badge.wb-status-ok {
+  border-color: var(--wb-ok);
+}
+
+.wb-status-inline > .wb-badge.wb-status-wait {
+  border-color: var(--wb-wait);
+}
+
+.wb-status-inline > .wb-badge.wb-status-stop {
+  border-color: var(--wb-stop);
+}
+
+.wb-status-inline > .wb-badge.wb-status-neutral {
+  border: 1px dashed var(--wb-neutral);
 }
 
 .wb-status-inline > .wb-badge::before {
@@ -6086,27 +6281,45 @@ tr.wb-ontology-row {
 .wb-svg-bar-track {
   fill: var(--wb-band);
   stroke: var(--wb-rule);
-  stroke-width: 0.75;
+  stroke-width: 0.9;
+}
+
+.wb-svg-bar-track.is-not-run,
+.wb-svg-bar-track.is-neutral,
+.wb-svg-bar-track.wb-status-neutral {
+  fill: none;
+  stroke: var(--wb-neutral);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
 }
 
 .wb-svg-bar-fill {
   fill: var(--wb-ink);
 }
 
+/* Results Coverage Pipeline Volume Bars (Option B1 point-color fills) */
+.wb-svg-bar-fill.is-ok,
 .wb-svg-bar-fill.wb-status-ok {
-  fill: var(--wb-ink);
+  fill: var(--wb-ok);
 }
 
+.wb-svg-bar-fill.is-wait,
 .wb-svg-bar-fill.wb-status-wait {
-  fill: var(--wb-mid);
+  fill: var(--wb-wait);
 }
 
+.wb-svg-bar-fill.is-stop,
 .wb-svg-bar-fill.wb-status-stop {
-  fill: var(--wb-ink);
+  fill: var(--wb-stop);
 }
 
+.wb-svg-bar-fill.is-not-run,
+.wb-svg-bar-fill.is-neutral,
 .wb-svg-bar-fill.wb-status-neutral {
-  fill: var(--wb-mid);
+  fill: none;
+  stroke: var(--wb-neutral);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
 }
 
 .wb-svg-bar-label {
@@ -6120,49 +6333,49 @@ tr.wb-ontology-row {
 .wb-svg-seg-track {
   fill: var(--wb-band);
   stroke: var(--wb-rule);
-  stroke-width: 0.75;
+  stroke-width: 0.9;
 }
 
-/* Pure Monochrome Stacked Bar Segments (zero semantic color fills) */
+/* Pure Achromatic Stacked Bar Segments */
 .wb-svg-seg.wb-seg-ink,
 .wb-svg-seg.wb-seg-stop {
   fill: var(--wb-ink);
 }
 
 .wb-svg-seg.wb-seg-dark {
-  fill: #4f4f4c;
+  fill: #4a4a4a;
 }
 
 .wb-svg-seg.wb-seg-mid,
 .wb-svg-seg.wb-seg-wait {
-  fill: #84847f;
+  fill: #7c7c7c;
 }
 
 .wb-svg-seg.wb-seg-light,
 .wb-svg-seg.wb-seg-ok {
-  fill: #bdbdb7;
+  fill: #b8b8b8;
 }
 
 .wb-svg-seg.wb-seg-pale {
-  fill: #e5e5e0;
+  fill: #e4e4e4;
 }
 
 :root[data-theme="dark"] .wb-svg-seg.wb-seg-dark {
-  fill: #a8a8a2;
+  fill: #a8a8a8;
 }
 
 :root[data-theme="dark"] .wb-svg-seg.wb-seg-mid,
 :root[data-theme="dark"] .wb-svg-seg.wb-seg-wait {
-  fill: #767670;
+  fill: #767676;
 }
 
 :root[data-theme="dark"] .wb-svg-seg.wb-seg-light,
 :root[data-theme="dark"] .wb-svg-seg.wb-seg-ok {
-  fill: #4c4c48;
+  fill: #4a4a4a;
 }
 
 :root[data-theme="dark"] .wb-svg-seg.wb-seg-pale {
-  fill: #2c2c29;
+  fill: #2a2a2a;
 }
 
 .wb-svg-seg-text {
@@ -6193,21 +6406,21 @@ tr.wb-ontology-row {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .wb-svg-seg.wb-seg-dark {
-    fill: #a8a8a2;
+    fill: #a8a8a8;
   }
 
   :root:not([data-theme="light"]) .wb-svg-seg.wb-seg-mid,
   :root:not([data-theme="light"]) .wb-svg-seg.wb-seg-wait {
-    fill: #767670;
+    fill: #767676;
   }
 
   :root:not([data-theme="light"]) .wb-svg-seg.wb-seg-light,
   :root:not([data-theme="light"]) .wb-svg-seg.wb-seg-ok {
-    fill: #4c4c48;
+    fill: #4a4a4a;
   }
 
   :root:not([data-theme="light"]) .wb-svg-seg.wb-seg-pale {
-    fill: #2c2c29;
+    fill: #2a2a2a;
   }
 
   :root:not([data-theme="light"]) .wb-svg-seg-text.wb-seg-text-dark {
@@ -6277,6 +6490,296 @@ tr.wb-ontology-row {
 
 .wb-dag-matrix-wrap {
   margin-top: 2px;
+}
+
+/* ---- 12d. Workbench v3 Discussion & Design <-> Discussion Cross-Link Components ---- */
+
+/* Outcome / Question Banner (neutral band + 3px semantic left rule) */
+.wb-decision-outcome-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--wb-rule);
+  border-left: 3px solid var(--wb-rule-ink);
+  border-radius: 0;
+  background: var(--wb-band);
+  color: var(--wb-ink);
+}
+
+.wb-decision-outcome-banner.is-locked {
+  border-left: 3px solid var(--wb-ok);
+}
+
+.wb-decision-outcome-banner.is-open {
+  border-left: 3px solid var(--wb-wait);
+}
+
+.wb-decision-outcome-banner.is-overturned {
+  border-left: 3px dashed var(--wb-neutral);
+}
+
+.wb-decision-outcome-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.wb-decision-outcome-title {
+  margin: 0;
+  font-size: var(--wb-text-base);
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--wb-ink);
+}
+
+.wb-decision-outcome-rationale {
+  margin: 0;
+  font-size: var(--wb-text-sm);
+  line-height: 1.5;
+  color: var(--wb-ink-secondary);
+}
+
+.wb-decision-outcome-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-family: var(--wb-font-mono);
+  font-size: 11.5px;
+  color: var(--wb-mid);
+  font-variant-ligatures: none;
+}
+
+/* Ruled Criteria Comparison Matrix (Criterion | Option A | Option B...) */
+.wb-decision-criteria-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--wb-rule);
+  border-radius: 0;
+  background: var(--wb-paper);
+}
+
+table.wb-decision-criteria-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--wb-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  background: var(--wb-paper);
+}
+
+.wb-decision-criteria-table thead th {
+  padding: 9px 12px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--wb-mid);
+  background: var(--wb-paper);
+  border-bottom: 1px solid var(--wb-rule-ink);
+  border-left: 1px solid var(--wb-rule);
+  white-space: nowrap;
+}
+
+.wb-decision-criteria-table thead th:first-child {
+  border-left: 0;
+}
+
+.wb-decision-criteria-table tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--wb-rule);
+  border-left: 1px solid var(--wb-rule);
+  vertical-align: top;
+  color: var(--wb-ink-secondary);
+  background: var(--wb-paper);
+}
+
+.wb-decision-criteria-table tbody td:first-child {
+  border-left: 0;
+  font-weight: 600;
+  color: var(--wb-ink);
+  white-space: nowrap;
+}
+
+.wb-decision-criteria-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Winning cell: bold ink + crisp green check prefix, zero colored background */
+.wb-decision-criteria-table td.is-winner {
+  font-weight: 650;
+  color: var(--wb-ink);
+  background: var(--wb-paper);
+}
+
+.wb-decision-criteria-table td.is-winner::before {
+  content: "✓ ";
+  color: var(--wb-ok);
+  font-weight: 700;
+}
+
+/* 2-Column Rationale & Reopen Trigger Split */
+.wb-decision-meta-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--wb-rule);
+  background: var(--wb-paper);
+}
+
+.wb-decision-meta-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  min-width: 0;
+  border-left: 1px solid var(--wb-rule);
+}
+
+.wb-decision-meta-cell:first-child {
+  border-left: 0;
+}
+
+.wb-decision-meta-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--wb-mid);
+}
+
+.wb-decision-meta-body {
+  font-size: var(--wb-text-sm);
+  line-height: 1.5;
+  color: var(--wb-ink-secondary);
+}
+
+@media (max-width: 720px) {
+  .wb-decision-meta-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-decision-meta-cell {
+    border-left: 0;
+    border-top: 1px solid var(--wb-rule);
+  }
+
+  .wb-decision-meta-cell:first-child {
+    border-top: 0;
+  }
+}
+
+/* Bidirectional Design <-> Discussion Cross-Link Chip (.wb-decision-ref-chip) */
+.wb-decision-ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wb-decision-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--wb-rule);
+  border-radius: 0;
+  background: var(--wb-paper);
+  color: var(--wb-ink);
+  font-family: var(--wb-font-mono);
+  font-size: 11.5px;
+  font-weight: 550;
+  line-height: 1.2;
+  font-variant-ligatures: none;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--wb-dur-fast) var(--wb-ease-out),
+    border-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-decision-ref-chip:hover {
+  background: var(--wb-hl);
+  border-color: var(--wb-ink);
+  color: var(--wb-ink);
+}
+
+.wb-decision-ref-chip:focus-visible {
+  outline: 2px solid var(--wb-ink);
+  outline-offset: 2px;
+}
+
+.wb-decision-ref-chip.is-locked .wb-decision-ref-glyph {
+  color: var(--wb-ok);
+}
+
+.wb-decision-ref-chip.is-open .wb-decision-ref-glyph {
+  color: var(--wb-wait);
+}
+
+.wb-decision-ref-chip.is-overturned .wb-decision-ref-glyph {
+  color: var(--wb-neutral);
+}
+
+/* Option Card Chosen vs Recommended States (.wb-option-card & .wb-decision-option) */
+.wb-option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--wb-paper);
+  border: 1px solid var(--wb-rule);
+  border-radius: 0;
+}
+
+.wb-option-card.is-recommended,
+.wb-decision-option.is-recommended,
+.wb-decision-option.wb-recommended {
+  background: var(--wb-paper);
+  border: 1.5px solid var(--wb-ink);
+}
+
+.wb-option-card.is-chosen,
+.wb-decision-option.is-chosen {
+  background: var(--wb-paper);
+  border: 2px solid var(--wb-ok);
+}
+
+.wb-option-chosen-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--wb-ok);
+  border-radius: 0;
+  background: var(--wb-paper);
+  color: var(--wb-ok);
+  font-family: var(--wb-font-mono);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.wb-option-recommended-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--wb-ink);
+  border-radius: 0;
+  background: var(--wb-ink);
+  color: var(--wb-paper);
+  font-family: var(--wb-font-mono);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 /* ---- 13. Keyframes & Reduced Motion Degradation ---- */

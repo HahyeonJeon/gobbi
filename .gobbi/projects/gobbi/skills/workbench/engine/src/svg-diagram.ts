@@ -11,7 +11,7 @@
  * - Opt-in causal step playback (Prev / Play / Next, keyboard shortcuts, reduced-motion safe)
  */
 
-import { statusClass } from "./state";
+import { statusClass, statusToTone } from "./state";
 import type {
   EdgeStrokeClass,
   FigureContainer,
@@ -515,7 +515,7 @@ export function createInteractiveFigureStage(
 
   // Operations Console: Scenario tabs + horizontal numbered step strip above SVG
   let opsConsoleEl: HTMLElement | null = null;
-  let scenarioTabBtns: HTMLButtonElement[] = [];
+  let tabButtons: HTMLButtonElement[] = [];
   let stepStripContainer: HTMLElement | null = null;
   let stepStripCardEls: Array<{ el: HTMLElement; stepIdx: number }> = [];
 
@@ -541,11 +541,11 @@ export function createInteractiveFigureStage(
           stopPlayback();
           activeScenarioIndex = idx;
           activeStepIndex = -1;
-          syncScenarioTabs();
+          syncTabs();
           renderStepStrip();
           applyStepVisual();
         });
-        scenarioTabBtns.push(tab);
+        tabButtons.push(tab);
         tabBar.appendChild(tab);
       });
       opsConsoleEl.appendChild(tabBar);
@@ -556,8 +556,8 @@ export function createInteractiveFigureStage(
     root.appendChild(opsConsoleEl);
   }
 
-  const syncScenarioTabs = (): void => {
-    scenarioTabBtns.forEach((btn, idx) => {
+  const syncTabs = (): void => {
+    tabButtons.forEach((btn, idx) => {
       const on = idx === activeScenarioIndex;
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-selected", String(on));
@@ -697,11 +697,11 @@ export function createInteractiveFigureStage(
     viewportGroup = vp;
     svg.appendChild(vp);
 
-    // 1. Multi-level surface containers (.wb-el-1..4)
+    // 1. Multi-level surface containers (.wb-el-1..4 on <rect> ONLY so <text> never inherits rect stroke)
     const containersLayer = svgEl("g", { class: "wb-layer-containers" });
     for (const c of activeSpec.containers ?? []) {
       const cg = svgEl("g", {
-        class: `wb-container wb-el-${c.level}`,
+        class: "wb-container",
         "data-wb-target": c.targetId,
       });
       cg.appendChild(
@@ -795,7 +795,6 @@ export function createInteractiveFigureStage(
           y: anchor.y + 3.5,
           "text-anchor": "middle",
           class: "wb-wire-label",
-          style: "paint-order: stroke; stroke-linejoin: round;",
         });
         txt.textContent = edge.label;
         lg.appendChild(bg);
@@ -830,8 +829,9 @@ export function createInteractiveFigureStage(
     for (const node of activeSpec.nodes) {
       const level = node.level ?? 2;
       const isStaleNode = node.status === "stale-needs-rerun";
+      const nodeTone = statusToTone(node.status);
       const g = svgEl("g", {
-        class: `wb-diagram-node wb-el-${level} ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
+        class: `wb-diagram-node ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
         "data-node-id": node.id,
         "data-wb-target": node.targetId,
         "data-wb-stale": isStaleNode ? "true" : undefined,
@@ -853,6 +853,19 @@ export function createInteractiveFigureStage(
           class: `wb-node-rect wb-el-${level}${node.kind ? ` wb-node-${node.kind}` : ""}`,
         })
       );
+
+      if (node.status && node.status.trim()) {
+        g.appendChild(
+          svgEl("rect", {
+            x: node.x,
+            y: node.y,
+            width: 3.5,
+            height: node.h,
+            rx: 1.5,
+            class: `wb-node-status-bar wb-status-${nodeTone}`,
+          })
+        );
+      }
 
       let textStartX = node.x + 14;
       if (node.brandIcon || node.uiIcon) {
@@ -946,6 +959,9 @@ export function createInteractiveFigureStage(
         const trackW = Math.max(24, node.w - 24 - labelReserve);
         const barH = 8;
 
+        const isNotRunBar =
+          (node.status ?? "").toLowerCase() === "not run" ||
+          (node.status ?? "").toLowerCase() === "not-run";
         g.appendChild(
           svgEl("rect", {
             x: barX,
@@ -953,7 +969,7 @@ export function createInteractiveFigureStage(
             width: trackW,
             height: barH,
             rx: 1,
-            class: "wb-svg-bar-track",
+            class: `wb-svg-bar-track${isNotRunBar ? " is-neutral is-not-run" : ""}`,
           })
         );
         if (clamped > 0) {
@@ -964,7 +980,7 @@ export function createInteractiveFigureStage(
               width: Math.max(2, Math.round(trackW * clamped)),
               height: barH,
               rx: 1,
-              class: `wb-svg-bar-fill ${statusClass(node.status)}`,
+              class: `wb-svg-bar-fill ${statusClass(node.status)} is-${nodeTone}`,
               "data-bar-ratio": String(clamped),
             })
           );
@@ -1627,6 +1643,16 @@ export function buildTaskDagSpec(graph: TaskGraphSpec): FigureDiagramSpec {
     });
 
     tasks.forEach((task, rowIdx) => {
+      const taskChipLabel =
+        task.status === "done"
+          ? "Complete"
+          : task.status === "in-progress"
+            ? "In progress"
+            : task.status === "queued"
+              ? "Planned"
+              : task.status === "blocked"
+                ? "Blocked"
+                : task.status;
       nodes.push({
         id: task.taskId,
         label: task.title,
@@ -1636,9 +1662,10 @@ export function buildTaskDagSpec(graph: TaskGraphSpec): FigureDiagramSpec {
         w: nodeW,
         h: nodeH,
         targetId: task.targetId,
+        brandIcon: task.brandIcon,
         status: task.status,
         level: 2,
-        chips: [task.status, ...(task.domain ? [task.domain] : [])],
+        chips: [taskChipLabel, ...(task.domain ? [task.domain] : [])],
         stageIndex: colIdx,
       });
     });

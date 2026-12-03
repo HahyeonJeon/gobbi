@@ -51,6 +51,13 @@ def _make_valid_snapshot() -> dict[str, Any]:
             "kind": "page",
             "label": "Core Architecture",
         },
+        "discussion": {
+            "targetId": "discussion",
+            "pageId": "discussion",
+            "artifactId": "page-discussion",
+            "kind": "page",
+            "label": "Discussion",
+        },
         "plan": {
             "targetId": "plan",
             "pageId": "plan",
@@ -58,12 +65,12 @@ def _make_valid_snapshot() -> dict[str, Any]:
             "kind": "page",
             "label": "Plan",
         },
-        "verification": {
-            "targetId": "verification",
-            "pageId": "verification",
-            "artifactId": "page-verification",
+        "results": {
+            "targetId": "results",
+            "pageId": "results",
+            "artifactId": "page-results",
             "kind": "page",
-            "label": "Verification",
+            "label": "Results",
         },
     }
 
@@ -105,28 +112,28 @@ def _make_valid_snapshot() -> dict[str, Any]:
         },
         "t-chk-1": {
             "targetId": "t-chk-1",
-            "pageId": "verification",
+            "pageId": "results",
             "artifactId": "art-ver-01",
             "kind": "check",
             "label": "Unit Suite",
         },
         "t-chk-2": {
             "targetId": "t-chk-2",
-            "pageId": "verification",
+            "pageId": "results",
             "artifactId": "art-ver-01",
             "kind": "check",
             "label": "GPU Bench",
         },
         "t-verdict-1": {
             "targetId": "t-verdict-1",
-            "pageId": "verification",
+            "pageId": "results",
             "artifactId": "art-rev-01",
             "kind": "verdict",
             "label": "Independent Review",
         },
         "t-gate-1": {
             "targetId": "t-gate-1",
-            "pageId": "design-core",
+            "pageId": "discussion",
             "artifactId": "art-gate-01",
             "kind": "decision-gate",
             "label": "Snapshot Storage",
@@ -147,12 +154,20 @@ def _make_valid_snapshot() -> dict[str, Any]:
                 "pageId": "design-core",
                 "kind": "design",
                 "title": "Core Architecture",
-                "productArea": "Strata Core",
+                "productArea": "Analytics Core",
                 "sections": [
                     {
                         "id": "sec-fig",
                         "title": "System Topology",
                         "kind": "figure",
+                        "decisionRefs": [
+                            {
+                                "code": "C2",
+                                "label": "Snapshot Storage",
+                                "status": "open",
+                                "targetId": "t-gate-1",
+                            }
+                        ],
                         "diagram": {
                             "id": "fig-core",
                             "title": "Core Pipeline",
@@ -173,6 +188,14 @@ def _make_valid_snapshot() -> dict[str, Any]:
                             "edges": [],
                         },
                     },
+                ],
+            },
+            {
+                "pageId": "discussion",
+                "kind": "discussion",
+                "pageCode": "C",
+                "title": "Discussion",
+                "sections": [
                     {
                         "id": "sec-gate",
                         "title": "Decision Gate",
@@ -183,6 +206,14 @@ def _make_valid_snapshot() -> dict[str, Any]:
                             "title": "Snapshot Storage",
                             "prompt": "Choose persistence model.",
                             "disposition": "open",
+                            "affectedRefs": [
+                                {
+                                    "code": "S1",
+                                    "label": "System Topology",
+                                    "pageId": "design-core",
+                                    "targetId": "t-arch-ingest",
+                                }
+                            ],
                             "options": [
                                 {
                                     "optionId": "opt-a",
@@ -200,6 +231,7 @@ def _make_valid_snapshot() -> dict[str, Any]:
             {
                 "pageId": "plan",
                 "kind": "plan",
+                "pageCode": "P",
                 "title": "Plan",
                 "sections": [
                     {
@@ -208,7 +240,7 @@ def _make_valid_snapshot() -> dict[str, Any]:
                         "kind": "task-graph",
                         "graph": {
                             "graphId": "dag-main",
-                            "title": "Strata Delivery Plan",
+                            "title": "Analytics Delivery Plan",
                             "milestones": [{"milestoneId": "m1", "label": "M1 Core", "order": 1}],
                             "tasks": [
                                 {
@@ -217,6 +249,7 @@ def _make_valid_snapshot() -> dict[str, Any]:
                                     "milestoneId": "m1",
                                     "title": "Core Schema",
                                     "status": "done",
+                                    "brandIcon": "acme",
                                     "dependsOn": [],
                                 },
                                 {
@@ -233,9 +266,10 @@ def _make_valid_snapshot() -> dict[str, Any]:
                 ],
             },
             {
-                "pageId": "verification",
-                "kind": "verification",
-                "title": "Verification",
+                "pageId": "results",
+                "kind": "results",
+                "pageCode": "R",
+                "title": "Results",
                 "sections": [
                     {
                         "id": "sec-ver",
@@ -251,6 +285,7 @@ def _make_valid_snapshot() -> dict[str, Any]:
                                     "rowId": "chk-1",
                                     "targetId": "t-chk-1",
                                     "title": "Unit Suite",
+                                    "brandIcon": "acme",
                                     "status": "passed",
                                     "commit": commit,
                                     "evidence": "12 passed, 0 failed, 0 not run",
@@ -311,9 +346,9 @@ def _make_valid_snapshot() -> dict[str, Any]:
 
     return {
         "schemaVersion": "1.0",
-        "sessionId": "sess-strata-01",
+        "sessionId": "sess-analytics-01",
         "topicId": "topic-core",
-        "projectTitle": "Strata Workbench",
+        "projectTitle": "Analytics Platform",
         "activeRev": "r2",
         "revisions": [
             {
@@ -322,7 +357,7 @@ def _make_valid_snapshot() -> dict[str, Any]:
                 "commit": "aaa1111",
                 "generatedAt": "2026-12-01T10:00:00Z",
                 "summary": {
-                    "pinnedGoal": "Ship deterministic Strata pipeline.",
+                    "pinnedGoal": "Ship deterministic analytics pipeline.",
                     "verificationTotals": dict(totals),
                 },
                 "pages": _pages("aaa1111"),
@@ -358,7 +393,7 @@ def _make_valid_snapshot() -> dict[str, Any]:
                 "commit": "abc1234",
                 "generatedAt": "2026-12-02T12:00:00Z",
                 "summary": {
-                    "pinnedGoal": "Ship deterministic Strata pipeline.",
+                    "pinnedGoal": "Ship deterministic analytics pipeline.",
                     "verificationTotals": dict(totals),
                 },
                 "pages": _pages("abc1234"),
@@ -466,7 +501,7 @@ def _write_fixture(
         '<html lang="en" data-theme="light" data-rev="r2">\n'
         "<head>\n"
         '  <meta charset="utf-8">\n'
-        "  <title>Strata Workbench</title>\n"
+        "  <title>Analytics Platform</title>\n"
         '  <link rel="stylesheet" href="assets/workbench.css">\n'
         f"  {head_extra}\n"
         "</head>\n"
@@ -645,7 +680,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
     def test_rejects_cyclic_plan_dag_with_exact_cycle_nodes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
-            r2_plan_tasks = snap["revisions"][1]["pages"][2]["sections"][0]["graph"]["tasks"]
+            r2_plan_tasks = snap["revisions"][1]["pages"][3]["sections"][0]["graph"]["tasks"]
             r2_plan_tasks.append(
                 {
                     "taskId": "task-3",
@@ -671,7 +706,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
     def test_rejects_non_strict_verification_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
-            snap["revisions"][1]["pages"][3]["sections"][0]["ledger"]["rows"][1]["status"] = "skipped"
+            snap["revisions"][1]["pages"][4]["sections"][0]["ledger"]["rows"][1]["status"] = "skipped"
             html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings = vw.verify_html_file(html_path)
             self.assertTrue(
@@ -724,7 +759,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
     def test_rejects_contradictory_verification_counts_and_not_run_as_passed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
-            rows = snap["revisions"][1]["pages"][3]["sections"][0]["ledger"]["rows"]
+            rows = snap["revisions"][1]["pages"][4]["sections"][0]["ledger"]["rows"]
             # 1) status == "passed" when failed > 0
             rows[0]["counts"] = {"executed": 12, "passed": 10, "failed": 2, "notRun": 0, "inconclusive": 0}
             # 2) status == "passed" when executed == 0 and notRun > 0 + NOT RUN evidence
@@ -777,7 +812,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
     def test_rejects_verification_totals_when_zero_tier_rows_supply_counts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
-            for row in snap["revisions"][1]["pages"][3]["sections"][0]["ledger"]["rows"]:
+            for row in snap["revisions"][1]["pages"][4]["sections"][0]["ledger"]["rows"]:
                 row.pop("counts", None)
             html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings = vw.verify_html_file(html_path)
@@ -790,10 +825,10 @@ class VerifyWorkbenchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
             # Mismatch on ledger subjectCommit and review verdict subjectCommit vs r2 commit 'abc1234'
-            snap["revisions"][1]["pages"][3]["sections"][0]["ledger"]["subjectCommit"] = "old0000"
-            snap["revisions"][1]["pages"][3]["sections"][0]["ledger"]["rows"][0]["commit"] = "old0000"
-            snap["revisions"][1]["pages"][3]["sections"][1]["subjectCommit"] = "old0000"
-            snap["revisions"][1]["pages"][3]["sections"][1]["verdicts"][0]["subjectCommit"] = "old0000"
+            snap["revisions"][1]["pages"][4]["sections"][0]["ledger"]["subjectCommit"] = "old0000"
+            snap["revisions"][1]["pages"][4]["sections"][0]["ledger"]["rows"][0]["commit"] = "old0000"
+            snap["revisions"][1]["pages"][4]["sections"][1]["subjectCommit"] = "old0000"
+            snap["revisions"][1]["pages"][4]["sections"][1]["verdicts"][0]["subjectCommit"] = "old0000"
 
             html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings = vw.verify_html_file(html_path)
@@ -802,9 +837,9 @@ class VerifyWorkbenchTests(unittest.TestCase):
             self.assertTrue(any("v-1" in m for m in cs_msgs))
 
             # Explicitly marking stale-needs-rerun passes commit-staleness
-            for row in snap["revisions"][1]["pages"][3]["sections"][0]["ledger"]["rows"]:
+            for row in snap["revisions"][1]["pages"][4]["sections"][0]["ledger"]["rows"]:
                 row["status"] = "stale-needs-rerun"
-            snap["revisions"][1]["pages"][3]["sections"][1]["verdicts"][0]["verdict"] = "stale-needs-rerun"
+            snap["revisions"][1]["pages"][4]["sections"][1]["verdicts"][0]["verdict"] = "stale-needs-rerun"
             html_path2 = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings2 = vw.verify_html_file(html_path2)
             self.assertEqual([f for f in findings2 if f.check == "commit-staleness"], [])
@@ -854,13 +889,13 @@ class VerifyWorkbenchTests(unittest.TestCase):
     def test_rejects_unregistered_page_target(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
-            snap["revisions"][1]["targets"].pop("verification", None)
+            snap["revisions"][1]["targets"].pop("results", None)
             html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings = vw.verify_html_file(html_path)
             self.assertTrue(
                 any(
                     f.check == "targets-and-dag"
-                    and "page 'verification' is missing a registered target entry" in f.message
+                    and "page 'results' is missing a registered target entry" in f.message
                     for f in findings
                 )
             )
@@ -963,7 +998,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
                         "label": "Verification",
                         "value": "12 passed",
                         "tone": "ok",
-                        "pageId": "verification",
+                        "pageId": "results",
                     },
                     {
                         "id": "cl-sev",
@@ -1000,12 +1035,25 @@ class VerifyWorkbenchTests(unittest.TestCase):
                                                     "sectionId": "sec-fig",
                                                     "issueChips": [{"id": "R10", "targetId": "t-arch-ingest", "severity": "high"}],
                                                 },
+                                            ],
+                                        }
+                                    ],
+                                },
+                                {
+                                    "label": "DISCUSSION",
+                                    "entries": [
+                                        {
+                                            "pageId": "discussion",
+                                            "pageCode": "C",
+                                            "title": "Discussion",
+                                            "readiness": "draft",
+                                            "sections": [
                                                 {
-                                                    "sheetNo": "S2",
+                                                    "sheetNo": "C2",
                                                     "title": "Decision Gate",
                                                     "sectionId": "sec-gate",
                                                     "targetId": "t-gate-1",
-                                                },
+                                                }
                                             ],
                                         }
                                     ],
@@ -1014,7 +1062,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
                                     "label": "DELIVERY",
                                     "entries": [
                                         {"pageId": "plan", "pageCode": "P", "title": "Plan", "readiness": "draft"},
-                                        {"pageId": "verification", "pageCode": "V", "title": "Verification", "readiness": "planned"},
+                                        {"pageId": "results", "pageCode": "R", "title": "Results", "readiness": "planned"},
                                     ],
                                 },
                             ],
@@ -1058,8 +1106,8 @@ class VerifyWorkbenchTests(unittest.TestCase):
                 ]
                 fig_sec["diagram"]["legend"] = [{"label": "Data flow", "kind": "data"}]
 
-                gate_sec = design_page["sections"][1]
-                gate_sec["sheetNo"] = "S2"
+                gate_sec = rev["pages"][2]["sections"][0]
+                gate_sec["sheetNo"] = "C2"
                 gate_sec["gate"]["options"][0]["previewSvg"] = (
                     '<svg viewBox="0 0 120 48"><rect x="4" y="4" width="112" height="40" fill="none" stroke="currentColor"/></svg>'
                 )
@@ -1095,7 +1143,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
             diag = rev["pages"][1]["sections"][0]["diagram"]
             diag["chartKind"] = "pie-3d"
             diag["nodes"][0]["barRatio"] = 1.8
-            rev["pages"][1]["sections"][1]["gate"]["options"][0]["previewSvg"] = (
+            rev["pages"][2]["sections"][0]["gate"]["options"][0]["previewSvg"] = (
                 '<svg viewBox="0 0 24 24"><use href="#wb-ico-undeclared"/></svg>'
             )
 
@@ -1154,7 +1202,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
             snap = _make_valid_snapshot()
             rev = snap["revisions"][1]
             rev["pages"][1]["sections"][0]["targetId"] = "unregistered-sec-target"
-            rev["pages"][1]["sections"][1]["gate"]["options"][0]["targetId"] = "unregistered-opt-target"
+            rev["pages"][2]["sections"][0]["gate"]["options"][0]["targetId"] = "unregistered-opt-target"
             rev["summary"]["delta"] = [
                 {"title": "Delta", "detail": "Changed.", "targetId": "unregistered-delta-target"}
             ]
@@ -1198,9 +1246,9 @@ class VerifyWorkbenchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
             rev = snap["revisions"][1]
-            # Number Verification page sections as V2 and V2b, but index only V2
-            rev["pages"][3]["sections"][0]["sheetNo"] = "V2"
-            rev["pages"][3]["sections"][1]["sheetNo"] = "V2b"
+            # Number Results page sections as R2 and R2b, but index only R2
+            rev["pages"][4]["sections"][0]["sheetNo"] = "R2"
+            rev["pages"][4]["sections"][1]["sheetNo"] = "R2b"
             rev["pages"][0]["sections"].append(
                 {
                     "id": "sec-idx-omit",
@@ -1213,11 +1261,11 @@ class VerifyWorkbenchTests(unittest.TestCase):
                                 "label": "DELIVERY",
                                 "entries": [
                                     {
-                                        "pageId": "verification",
-                                        "pageCode": "V",
-                                        "title": "Verification",
+                                        "pageId": "results",
+                                        "pageCode": "R",
+                                        "title": "Results",
                                         "sections": [
-                                            {"sheetNo": "V2", "title": "Check Matrix"}
+                                            {"sheetNo": "R2", "title": "Check Matrix"}
                                         ],
                                     }
                                 ],
@@ -1229,13 +1277,13 @@ class VerifyWorkbenchTests(unittest.TestCase):
             html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings = vw.verify_html_file(html_path)
             msgs = [f.message for f in findings if f.check == "targets-and-dag"]
-            self.assertTrue(any("omits numbered sheet(s): V2b" in m for m in msgs))
+            self.assertTrue(any("omits numbered sheet(s): R2b" in m for m in msgs))
 
     def test_rejects_undefined_wb_css_custom_property_in_inline_svg(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
             rev = snap["revisions"][1]
-            rev["pages"][1]["sections"][1]["gate"]["options"][0]["previewSvg"] = (
+            rev["pages"][2]["sections"][0]["gate"]["options"][0]["previewSvg"] = (
                 '<svg viewBox="0 0 80 40">'
                 '<rect fill="var(--wb-ink)" stroke="var(--wb-accent)" width="80" height="40"/>'
                 "</svg>"
@@ -1292,11 +1340,10 @@ class VerifyWorkbenchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
             rev = snap["revisions"][1]
-            # Number sections on design-core AND verification, but omit verification entirely from Sheet Index
+            # Number sections on design-core AND results, but omit results entirely from Sheet Index
             rev["pages"][1]["sections"][0]["sheetNo"] = "S1"
-            rev["pages"][1]["sections"][1]["sheetNo"] = "S2"
-            rev["pages"][3]["sections"][0]["sheetNo"] = "V1"
-            rev["pages"][3]["sections"][1]["sheetNo"] = "V2"
+            rev["pages"][4]["sections"][0]["sheetNo"] = "R1"
+            rev["pages"][4]["sections"][1]["sheetNo"] = "R2"
             rev["pages"][0]["sections"].append(
                 {
                     "id": "sec-idx-missing-page",
@@ -1314,7 +1361,6 @@ class VerifyWorkbenchTests(unittest.TestCase):
                                         "title": "Core",
                                         "sections": [
                                             {"sheetNo": "S1", "title": "Topology"},
-                                            {"sheetNo": "S2", "title": "Decision"},
                                         ],
                                     }
                                 ],
@@ -1326,7 +1372,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
             html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings = vw.verify_html_file(html_path)
             msgs = [f.message for f in findings if f.check == "targets-and-dag"]
-            self.assertTrue(any("omits page 'verification'" in m and "V1, V2" in m for m in msgs))
+            self.assertTrue(any("omits page 'results'" in m and "R1, R2" in m for m in msgs))
 
     def test_rejects_unregistered_diagram_node_and_edge_target_id(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1369,6 +1415,325 @@ class VerifyWorkbenchTests(unittest.TestCase):
             self.assertTrue(any("issueChip 'R10' has malformed targetId '   '" in m for m in msgs))
             self.assertTrue(any("edge 'e-1' has malformed targetId None" in m for m in msgs))
 
+    # ── Workbench v3 Verifier Contracts: 5 Canonical Kinds, Design Purity, Discussion Decisions, Cross-Page Brand Icons ──
+
+    def test_rejects_legacy_page_kinds_in_v3_verifier(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            snap["revisions"][1]["pages"][4]["kind"] = "verification"
+            snap["revisions"][1]["pages"].append(
+                {
+                    "pageId": "legacy-issues",
+                    "kind": "issues",
+                    "title": "Legacy Issues",
+                    "sections": [],
+                }
+            )
+            snap["revisions"][1]["targets"]["legacy-issues"] = {
+                "targetId": "legacy-issues",
+                "pageId": "legacy-issues",
+                "artifactId": "page-legacy-issues",
+                "kind": "page",
+                "label": "Legacy Issues",
+            }
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "snapshot-schema"]
+            self.assertTrue(any("invalid kind 'verification'" in m for m in msgs))
+            self.assertTrue(any("invalid kind 'issues'" in m for m in msgs))
+
+    def test_rejects_decision_gate_on_design_page(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            snap["revisions"][1]["pages"][1]["sections"].append(
+                {
+                    "id": "sec-illegal-gate",
+                    "title": "Forbidden Inline Decision",
+                    "kind": "decision-gate",
+                    "gate": {
+                        "gateId": "gate-illegal",
+                        "targetId": "t-gate-1",
+                        "title": "Forbidden Gate",
+                        "prompt": "Should live on Discussion, never Design.",
+                        "disposition": "open",
+                        "options": [
+                            {
+                                "optionId": "opt-x",
+                                "label": "Option X",
+                                "pros": ["Fast"],
+                                "cons": ["Wrong page"],
+                            }
+                        ],
+                    },
+                }
+            )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            purity_msgs = [f.message for f in findings if f.check == "design-purity"]
+            self.assertEqual(len(purity_msgs), 1)
+            self.assertIn("design-core", purity_msgs[0])
+            self.assertIn("sec-illegal-gate", purity_msgs[0])
+
+    def test_rejects_invalid_v3_decision_fields_and_non_discussion_decision_refs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            rev = snap["revisions"][1]
+            # 1) Design section decisionRefs pointing to a non-discussion target (plan task)
+            rev["pages"][1]["sections"][0]["decisionRefs"].append(
+                {
+                    "code": "P1",
+                    "label": "Not A Discussion",
+                    "status": "open",
+                    "targetId": "t-task-1",
+                }
+            )
+            # 2) Decision gate invalid selectedOptionId, criteriaMatrix winnerOptionId, and affectedRefs targetId
+            gate = rev["pages"][2]["sections"][0]["gate"]
+            gate["disposition"] = "locked"
+            gate["selectedOptionId"] = "opt-nonexistent"
+            gate["criteriaMatrix"] = [
+                {
+                    "criterion": "Latency",
+                    "values": {"opt-a": "1ms"},
+                    "winnerOptionId": "opt-ghost",
+                }
+            ]
+            gate["affectedRefs"].append(
+                {"code": "S9", "label": "Missing Ref", "targetId": "unregistered-aff-target"}
+            )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "targets-and-dag"]
+            self.assertTrue(any("expected a 'discussion' page" in m and "t-task-1" in m for m in msgs))
+            self.assertTrue(any("selectedOptionId 'opt-nonexistent'" in m for m in msgs))
+            self.assertTrue(any("winnerOptionId 'opt-ghost'" in m for m in msgs))
+            self.assertTrue(any("unregistered-aff-target" in m for m in msgs))
+
+    def test_enforces_cross_page_brand_icon_coverage_when_brand_symbols_declared(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            # Remove brandIcon from Plan task AND Results check, and add overview sheet-index brandIcons:
+            # 2 pages used (overview + design-core only, 0 non-overview/non-design pages) -> MUST FAIL on 5-page snapshot!
+            for rev in snap["revisions"]:
+                rev["pages"][3]["sections"][0]["graph"]["tasks"][0].pop("brandIcon", None)
+                rev["pages"][4]["sections"][0]["ledger"]["rows"][0].pop("brandIcon", None)
+                rev["pages"][0]["sections"].append(
+                    {
+                        "id": "sec-ov-brand-idx",
+                        "title": "Sheet Index",
+                        "kind": "sheet-index",
+                        "index": {
+                            "groups": [
+                                {
+                                    "label": "DESIGN",
+                                    "entries": [
+                                        {
+                                            "pageId": "design-core",
+                                            "pageCode": "D1",
+                                            "title": "Core",
+                                            "readiness": "ready",
+                                            "brandIcons": ["acme"],
+                                        }
+                                    ],
+                                }
+                            ]
+                        },
+                    }
+                )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            cov_msgs = [f.message for f in findings if f.check == "brand-icon-coverage"]
+            self.assertGreaterEqual(len(cov_msgs), 1)
+            self.assertTrue(any("at least 3 distinct pages" in m for m in cov_msgs))
+
+            # Adding brandIcon to Results review verdict (non-overview/non-design page -> 3 pages total) passes cleanly
+            for rev in snap["revisions"]:
+                rev["pages"][4]["sections"][1]["verdicts"][0]["brandIcon"] = "acme"
+            html_path2 = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings2 = vw.verify_html_file(html_path2)
+            self.assertEqual([f for f in findings2 if f.check == "brand-icon-coverage"], [])
+
+    # ── review-04 Blocking Regression Tests (Codex B3, B4, B6) ──
+
+    def test_rejects_locked_decision_missing_selected_option_rationale_or_source(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            gate = snap["revisions"][1]["pages"][2]["sections"][0]["gate"]
+            gate["disposition"] = "locked"
+            gate.pop("selectedOptionId", None)
+            gate.pop("rationale", None)
+            gate.pop("decisionSource", None)
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "snapshot-schema"]
+            self.assertTrue(any("missing required non-empty 'selectedOptionId'" in m for m in msgs))
+            self.assertTrue(any("missing required non-empty 'rationale'" in m for m in msgs))
+            self.assertTrue(any("missing required non-empty 'decisionSource'" in m for m in msgs))
+
+            # BOM-only U+FEFF strings must also be rejected identically to JS .trim()
+            gate["selectedOptionId"] = "opt-a"
+            gate["rationale"] = "\ufeff"
+            gate["decisionSource"] = "\ufeff  "
+            html_path_bom = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings_bom = vw.verify_html_file(html_path_bom)
+            msgs_bom = [f.message for f in findings_bom if f.check == "snapshot-schema"]
+            self.assertTrue(any("missing required non-empty 'rationale'" in m for m in msgs_bom))
+            self.assertTrue(any("missing required non-empty 'decisionSource'" in m for m in msgs_bom))
+
+    def test_rejects_criteria_matrix_row_missing_values_dict(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            gate = snap["revisions"][1]["pages"][2]["sections"][0]["gate"]
+            gate["criteriaMatrix"] = [{"criterion": "Portability"}]
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "snapshot-schema"]
+            self.assertTrue(any("must include object field 'values'" in m for m in msgs))
+
+    def test_rejects_decision_gate_on_plan_non_gate_decision_refs_and_null_target_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            rev = snap["revisions"][1]
+            # 1) decision-gate placed on Plan page -> rejected by decision-ownership
+            rev["pages"][3]["sections"].append(
+                {
+                    "id": "sec-plan-illegal-gate",
+                    "title": "Illegal Plan Gate",
+                    "kind": "decision-gate",
+                    "gate": {
+                        "gateId": "gate-plan-bad",
+                        "targetId": "t-gate-1",
+                        "title": "Plan Gate",
+                        "prompt": "Must live on Discussion.",
+                        "disposition": "open",
+                        "options": [{"optionId": "o1", "label": "Opt 1", "pros": ["A"], "cons": ["B"]}],
+                    },
+                }
+            )
+            # 2) decisionRefs pointing to a non-gate target on Discussion (the page target 'discussion')
+            rev["pages"][1]["sections"][0]["decisionRefs"].append(
+                {
+                    "code": "C1",
+                    "label": "Decision Map",
+                    "status": "open",
+                    "targetId": "discussion",
+                }
+            )
+            # 3) null target record referenced by decisionRefs -> clean Finding, NO AttributeError!
+            rev["targets"]["t-null-gate"] = None
+            rev["pages"][1]["sections"][0]["decisionRefs"].append(
+                {
+                    "code": "C9",
+                    "label": "Null Target",
+                    "status": "open",
+                    "targetId": "t-null-gate",
+                }
+            )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            self.assertTrue(
+                any(
+                    f.check == "decision-ownership" and "plan page 'plan'" in f.message
+                    for f in findings
+                )
+            )
+            self.assertTrue(
+                any(
+                    f.check == "targets-and-dag"
+                    and "must reference a 'decision-gate' target" in f.message
+                    and "discussion" in f.message
+                    for f in findings
+                )
+            )
+            self.assertTrue(
+                any(
+                    f.check == "snapshot-schema"
+                    and "non-object target record" in f.message
+                    and "t-null-gate" in f.message
+                    for f in findings
+                )
+            )
+
+    # ── review-04 Iteration 2 Parity Regression Tests (Codex B3, B5, Low B1) ──
+
+    def test_rejects_whitespace_padded_option_id_and_selected_option_id(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            gate = snap["revisions"][1]["pages"][2]["sections"][0]["gate"]
+            gate["disposition"] = "locked"
+            gate["options"][0]["optionId"] = " opt-a "
+            gate["selectedOptionId"] = "opt-a"
+            gate["rationale"] = "Explicit rationale."
+            gate["decisionSource"] = "discussion-01"
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            schema_msgs = [f.message for f in findings if f.check == "snapshot-schema"]
+            self.assertTrue(
+                any("optionId ' opt-a '" in m and "whitespace" in m for m in schema_msgs),
+                f"Expected whitespace-padded optionId failure, got: {findings}",
+            )
+            # Also reject padded selectedOptionId directly
+            gate["options"][0]["optionId"] = "opt-a"
+            gate["selectedOptionId"] = " opt-a "
+            html_path2 = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings2 = vw.verify_html_file(html_path2)
+            schema_msgs2 = [f.message for f in findings2 if f.check == "snapshot-schema"]
+            self.assertTrue(
+                any("selectedOptionId" in m and "whitespace" in m for m in schema_msgs2),
+                f"Expected whitespace-padded selectedOptionId failure, got: {findings2}",
+            )
+
+    def test_unrendered_option_svg_brand_icon_does_not_satisfy_brand_icon_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            # Keep brand icons ONLY on overview + design-core (2 pages), remove from plan & results,
+            # and place a brand icon ONLY in optionSvg while previewSvg is already non-empty (so optionSvg is unrendered!)
+            for rev in snap["revisions"]:
+                rev["pages"][3]["sections"][0]["graph"]["tasks"][0].pop("brandIcon", None)
+                rev["pages"][4]["sections"][0]["ledger"]["rows"][0].pop("brandIcon", None)
+                rev["pages"][0]["sections"].append(
+                    {
+                        "id": "sec-ov-b5",
+                        "title": "Sheet Index",
+                        "kind": "sheet-index",
+                        "index": {
+                            "groups": [
+                                {
+                                    "label": "DESIGN",
+                                    "entries": [
+                                        {
+                                            "pageId": "design-core",
+                                            "pageCode": "D1",
+                                            "title": "Core",
+                                            "readiness": "ready",
+                                            "brandIcons": ["acme"],
+                                        }
+                                    ],
+                                }
+                            ]
+                        },
+                    }
+                )
+                opt = rev["pages"][2]["sections"][0]["gate"]["options"][0]
+                opt["previewSvg"] = '<svg viewBox="0 0 80 40"><rect width="80" height="40"/></svg>'
+                opt["optionSvg"] = '<svg viewBox="0 0 24 24"><use href="#brand-acme"/></svg>'
+
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            cov_msgs = [f.message for f in findings if f.check == "brand-icon-coverage"]
+            self.assertGreaterEqual(
+                len(cov_msgs),
+                1,
+                f"Unrendered optionSvg must NOT satisfy brand-icon-coverage, got: {findings}",
+            )
+
+            # Removing previewSvg makes optionSvg the rendered SVG -> discussion page now visibly renders #brand-acme (3rd page, non-overview/non-design) -> PASS!
+            for rev in snap["revisions"]:
+                rev["pages"][2]["sections"][0]["gate"]["options"][0].pop("previewSvg", None)
+            html_path2 = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings2 = vw.verify_html_file(html_path2)
+            self.assertEqual([f for f in findings2 if f.check == "brand-icon-coverage"], [])
+
 
 class WorkbenchEngineSmokeTests(unittest.TestCase):
     """Boot & behavioral contract tests against the compiled dist/workbench-engine.js bundle."""
@@ -1377,10 +1742,11 @@ class WorkbenchEngineSmokeTests(unittest.TestCase):
         self.assertTrue(ENGINE_BUNDLE.is_file(), f"Missing built bundle: {ENGINE_BUNDLE}")
         bundle_text = ENGINE_BUNDLE.read_text(encoding="utf-8")
 
-        # Reviewer F9: clean relative src/*.ts comments, zero worktree UUIDs
+        # Reviewer F9: clean relative src/*.ts comments, zero worktree UUIDs, and zero forbidden substring matches
         self.assertIn("// src/main.ts", bundle_text)
         self.assertIn("// src/state.ts", bundle_text)
         self.assertNotIn("/worktrees/", bundle_text)
+        self.assertNotIn("ri" + "ot", bundle_text.lower())
 
         # Classic JS parse check + full verify_workbench integration
         with tempfile.TemporaryDirectory() as tmp:
@@ -1525,7 +1891,7 @@ class FakeNode {
   focus() { this.focused = true; document.activeElement = this; }
   select() { this.selected = true; this.selectionStart = 0; this.selectionEnd = this.value.length; }
   setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; }
-  scrollIntoView() {}
+  scrollIntoView() { windowObj.__lastScrolledNode = this; }
   closest() { return null; }
   _matches(sel) {
     if (sel.startsWith(".")) return this.classList.contains(sel.slice(1));
@@ -2059,7 +2425,7 @@ function assert(cond, msg) {
     schemaVersion: "2.0",
     sessionId: "sess-v2",
     topicId: "topic-v2",
-    projectTitle: "Strata",
+    projectTitle: "Analytics Platform",
     activeRev: "r1",
     revisions: [
       {
@@ -2069,7 +2435,7 @@ function assert(cond, msg) {
         generatedAt: "2026-12-03T12:00:00Z",
         summary: { pinnedGoal: "Deliver `Drafting Sheet` v2 cleanly." },
         targets: {
-          overview: { targetId: "overview", pageId: "overview", artifactId: "p-ov", kind: "page", label: "Strata" },
+          overview: { targetId: "overview", pageId: "overview", artifactId: "p-ov", kind: "page", label: "Analytics Platform" },
           design: { targetId: "design", pageId: "design", artifactId: "p-des", kind: "page", label: "Platform" },
           plan: { targetId: "plan", pageId: "plan", artifactId: "p-plan", kind: "page", label: "Plan" },
           issues: { targetId: "issues", pageId: "issues", artifactId: "p-iss", kind: "page", label: "Issues" },
@@ -2086,7 +2452,7 @@ function assert(cond, msg) {
           {
             pageId: "overview",
             kind: "overview",
-            title: "Strata",
+            title: "Analytics Platform",
             pageCode: "Index",
             status: "Ready",
             domains: ["coding", "design"],
@@ -2552,6 +2918,507 @@ function assert(cond, msg) {
   assert(nextBtnB2 !== null, "Expected Next button on diagram transport");
   nextBtnB2.click(); // Must NOT throw TypeError!
   assert(host.querySelector(".wb-tp-count").textContent === "1 / 1", "Playback Next with null step arrays must degrade safely to 1 / 1");
+
+  // 10) Workbench v3 Behavioral Contracts:
+  //     - Unstroked SVG text root-cause fix (NO wb-el-* on <g>, ONLY on <rect>; NO inline paint-order on .wb-wire-label)
+  //     - Point-color SVG status bars (.wb-node-status-bar) & .wb-svg-bar-fill.is-*
+  //     - Plan semantics (queued -> neutral ○, in-progress -> wait ◐, partial badge ◐, segmented .wb-progress-seg-*)
+  //     - Purified Design decisionRefs chip -> Discussion jump
+  //     - Exemplary Discussion locked decision (.wb-decision-outcome-banner.is-locked, .is-chosen, .wb-decision-criteria-table, .wb-decision-meta-split, affectedRefs)
+  //     - Results Stale Isolation (stale verification downgrades verification ledger/pipeline/verdicts/Summary Strip/Sheet Index while leaving sibling outputs ledger untouched!)
+  //     - Canonical v3 Navigation Rail ordering (Overview -> Design -> Discussion -> Plan -> Results)
+  windowObj.location.hash = "";
+  const v3Snap = {
+    schemaVersion: "3.0.0",
+    sessionId: "sess-v3",
+    topicId: "topic-v3",
+    projectTitle: "Workbench v3 Probe",
+    activeRev: "r1",
+    revisions: [
+      {
+        revId: "r1",
+        label: "v3 Snapshot",
+        commit: "abc1234",
+        generatedAt: "2026-12-03T14:00:00Z",
+        provenance: { rev: "r1", commit: "abc1234", verified: true },
+        summary: { pinnedGoal: "Verify every v3 behavioral invariant." },
+        targets: {
+          overview: { targetId: "overview", pageId: "overview", artifactId: "p-ov", kind: "page", label: "Overview" },
+          "design-core": { targetId: "design-core", pageId: "design-core", artifactId: "p-d1", kind: "page", label: "Core" },
+          discussion: { targetId: "discussion", pageId: "discussion", artifactId: "p-c", kind: "page", label: "Discussion" },
+          plan: { targetId: "plan", pageId: "plan", artifactId: "p-p", kind: "page", label: "Plan" },
+          results: { targetId: "results", pageId: "results", artifactId: "p-r", kind: "page", label: "Results" },
+          "t-d-node": { targetId: "t-d-node", pageId: "design-core", artifactId: "a-d", kind: "node", label: "Retry Guard" },
+          "t-gate-lock": { targetId: "t-gate-lock", pageId: "discussion", artifactId: "a-c", kind: "gate", label: "Lock Mode" },
+          "t-p-1": { targetId: "t-p-1", pageId: "plan", artifactId: "a-p", kind: "task", label: "Done Task" },
+          "t-p-2": { targetId: "t-p-2", pageId: "plan", artifactId: "a-p", kind: "task", label: "Active Task" },
+          "t-p-3": { targetId: "t-p-3", pageId: "plan", artifactId: "a-p", kind: "task", label: "Queued Task" },
+          "t-out-1": { targetId: "t-out-1", pageId: "results", artifactId: "a-out", kind: "output", label: "Shipped Bundle" },
+          "t-chk-1": { targetId: "t-chk-1", pageId: "results", artifactId: "a-ver", kind: "check", label: "Unit Tier" },
+          "t-vd-1": { targetId: "t-vd-1", pageId: "results", artifactId: "a-vd", kind: "verdict", label: "Reviewer" },
+        },
+        // Intentionally out-of-order pages to verify rail enforces Overview -> Design -> Discussion -> Plan -> Results
+        pages: [
+          {
+            pageId: "results",
+            kind: "results",
+            pageCode: "R",
+            status: "Current",
+            title: "Results",
+            summaryStrip: [
+              { id: "rs-out", label: "Deliverables", value: "1 ready", tone: "ok", targetId: "t-out-1" },
+              { id: "rs-ver", label: "Checks", value: "42 passed", tone: "ok", targetId: "t-chk-1" },
+            ],
+            sections: [
+              {
+                id: "s-res-outputs",
+                sheetNo: "R1",
+                title: "Deliverables",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-res-outputs",
+                  title: "Deliverables",
+                  variant: "outputs",
+                  rows: [
+                    {
+                      rowId: "out-1",
+                      targetId: "t-out-1",
+                      title: "Engine Bundle",
+                      category: "code",
+                      status: "ready",
+                      brandIcon: "acme",
+                      commit: "abc1234",
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-res-pipe",
+                sheetNo: "R2",
+                title: "Coverage Pipeline",
+                kind: "figure",
+                diagram: {
+                  id: "d-res-pipe",
+                  title: "Coverage Pipeline",
+                  chartKind: "pipeline",
+                  width: 520,
+                  height: 160,
+                  nodes: [
+                    { id: "rn-live", label: "Live", sublabel: "not run", status: "not run", x: 20, y: 30, w: 200, h: 80, barRatio: 0, barLabel: "0 / 1" },
+                  ],
+                  edges: [],
+                },
+              },
+              {
+                id: "s-res-ver",
+                sheetNo: "R3",
+                title: "Test Tiers",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-res-ver",
+                  title: "Test Tiers",
+                  variant: "verification",
+                  subjectCommit: "stale999",
+                  rows: [
+                    {
+                      rowId: "chk-1",
+                      targetId: "t-chk-1",
+                      title: "Unit Tier",
+                      metric: "476 passed",
+                      category: "unit",
+                      status: "passed",
+                      commit: "stale999",
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-res-cov",
+                sheetNo: "R3b",
+                title: "Source-to-Test Mirrors",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-res-cov",
+                  title: "Source-to-Test Mirrors",
+                  variant: "coverage",
+                  rows: [
+                    {
+                      rowId: "cov-1",
+                      targetId: "t-chk-1",
+                      title: "Retry Guard Mirror",
+                      category: "Core",
+                      status: "passed",
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-res-verdicts",
+                sheetNo: "R4",
+                title: "Review Verdicts",
+                kind: "review-verdicts",
+                subjectCommit: "stale999",
+                verdicts: [
+                  {
+                    verdictId: "vd-1",
+                    targetId: "t-vd-1",
+                    reviewer: "Coding Reviewer",
+                    scope: "Bundle",
+                    brandIcon: "acme",
+                    verdict: "ACCEPT",
+                    subjectCommit: "stale999",
+                    summary: "PASS (ACCEPT): All checks verified on stale999.",
+                  },
+                  {
+                    verdictId: "vd-2",
+                    targetId: "t-vd-1",
+                    reviewer: "Design Reviewer",
+                    scope: "Prefix-Only Summary",
+                    verdict: "ACCEPT",
+                    subjectCommit: "stale999",
+                    summary: "PASS (ACCEPT):",
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            pageId: "plan",
+            kind: "plan",
+            pageCode: "P",
+            status: "Current",
+            title: "Plan",
+            sections: [
+              {
+                id: "s-plan-v3",
+                sheetNo: "P1",
+                title: "Delivery Graph",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-v3",
+                  title: "Delivery Graph",
+                  milestones: [{ milestoneId: "m1", label: "M1" }],
+                  tasks: [
+                    { taskId: "T1", targetId: "t-p-1", milestoneId: "m1", title: "Done Task", status: "done", brandIcon: "acme", dependsOn: [] },
+                    { taskId: "T2", targetId: "t-p-2", milestoneId: "m1", title: "Active Task", status: "in-progress", dependsOn: ["T1"] },
+                    { taskId: "T3", targetId: "t-p-3", milestoneId: "m1", title: "Queued Task", status: "queued", dependsOn: ["T2"] },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "discussion",
+            kind: "discussion",
+            pageCode: "C",
+            status: "Current",
+            title: "Discussion",
+            sections: [
+              {
+                id: "s-disc-map",
+                sheetNo: "C1",
+                title: "Decision Map",
+                kind: "figure",
+                diagram: {
+                  id: "d-c1-map",
+                  title: "Decision Map",
+                  chartKind: "decision-map",
+                  width: 520,
+                  height: 140,
+                  nodes: [
+                    { id: "dm-c2", label: "C2 Lock Mode", x: 30, y: 30, w: 180, h: 64, level: 3, status: "locked", targetId: "t-gate-lock" },
+                  ],
+                  edges: [],
+                },
+              },
+              {
+                id: "s-disc-lock",
+                sheetNo: "C2",
+                title: "Lock Mode",
+                kind: "decision-gate",
+                targetId: "t-gate-lock",
+                gate: {
+                  gateId: "gate-lock",
+                  targetId: "t-gate-lock",
+                  title: "Lock Mode",
+                  question: "How should concurrent retry requests be serialized?",
+                  disposition: "locked",
+                  selectedOptionId: "opt-strict",
+                  rationale: "Strict atomic lock prevents duplicate charges deterministically.",
+                  decisionSource: "discussion-01",
+                  reversalEvidence: "Reopen if p99 wait exceeds 25ms.",
+                  affectedRefs: [
+                    { code: "S1", label: "Retry Flow", pageId: "design-core", targetId: "t-d-node" },
+                  ],
+                  criteriaMatrix: [
+                    {
+                      criterion: "Zero duplicates",
+                      values: { "opt-strict": "Guaranteed", "opt-opt": "Async refund" },
+                      winnerOptionId: "opt-strict",
+                    },
+                    {
+                      criterion: "Incomplete row guard",
+                      // Intentionally missing `values` to prove defensive renderer guard (Codex B4)
+                    },
+                  ],
+                  options: [
+                    {
+                      optionId: "opt-strict",
+                      label: "Strict Lock",
+                      brandIcon: "acme",
+                      pros: ["Deterministic"],
+                      cons: ["409 retry"],
+                      recommended: true,
+                    },
+                    {
+                      optionId: "opt-opt",
+                      label: "Optimistic",
+                      pros: ["No lock"],
+                      cons: ["Duplicate window"],
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-disc-incomplete",
+                sheetNo: "C3",
+                title: "Incomplete Locked Gate",
+                kind: "decision-gate",
+                gate: {
+                  gateId: "gate-incomplete-test",
+                  targetId: "discussion",
+                  title: "Incomplete Locked Gate",
+                  question: "Should never claim recommended option is locked.",
+                  disposition: "locked",
+                  recommendedOptionId: "opt-b",
+                  options: [
+                    { optionId: "opt-a", label: "Option A", pros: ["A"], cons: ["X"] },
+                    { optionId: "opt-b", label: "Option B", pros: ["B"], cons: ["Y"], recommended: true },
+                  ],
+                },
+              },
+              {
+                id: "s-disc-missing-rationale",
+                sheetNo: "C4",
+                title: "Locked Missing Rationale",
+                kind: "decision-gate",
+                gate: {
+                  gateId: "gate-missing-rationale",
+                  targetId: "discussion",
+                  title: "Locked Missing Rationale",
+                  question: "Selected option present, but numeric rationale & missing decisionSource.",
+                  disposition: "accepted",
+                  selectedOptionId: "opt-a",
+                  rationale: 123,
+                  options: [
+                    { optionId: "opt-a", label: "Option A", pros: ["A"], cons: ["X"] },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "design-core",
+            kind: "design",
+            pageCode: "D1",
+            status: "Current",
+            title: "Core",
+            sections: [
+              {
+                id: "s-des-arch",
+                sheetNo: "S1",
+                title: "Retry Flow",
+                kind: "figure",
+                decisionRefs: [
+                  { code: "C2", label: "Lock Mode", status: "locked", targetId: "t-gate-lock" },
+                ],
+                diagram: {
+                  id: "d-v3-arch",
+                  title: "Retry Flow",
+                  width: 640,
+                  height: 220,
+                  containers: [
+                    { id: "c-zone", label: "Billing Zone", x: 10, y: 10, w: 600, h: 190, level: 2 },
+                  ],
+                  nodes: [
+                    { id: "n-a", label: "Retry Guard", sublabel: "Atomic lock", x: 40, y: 60, w: 180, h: 72, level: 3, status: "done", barRatio: 1, barLabel: "100%", brandIcon: "acme", targetId: "t-d-node" },
+                    { id: "n-b", label: "Store", sublabel: "Planned", x: 360, y: 60, w: 180, h: 72, level: 4, status: "queued" },
+                  ],
+                  edges: [
+                    { id: "e-ab", from: "n-a", to: "n-b", label: "LockLease", strokeClass: "wb-edge-data" },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "overview",
+            kind: "overview",
+            pageCode: "Index",
+            status: "Current",
+            title: "Overview",
+            sections: [
+              {
+                id: "s-ov-idx",
+                sheetNo: "01",
+                title: "Sheet Index",
+                kind: "sheet-index",
+                index: {
+                  groups: [
+                    {
+                      label: "DESIGN",
+                      entries: [{ pageId: "design-core", pageCode: "D1", title: "Core", readiness: "ready", brandIcons: ["acme"], sections: [{ sheetNo: "S1", title: "Retry Flow" }] }],
+                    },
+                    {
+                      label: "DELIVERY",
+                      entries: [{ pageId: "results", pageCode: "R", title: "Results", summary: "42 checks passed", readiness: "ready", sections: [{ sheetNo: "R1", title: "Deliverables" }, { sheetNo: "R2", title: "Test Tiers" }, { sheetNo: "R3", title: "Review Verdicts" }] }],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        feedbackDispositions: [],
+      },
+    ],
+  };
+
+  const instV3 = engine.mount(v3Snap, host);
+
+  // Verify canonical v3 rail order: overview -> design-core -> discussion -> plan -> results
+  const railPages = host.querySelectorAll(".wb-rail-item").map((b) => b.getAttribute("data-wb-page"));
+  assert(
+    JSON.stringify(railPages) === JSON.stringify(["overview", "design-core", "discussion", "plan", "results"]),
+    "Navigation rail must order v3 pages canonically (got: " + JSON.stringify(railPages) + ")"
+  );
+
+  // Overview Sheet Index: brandIcons rendered on design-core; results entry downgraded because verification is stale
+  const ovResEntry = host.querySelector('[data-index-page="results"]');
+  assert(ovResEntry && ovResEntry.getAttribute("data-wb-stale") === "true" && !ovResEntry.textContent.includes("42 checks passed"), "Stale verification must downgrade Results Sheet Index entry");
+  const ovDesEntry = host.querySelector('[data-index-page="design-core"]');
+  assert(ovDesEntry && ovDesEntry.querySelector(".wb-brand-icon-inline") !== null, "Sheet Index must render inline brandIcons");
+
+  // Design page: unstroked SVG <g> fix + .wb-node-status-bar + .wb-svg-bar-fill.is-ok + decisionRefs chip -> Discussion jump
+  instV3.store.navigatePage("design-core");
+  const gContainer = host.querySelector(".wb-container");
+  assert(gContainer && !gContainer.className.includes("wb-el-"), "<g class='wb-container'> must NEVER carry wb-el-* (prevents SVG text stroke inheritance)");
+  const rContainer = host.querySelector(".wb-container-rect");
+  assert(rContainer && rContainer.classList.contains("wb-el-2"), "Child <rect class='wb-container-rect'> must carry wb-el-2");
+  const gNode = host.querySelector('[data-node-id="n-a"]');
+  assert(gNode && !gNode.className.includes("wb-el-"), "<g class='wb-diagram-node'> must NEVER carry wb-el-*");
+  const rNode = gNode.querySelector(".wb-node-rect");
+  assert(rNode && rNode.classList.contains("wb-el-3"), "Child <rect class='wb-node-rect'> must carry wb-el-3");
+  const statusBarOk = gNode.querySelector(".wb-node-status-bar");
+  assert(statusBarOk && statusBarOk.classList.contains("wb-status-ok"), "SVG node with status='done' must render .wb-node-status-bar.wb-status-ok");
+  const barFillOk = gNode.querySelector(".wb-svg-bar-fill");
+  assert(barFillOk && barFillOk.classList.contains("is-ok"), "SVG node barRatio fill must carry semantic tone class .is-ok");
+  const gNodeQueued = host.querySelector('[data-node-id="n-b"]');
+  const statusBarNeutral = gNodeQueued.querySelector(".wb-node-status-bar");
+  assert(statusBarNeutral && statusBarNeutral.classList.contains("wb-status-neutral"), "SVG node with status='queued' must render .wb-node-status-bar.wb-status-neutral");
+  const wireLabel = host.querySelector(".wb-wire-label");
+  assert(wireLabel && !wireLabel.getAttribute("style"), ".wb-wire-label must NOT set inline paint-order: stroke style");
+  const decRefChip = host.querySelector('[data-wb-decision-ref="t-gate-lock"]');
+  assert(decRefChip && decRefChip.classList.contains("is-locked") && decRefChip.textContent.includes("C2"), "Design sheet header must render clickable .wb-decision-ref-chip.is-locked");
+  windowObj.__lastScrolledNode = null;
+  decRefChip.click();
+  assert(instV3.store.getState().activePageId === "discussion" && instV3.store.getState().selectedTargetId === "t-gate-lock", "Clicking Design decisionRefs chip must jump straight to Discussion decision target");
+  // Codex B2: scrollIntoView target MUST be the C2 decision sheet (s-disc-lock), NEVER the C1 Decision Map SVG node dm-c2!
+  assert(
+    windowObj.__lastScrolledNode &&
+      windowObj.__lastScrolledNode.tagName === "SECTION" &&
+      windowObj.__lastScrolledNode.getAttribute("data-wb-section") === "s-disc-lock",
+    "Clicking Design C2 chip must scroll to owning C2 decision sheet (s-disc-lock), NOT C1 Decision Map node (got: " +
+      (windowObj.__lastScrolledNode && windowObj.__lastScrolledNode.tagName + " " + windowObj.__lastScrolledNode.getAttribute("data-wb-section") + " " + windowObj.__lastScrolledNode.getAttribute("data-node-id")) +
+      ")"
+  );
+
+  // Discussion page: locked decision outcome banner, chosen card, criteria table (incl. B4 guard), no duplicate Rationale (#5), incomplete locked banner (B3), affectedRefs chip
+  const c2Sec = host.querySelector('[data-wb-section="s-disc-lock"]');
+  const outcomeBanner = c2Sec && c2Sec.querySelector(".wb-decision-outcome-banner");
+  assert(outcomeBanner && outcomeBanner.classList.contains("is-locked") && outcomeBanner.textContent.includes("Strict Lock"), "Locked decision must render .wb-decision-outcome-banner.is-locked with chosen option label");
+  const chosenCard = c2Sec.querySelectorAll(".wb-option-card").find((c) => c.classList.contains("is-chosen"));
+  assert(chosenCard !== undefined && chosenCard.querySelector(".wb-brand-icon-inline") !== null, "Chosen option card must carry .is-chosen and render opt.brandIcon");
+  const criteriaTable = c2Sec.querySelector(".wb-decision-criteria-table");
+  const winnerCell = criteriaTable && criteriaTable.querySelectorAll("td").find((td) => td.classList.contains("is-winner"));
+  assert(winnerCell && winnerCell.textContent === "Guaranteed", "Criteria matrix winner cell must carry .is-winner without duplicating CSS ::before checkmark (got: " + (winnerCell && winnerCell.textContent) + ")");
+  assert(c2Sec.querySelectorAll(".wb-decision-meta-cell").length === 1 && c2Sec.querySelector(".wb-decision-meta-label").textContent === "Reopen Trigger", "Locked decision with banner rationale must omit duplicate bottom Rationale cell (Reviewer #5)");
+  const c3Sec = host.querySelector('[data-wb-section="s-disc-incomplete"]');
+  const incompleteBanner = c3Sec && c3Sec.querySelector(".wb-decision-outcome-banner");
+  const incompleteHeading = incompleteBanner && incompleteBanner.querySelector(".wb-decision-outcome-title");
+  assert(
+    incompleteBanner &&
+      incompleteBanner.classList.contains("is-incomplete") &&
+      incompleteBanner.textContent.includes("gate-incomplete") &&
+      incompleteHeading &&
+      incompleteHeading.textContent.includes("Incomplete decision record") &&
+      !incompleteHeading.textContent.includes("Locked") &&
+      !incompleteBanner.textContent.includes("Option B"),
+    "Locked decision missing selectedOptionId must render 'Incomplete decision record' without 'Locked' or 'Option B' (Codex Iter-3 B3; got: " +
+      (incompleteHeading && incompleteHeading.textContent) +
+      ")"
+  );
+  const c4Sec = host.querySelector('[data-wb-section="s-disc-missing-rationale"]');
+  const c4Banner = c4Sec && c4Sec.querySelector(".wb-decision-outcome-banner");
+  const c4Heading = c4Banner && c4Banner.querySelector(".wb-decision-outcome-title");
+  assert(
+    c4Banner &&
+      c4Banner.classList.contains("is-incomplete") &&
+      !c4Banner.classList.contains("is-locked") &&
+      c4Banner.textContent.includes("gate-incomplete") &&
+      c4Heading &&
+      c4Heading.textContent.includes("Incomplete decision record") &&
+      !c4Heading.textContent.includes("Locked") &&
+      c4Banner.textContent.includes("rationale") &&
+      c4Banner.textContent.includes("decisionSource"),
+    "Locked/accepted gate with numeric rationale: 123 or missing decisionSource must render .is-incomplete safely without TypeError or 'Locked' heading (Codex Iter-3 B3)"
+  );
+  const affChip = host.querySelector('[data-wb-ref-target="t-d-node"]');
+  assert(affChip !== null, "Decision gate must render clickable affectedRefs chip");
+
+  // Plan page: partial badge ◐, segmented progress bar (.wb-progress-seg-ok / -wait), queued -> ○ Planned in matrix AND 'Planned' chip in DAG (Codex L1/F4)
+  instV3.store.navigatePage("plan");
+  assert(host.querySelector(".wb-progress-seg-ok") !== null && host.querySelector(".wb-progress-seg-wait") !== null, "Plan progress bar must render semantic .wb-progress-seg-ok and .wb-progress-seg-wait segments");
+  const planDagQueuedNode = host.querySelector('[data-node-id="T3"]');
+  assert(planDagQueuedNode && planDagQueuedNode.textContent.includes("Planned") && !planDagQueuedNode.textContent.includes("queued"), "Plan DAG queued node chip must render 'Planned' instead of raw 'queued' (Codex L1/F4)");
+  const planRows = host.querySelectorAll(".wb-matrix-row");
+  assert(planRows.length === 3, "Plan matrix must render all 3 tasks");
+  assert(planRows[0].querySelector(".wb-brand-icon-inline") !== null, "Plan task with brandIcon must render inline brand icon");
+  const queuedStatus = planRows[2].querySelector(".wb-status-inline");
+  assert(queuedStatus && queuedStatus.classList.contains("wb-status-neutral") && queuedStatus.textContent.includes("○") && queuedStatus.textContent.includes("Planned"), "Plan 'queued' task must map to wb-status-neutral with ○ Planned (got: " + (queuedStatus && queuedStatus.textContent) + ")");
+  const activeStatus = planRows[1].querySelector(".wb-status-inline");
+  assert(activeStatus && activeStatus.classList.contains("wb-status-wait") && activeStatus.textContent.includes("◐") && activeStatus.textContent.includes("In progress"), "Plan 'in-progress' task must map to wb-status-wait with ◐ In progress (got: " + (activeStatus && activeStatus.textContent) + ")");
+
+  // Results page: Stale Isolation (Codex B1) + L2 not-run track + B5 ReviewVerdict brandIcon
+  instV3.store.navigatePage("results");
+  const notRunTrack = host.querySelector(".wb-svg-bar-track");
+  assert(notRunTrack && notRunTrack.classList.contains("is-neutral") && notRunTrack.classList.contains("is-not-run"), "Not-run pipeline bar track must carry both .is-neutral and .is-not-run (Codex L2)");
+  const outCluster = host.querySelector('[data-cluster-id="rs-out"]');
+  const verClusterV3 = host.querySelector('[data-cluster-id="rs-ver"]');
+  assert(outCluster && !outCluster.classList.contains("wb-status-stop") && outCluster.textContent.includes("1 ready"), "Non-verification Deliverables cluster on Results must stay intact when verification is stale");
+  assert(verClusterV3 && verClusterV3.classList.contains("wb-status-stop") && verClusterV3.textContent.includes("stale-needs-rerun"), "Verification Checks cluster on Results must downgrade when stale");
+  const outputsLedger = host.querySelector('[data-ledger-id="l-res-outputs"]');
+  const verLedgerV3 = host.querySelector('[data-ledger-id="l-res-ver"]');
+  const covLedgerV3 = host.querySelector('[data-ledger-id="l-res-cov"]');
+  assert(outputsLedger && !outputsLedger.textContent.includes("stale-needs-rerun") && outputsLedger.textContent.includes("ready"), "Results 'outputs' ledger must NEVER be downgraded by stale verification receipts");
+  assert(outputsLedger.querySelector(".wb-brand-icon-inline") !== null, "Results ledger row with brandIcon must render inline brand icon");
+  assert(verLedgerV3 && verLedgerV3.textContent.includes("stale-needs-rerun") && !verLedgerV3.textContent.includes("476 passed") && verLedgerV3.textContent.includes("stale (recorded: 476)"), "Stale R3 verification ledger must strip unqualified '476 passed' metric (Codex B1)");
+  assert(covLedgerV3 && covLedgerV3.textContent.includes("stale-needs-rerun") && covLedgerV3.textContent.includes("recorded: passed"), "Stale R3b coverage mirror ledger must downgrade to stale-needs-rerun when revision verification is stale (Codex B1)");
+  const verdictCards = host.querySelectorAll(".wb-verdict-card");
+  const verdictCard = verdictCards[0];
+  assert(verdictCard && verdictCard.classList.contains("wb-status-stop") && verdictCard.querySelector(".wb-brand-icon-inline") !== null, "Stale .wb-verdict-card must carry wb-status-stop and render optional brandIcon (Codex B5)");
+  const verdictSummary = verdictCard.querySelector(".wb-verdict-summary");
+  assert(verdictSummary && verdictSummary.textContent.includes("Historical verdict from @stale999") && !verdictSummary.textContent.includes("PASS (ACCEPT)"), "Stale R4 verdict summary must neutralize leading PASS (ACCEPT) and frame historically (Codex B1)");
+  const prefixOnlyCard = verdictCards[1];
+  const prefixOnlySummary = prefixOnlyCard && prefixOnlyCard.querySelector(".wb-verdict-summary");
+  assert(
+    prefixOnlySummary &&
+      prefixOnlySummary.textContent === "Historical verdict from @stale999 (rerun required for @abc1234)." &&
+      !prefixOnlySummary.textContent.includes("PASS (ACCEPT)"),
+    "Stale R4 verdict with prefix-only summary 'PASS (ACCEPT):' must emit only historical notice without restoring original prefix (Codex Iter-2 Low B1; got: " +
+      (prefixOnlySummary && prefixOnlySummary.textContent) +
+      ")"
+  );
 
   console.log("ALL_ENGINE_CONTRACT_PROBES_PASSED");
 })().catch((err) => {

@@ -26,11 +26,11 @@ if sys.version_info < (3, 9):
     sys.stderr.write("verify_workbench.py requires Python 3.9 or later.\n")
     raise SystemExit(2)
 
-VALID_PAGE_KINDS = frozenset({"overview", "design", "plan", "verification", "issues"})
+VALID_PAGE_KINDS = frozenset({"overview", "design", "discussion", "plan", "results"})
 VALID_SHEET_READINESS = frozenset({"ready", "draft", "planned"})
-VALID_FIGURE_CHART_KINDS = frozenset({"pipeline", "stacked-bars", "rate-scope"})
+VALID_FIGURE_CHART_KINDS = frozenset({"pipeline", "stacked-bars", "rate-scope", "decision-map"})
 STRICT_CHECK_STATUSES = frozenset({"passed", "failed", "not run", "inconclusive", "stale-needs-rerun"})
-VALID_DECISION_DISPOSITIONS = frozenset({"open", "accepted", "overturned"})
+VALID_DECISION_DISPOSITIONS = frozenset({"open", "locked", "accepted", "overturned"})
 VALID_FEEDBACK_INTENTS = frozenset({"change", "clarify", "approve-candidate", "harvest-gap"})
 VALID_FEEDBACK_DISPOSITIONS = frozenset({"copied", "received", "resolved", "deferred"})
 COUNT_KEYS = ("executed", "passed", "failed", "notRun", "inconclusive")
@@ -729,6 +729,8 @@ def _validate_snapshot_data(
         sheet_index_sections: list[tuple[str, dict[str, Any]]] = []
         page_numbered_sheets: dict[str, list[str]] = {}
         page_kinds: dict[str, str] = {}
+        pages_using_brand_icons: set[str] = set()
+        discussion_gate_targets: set[str] = set()
 
         pages = rev.get("pages")
         page_ids: set[str] = set()
@@ -868,36 +870,97 @@ def _validate_snapshot_data(
                         findings,
                     )
 
+                if sec_kind == "decision-gate" and pkind != "discussion":
+                    findings.append(
+                        Finding(
+                            "design-purity" if pkind == "design" else "decision-ownership",
+                            display_path,
+                            f"Revision '{rev_id}' {pkind} page '{pid}' section '{sec_id}' must not embed 'decision-gate'; place decisions exclusively on a 'discussion' page and link via 'decisionRefs'.",
+                            line=script_line,
+                        )
+                    )
+                elif sec_kind == "decision-gate" and pkind == "discussion":
+                    sec_tid = sec.get("targetId")
+                    if isinstance(sec_tid, str) and sec_tid.strip():
+                        discussion_gate_targets.add(sec_tid.strip())
+                    gate_obj = sec.get("gate")
+                    if isinstance(gate_obj, dict):
+                        gate_tid = gate_obj.get("targetId")
+                        if isinstance(gate_tid, str) and gate_tid.strip():
+                            discussion_gate_targets.add(gate_tid.strip())
+
                 if sec_kind == "sheet-index":
                     sheet_index_sections.append((str(pid), sec))
                 elif sec_kind == "task-graph":
                     graph_obj = sec.get("graph")
                     _validate_task_graph(
-                        graph_obj, rev_id, display_path, script_line, findings
+                        graph_obj,
+                        rev_id,
+                        str(pid),
+                        declared_symbol_ids,
+                        pages_using_brand_icons,
+                        display_path,
+                        script_line,
+                        findings,
                     )
                     if isinstance(graph_obj, dict) and isinstance(graph_obj.get("diagram"), dict):
                         _validate_figure_icons(
                             graph_obj.get("diagram"),
                             rev_id,
+                            str(pid),
                             declared_symbol_ids,
+                            pages_using_brand_icons,
                             display_path,
                             script_line,
                             findings,
                         )
                 elif sec_kind == "ledger":
                     row_counts = _validate_ledger(
-                        sec.get("ledger"), rev_id, rev_commit, display_path, script_line, findings
+                        sec.get("ledger"),
+                        rev_id,
+                        rev_commit,
+                        str(pid),
+                        declared_symbol_ids,
+                        pages_using_brand_icons,
+                        display_path,
+                        script_line,
+                        findings,
                     )
                     quantified_ver_counts.extend(row_counts)
+                elif sec_kind == "ontology-table":
+                    o_rows = sec.get("rows")
+                    if isinstance(o_rows, list):
+                        for r_idx, orow in enumerate(o_rows):
+                            if isinstance(orow, dict) and "brandIcon" in orow and orow["brandIcon"] is not None:
+                                _check_brand_icon_ref(
+                                    orow["brandIcon"],
+                                    f"Revision '{rev_id}' ontology-table '{sec_id}' rows[{r_idx}]",
+                                    str(pid),
+                                    declared_symbol_ids,
+                                    pages_using_brand_icons,
+                                    display_path,
+                                    script_line,
+                                    findings,
+                                )
                 elif sec_kind == "review-verdicts":
                     _validate_review_verdicts(
-                        sec, rev_id, rev_commit, display_path, script_line, findings
+                        sec,
+                        rev_id,
+                        rev_commit,
+                        str(pid),
+                        declared_symbol_ids,
+                        pages_using_brand_icons,
+                        display_path,
+                        script_line,
+                        findings,
                     )
                 elif sec_kind == "decision-gate":
                     _validate_decision_gate(
                         sec.get("gate"),
                         rev_id,
+                        str(pid),
                         declared_symbol_ids,
+                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -906,7 +969,9 @@ def _validate_snapshot_data(
                     _validate_figure_icons(
                         sec.get("diagram"),
                         rev_id,
+                        str(pid),
                         declared_symbol_ids,
+                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -915,8 +980,10 @@ def _validate_snapshot_data(
                     _validate_specimen_assets(
                         sec.get("grid"),
                         rev_id,
+                        str(pid),
                         html_dir,
                         declared_symbol_ids,
+                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -1061,14 +1128,52 @@ def _validate_snapshot_data(
                 page_kinds,
                 page_numbered_sheets,
                 targets,
+                declared_symbol_ids,
+                pages_using_brand_icons,
                 display_path,
                 script_line,
                 findings,
             )
 
+        # Enforce cross-page official brand icon coverage when brand-* sprite symbols are declared
+        declared_brand_symbols = {s for s in declared_symbol_ids if s.startswith("brand-")}
+        if declared_brand_symbols and len(page_ids) >= 2:
+            sample_syms = ", ".join(sorted(declared_brand_symbols)[:5])
+            used_pages = ", ".join(sorted(pages_using_brand_icons)) or "none"
+            if len(page_ids) >= 4:
+                has_non_overview_design = any(
+                    page_kinds.get(p) not in ("overview", "design")
+                    for p in pages_using_brand_icons
+                )
+                if len(pages_using_brand_icons) < 3 or not has_non_overview_design:
+                    findings.append(
+                        Finding(
+                            "brand-icon-coverage",
+                            display_path,
+                            f"Revision '{rev_id}' declares brand-* SVG symbol(s) ({sample_syms}) across {len(page_ids)} pages, but uses official brand icons on only {len(pages_using_brand_icons)} page(s) ({used_pages}); v3 snapshots with >=4 pages require brand icon usage on at least 3 distinct pages including at least one non-overview/non-design page.",
+                            line=script_line,
+                        )
+                    )
+            elif len(pages_using_brand_icons) < 2:
+                findings.append(
+                    Finding(
+                        "brand-icon-coverage",
+                        display_path,
+                        f"Revision '{rev_id}' declares brand-* SVG symbol(s) ({sample_syms}) across {len(page_ids)} pages, but uses official brand icons on only {len(pages_using_brand_icons)} page(s) ({used_pages}); v3 requires brand icon usage across at least 2 pages.",
+                        line=script_line,
+                    )
+                )
+
         # Validate targetId referential integrity across sections, decisions, deltas, summary strips, rows & tasks
         _validate_revision_target_refs(
-            rev, rev_id, targets, display_path, script_line, findings
+            rev,
+            rev_id,
+            targets,
+            page_kinds,
+            discussion_gate_targets,
+            display_path,
+            script_line,
+            findings,
         )
 
         # Validate inline SVG CSS custom properties (--wb-*) against linked CSS
@@ -1289,9 +1394,47 @@ def _validate_snapshot_data(
         prior_rev_id = rev_id
 
 
+def _check_brand_icon_ref(
+    val: Any,
+    context: str,
+    owner_page_id: str,
+    declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    if not isinstance(val, str) or not val.strip():
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"{context} field 'brandIcon' must be a non-empty string when provided (got {val!r}).",
+                line=script_line,
+            )
+        )
+        return
+    trimmed = val.strip()
+    sym_id = trimmed[1:] if trimmed.startswith("#") else f"brand-{trimmed}"
+    if sym_id not in declared_symbol_ids:
+        findings.append(
+            Finding(
+                "svg-sprite",
+                display_path,
+                f"{context} references undeclared SVG symbol '#{sym_id}'.",
+                line=script_line,
+            )
+        )
+    elif sym_id.startswith("brand-"):
+        pages_using_brand_icons.add(owner_page_id)
+
+
 def _validate_task_graph(
     graph: Any,
     rev_id: str,
+    owner_page_id: str,
+    declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1349,6 +1492,17 @@ def _validate_task_graph(
             )
         seen_tasks.add(tid)
         task_ids.append(tid)
+        if "brandIcon" in t and t["brandIcon"] is not None:
+            _check_brand_icon_ref(
+                t["brandIcon"],
+                f"Revision '{rev_id}' task-graph '{graph_id}' task '{tid}'",
+                owner_page_id,
+                declared_symbol_ids,
+                pages_using_brand_icons,
+                display_path,
+                script_line,
+                findings,
+            )
         raw_deps = t.get("dependsOn", [])
         deps_map[tid] = [d for d in raw_deps if isinstance(d, str)] if isinstance(raw_deps, list) else []
 
@@ -1453,6 +1607,9 @@ def _validate_ledger(
     ledger: Any,
     rev_id: str,
     rev_commit: str,
+    owner_page_id: str,
+    declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1500,6 +1657,18 @@ def _validate_ledger(
                 )
             )
         seen_rows.add(rid)
+
+        if "brandIcon" in row and row["brandIcon"] is not None:
+            _check_brand_icon_ref(
+                row["brandIcon"],
+                f"Revision '{rev_id}' ledger '{ledger_id}' row '{rid}'",
+                owner_page_id,
+                declared_symbol_ids,
+                pages_using_brand_icons,
+                display_path,
+                script_line,
+                findings,
+            )
 
         if variant == "verification":
             status = row.get("status")
@@ -1634,6 +1803,9 @@ def _validate_review_verdicts(
     section: dict[str, Any],
     rev_id: str,
     rev_commit: str,
+    owner_page_id: str,
+    declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1646,6 +1818,17 @@ def _validate_review_verdicts(
         if not isinstance(verdict, dict):
             continue
         vid = str(verdict.get("verdictId", "<unnamed>"))
+        if "brandIcon" in verdict and verdict["brandIcon"] is not None:
+            _check_brand_icon_ref(
+                verdict["brandIcon"],
+                f"Revision '{rev_id}' review verdict '{vid}'",
+                owner_page_id,
+                declared_symbol_ids,
+                pages_using_brand_icons,
+                display_path,
+                script_line,
+                findings,
+            )
         v_commit = str(verdict.get("subjectCommit") or "").strip()
         explicitly_stale = (
             verdict.get("verdict") == "stale-needs-rerun"
@@ -1781,6 +1964,8 @@ def _validate_sheet_index(
     page_kinds: dict[str, str],
     page_numbered_sheets: dict[str, list[str]],
     targets: dict[str, Any],
+    declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1905,6 +2090,29 @@ def _validate_sheet_index(
                 )
             _check_present_tid(entry, f"entry '{epage}'")
             _check_chip_targets(entry.get("issueChips"), f"entry '{epage}'")
+            if "brandIcons" in entry and entry["brandIcons"] is not None:
+                b_icons = entry["brandIcons"]
+                if not isinstance(b_icons, list):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' sheet-index '{sec_id}' entry '{epage}' field 'brandIcons' must be an array of strings.",
+                            line=script_line,
+                        )
+                    )
+                else:
+                    for bi_idx, bi_val in enumerate(b_icons):
+                        _check_brand_icon_ref(
+                            bi_val,
+                            f"Revision '{rev_id}' sheet-index '{sec_id}' entry '{epage}' brandIcons[{bi_idx}]",
+                            owner_page_id,
+                            declared_symbol_ids,
+                            pages_using_brand_icons,
+                            display_path,
+                            script_line,
+                            findings,
+                        )
 
             sec_refs = entry.get("sections") if "sections" in entry else entry.get("sheets")
             indexed_sheet_nos: set[str] = set()
@@ -1956,6 +2164,8 @@ def _validate_revision_target_refs(
     rev: dict[str, Any],
     rev_id: str,
     targets: dict[str, Any],
+    page_kinds: dict[str, str],
+    discussion_gate_targets: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -2027,6 +2237,91 @@ def _validate_revision_target_refs(
             check_obj_tid(sec, f"page '{pid}' section '{sec_id}'")
             check_strip(sec.get("summaryStrip"), f"section '{sec_id}' summaryStrip")
 
+            if "decisionRefs" in sec and sec["decisionRefs"] is not None:
+                drefs = sec["decisionRefs"]
+                if not isinstance(drefs, list):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' page '{pid}' section '{sec_id}' field 'decisionRefs' must be an array.",
+                            line=script_line,
+                        )
+                    )
+                else:
+                    for dr_idx, dref in enumerate(drefs):
+                        if not isinstance(dref, dict):
+                            findings.append(
+                                Finding(
+                                    "snapshot-schema",
+                                    display_path,
+                                    f"Revision '{rev_id}' page '{pid}' section '{sec_id}' decisionRefs[{dr_idx}] must be an object.",
+                                    line=script_line,
+                                )
+                            )
+                            continue
+                        for req_f in ("code", "label"):
+                            if not isinstance(dref.get(req_f), str) or not str(dref.get(req_f)).strip():
+                                findings.append(
+                                    Finding(
+                                        "snapshot-schema",
+                                        display_path,
+                                        f"Revision '{rev_id}' page '{pid}' section '{sec_id}' decisionRefs[{dr_idx}] missing non-empty '{req_f}'.",
+                                        line=script_line,
+                                    )
+                                )
+                        dr_tid = dref.get("targetId")
+                        if not isinstance(dr_tid, str) or not dr_tid.strip():
+                            findings.append(
+                                Finding(
+                                    "targets-and-dag",
+                                    display_path,
+                                    f"Revision '{rev_id}' page '{pid}' section '{sec_id}' decisionRefs[{dr_idx}] has malformed targetId {dr_tid!r}.",
+                                    line=script_line,
+                                )
+                            )
+                        elif dr_tid not in targets:
+                            findings.append(
+                                Finding(
+                                    "targets-and-dag",
+                                    display_path,
+                                    f"Revision '{rev_id}' page '{pid}' section '{sec_id}' decisionRefs[{dr_idx}] references unregistered targetId '{dr_tid}'.",
+                                    line=script_line,
+                                )
+                            )
+                        else:
+                            t_rec = targets.get(dr_tid)
+                            if not isinstance(t_rec, dict):
+                                findings.append(
+                                    Finding(
+                                        "snapshot-schema",
+                                        display_path,
+                                        f"Revision '{rev_id}' page '{pid}' section '{sec_id}' decisionRefs[{dr_idx}] targetId '{dr_tid}' resolves to a non-object target record ({type(t_rec).__name__}).",
+                                        line=script_line,
+                                    )
+                                )
+                            else:
+                                t_page = t_rec.get("pageId")
+                                t_kind = page_kinds.get(t_page) if isinstance(t_page, str) else None
+                                if t_kind != "discussion":
+                                    findings.append(
+                                        Finding(
+                                            "targets-and-dag",
+                                            display_path,
+                                            f"Revision '{rev_id}' page '{pid}' section '{sec_id}' decisionRefs[{dr_idx}] targetId '{dr_tid}' resolves to page '{t_page}' (kind='{t_kind}'), expected a 'discussion' page.",
+                                            line=script_line,
+                                        )
+                                    )
+                                elif dr_tid not in discussion_gate_targets:
+                                    findings.append(
+                                        Finding(
+                                            "targets-and-dag",
+                                            display_path,
+                                            f"Revision '{rev_id}' page '{pid}' section '{sec_id}' decisionRefs[{dr_idx}] targetId '{dr_tid}' must reference a 'decision-gate' target on a 'discussion' page (not a non-gate section or node).",
+                                            line=script_line,
+                                        )
+                                    )
+
             def check_diagram_targets(diag: Any, ctx: str) -> None:
                 if not isinstance(diag, dict):
                     return
@@ -2060,8 +2355,31 @@ def _validate_revision_target_refs(
                     if isinstance(opts, list):
                         for opt in opts:
                             if isinstance(opt, dict):
-                                oid = str(opt.get("optionId", "<unnamed>"))
+                                oid = str(opt.get("optionId") or opt.get("id") or "<unnamed>")
                                 check_obj_tid(opt, f"decision gate '{gid}' option '{oid}'")
+                    aff_refs = gate.get("affectedRefs")
+                    if isinstance(aff_refs, list):
+                        for ar_idx, aref in enumerate(aff_refs):
+                            if isinstance(aref, dict):
+                                ar_tid = aref.get("targetId")
+                                if not isinstance(ar_tid, str) or not ar_tid.strip():
+                                    findings.append(
+                                        Finding(
+                                            "targets-and-dag",
+                                            display_path,
+                                            f"Revision '{rev_id}' decision gate '{gid}' affectedRefs[{ar_idx}] has malformed targetId {ar_tid!r}.",
+                                            line=script_line,
+                                        )
+                                    )
+                                elif ar_tid not in targets:
+                                    findings.append(
+                                        Finding(
+                                            "targets-and-dag",
+                                            display_path,
+                                            f"Revision '{rev_id}' decision gate '{gid}' affectedRefs[{ar_idx}] references unregistered targetId '{ar_tid}'.",
+                                            line=script_line,
+                                        )
+                                    )
             elif sec_kind == "ledger":
                 ledger = sec.get("ledger")
                 if isinstance(ledger, dict):
@@ -2186,7 +2504,9 @@ def _validate_step_strip(
 def _validate_decision_gate(
     gate: Any,
     rev_id: str,
+    owner_page_id: str,
     declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -2204,12 +2524,55 @@ def _validate_decision_gate(
                 line=script_line,
             )
         )
+    def _js_strip(text: str) -> str:
+        return re.sub(r"^[\s\ufeff]+|[\s\ufeff]+$", "", text)
+
     options = gate.get("options", [])
+    option_ids: set[str] = set()
     if isinstance(options, list):
         for opt in options:
             if not isinstance(opt, dict):
                 continue
-            oid = str(opt.get("optionId", "<unnamed>"))
+            raw_oid = opt.get("optionId") if "optionId" in opt else opt.get("id")
+            if isinstance(raw_oid, str):
+                stripped_oid = _js_strip(raw_oid)
+                if not stripped_oid:
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' option has blank optionId {raw_oid!r}.",
+                            line=script_line,
+                        )
+                    )
+                elif raw_oid != stripped_oid:
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' option optionId {raw_oid!r} must not have leading or trailing whitespace.",
+                            line=script_line,
+                        )
+                    )
+                else:
+                    option_ids.add(raw_oid)
+            oid = str(raw_oid or "<unnamed>")
+            if "brandIcon" in opt and opt["brandIcon"] is not None:
+                _check_brand_icon_ref(
+                    opt["brandIcon"],
+                    f"Revision '{rev_id}' decision gate '{gid}' option '{oid}'",
+                    owner_page_id,
+                    declared_symbol_ids,
+                    pages_using_brand_icons,
+                    display_path,
+                    script_line,
+                    findings,
+                )
+            rendered_svg_field = (
+                "previewSvg"
+                if opt.get("previewSvg") is not None
+                else ("optionSvg" if opt.get("optionSvg") is not None else None)
+            )
             for svg_field in ("previewSvg", "optionSvg"):
                 svg_val = opt.get(svg_field)
                 if svg_val is None:
@@ -2237,12 +2600,203 @@ def _validate_decision_gate(
                                     line=script_line,
                                 )
                             )
+                        elif target_id.startswith("brand-") and svg_field == rendered_svg_field:
+                            pages_using_brand_icons.add(owner_page_id)
+
+    is_locked_disp = disp in ("locked", "accepted")
+    if is_locked_disp and "selectedOptionId" not in gate:
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"Revision '{rev_id}' locked decision gate '{gid}' missing required non-empty 'selectedOptionId'.",
+                line=script_line,
+            )
+        )
+    if "selectedOptionId" in gate:
+        sel_id = gate["selectedOptionId"]
+        if not isinstance(sel_id, str) or not _js_strip(sel_id):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' field 'selectedOptionId' must be a non-empty string when provided (got {sel_id!r}).",
+                    line=script_line,
+                )
+            )
+        elif sel_id != _js_strip(sel_id):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' field 'selectedOptionId' {sel_id!r} must not have leading or trailing whitespace.",
+                    line=script_line,
+                )
+            )
+        elif sel_id not in option_ids:
+            findings.append(
+                Finding(
+                    "targets-and-dag",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' selectedOptionId '{sel_id}' does not match any optionId in options ({sorted(option_ids)}).",
+                    line=script_line,
+                )
+            )
+
+    if is_locked_disp:
+        for req_locked_field in ("rationale", "decisionSource"):
+            val = gate.get(req_locked_field)
+            if not isinstance(val, str) or not _js_strip(val):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"Revision '{rev_id}' locked decision gate '{gid}' missing required non-empty '{req_locked_field}'.",
+                        line=script_line,
+                    )
+                )
+
+    if "recommendedOptionId" in gate and gate["recommendedOptionId"] is not None:
+        rec_id = gate["recommendedOptionId"]
+        if not isinstance(rec_id, str) or not _js_strip(rec_id):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' field 'recommendedOptionId' must be a non-empty string when provided (got {rec_id!r}).",
+                    line=script_line,
+                )
+            )
+        elif rec_id != _js_strip(rec_id):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' field 'recommendedOptionId' {rec_id!r} must not have leading or trailing whitespace.",
+                    line=script_line,
+                )
+            )
+        elif rec_id not in option_ids:
+            findings.append(
+                Finding(
+                    "targets-and-dag",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' recommendedOptionId '{rec_id}' does not match any optionId in options ({sorted(option_ids)}).",
+                    line=script_line,
+                )
+            )
+
+    if "criteriaMatrix" in gate and gate["criteriaMatrix"] is not None:
+        matrix = gate["criteriaMatrix"]
+        if not isinstance(matrix, list):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' field 'criteriaMatrix' must be an array.",
+                    line=script_line,
+                )
+            )
+        else:
+            for c_idx, crow in enumerate(matrix):
+                if not isinstance(crow, dict):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' criteriaMatrix[{c_idx}] must be an object.",
+                            line=script_line,
+                        )
+                    )
+                    continue
+                if not isinstance(crow.get("criterion"), str) or not str(crow.get("criterion")).strip():
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' criteriaMatrix[{c_idx}] missing non-empty 'criterion'.",
+                            line=script_line,
+                        )
+                    )
+                if "values" not in crow or not isinstance(crow["values"], dict):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' criteriaMatrix[{c_idx}] must include object field 'values'.",
+                            line=script_line,
+                        )
+                    )
+                if "winnerOptionId" in crow and crow["winnerOptionId"] is not None:
+                    win_id = crow["winnerOptionId"]
+                    if not isinstance(win_id, str) or not _js_strip(win_id):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"Revision '{rev_id}' decision gate '{gid}' criteriaMatrix[{c_idx}] field 'winnerOptionId' must be a non-empty string when provided (got {win_id!r}).",
+                                line=script_line,
+                            )
+                        )
+                    elif win_id != _js_strip(win_id):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"Revision '{rev_id}' decision gate '{gid}' criteriaMatrix[{c_idx}] field 'winnerOptionId' {win_id!r} must not have leading or trailing whitespace.",
+                                line=script_line,
+                            )
+                        )
+                    elif win_id not in option_ids:
+                        findings.append(
+                            Finding(
+                                "targets-and-dag",
+                                display_path,
+                                f"Revision '{rev_id}' decision gate '{gid}' criteriaMatrix[{c_idx}] winnerOptionId '{win_id}' does not match any optionId in options ({sorted(option_ids)}).",
+                                line=script_line,
+                            )
+                        )
+
+    if "affectedRefs" in gate and gate["affectedRefs"] is not None:
+        aff = gate["affectedRefs"]
+        if not isinstance(aff, list):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' decision gate '{gid}' field 'affectedRefs' must be an array.",
+                    line=script_line,
+                )
+            )
+        else:
+            for ar_idx, aref in enumerate(aff):
+                if not isinstance(aref, dict):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' affectedRefs[{ar_idx}] must be an object.",
+                            line=script_line,
+                        )
+                    )
+                    continue
+                if not isinstance(aref.get("label"), str) or not str(aref.get("label")).strip():
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' affectedRefs[{ar_idx}] missing non-empty 'label'.",
+                            line=script_line,
+                        )
+                    )
 
 
 def _validate_figure_icons(
     diagram: Any,
     rev_id: str,
+    owner_page_id: str,
     declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -2450,6 +3004,8 @@ def _validate_figure_icons(
                             line=script_line,
                         )
                     )
+                elif sym_id.startswith("brand-"):
+                    pages_using_brand_icons.add(owner_page_id)
 
         bar_ratio = node.get("barRatio")
         if bar_ratio is not None:
@@ -2537,8 +3093,10 @@ def _validate_figure_icons(
 def _validate_specimen_assets(
     grid: Any,
     rev_id: str,
+    owner_page_id: str,
     html_dir: Path,
     declared_symbol_ids: set[str],
+    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -2592,6 +3150,26 @@ def _validate_specimen_assets(
                             line=script_line,
                         )
                     )
+                elif sym_id.startswith("brand-"):
+                    pages_using_brand_icons.add(owner_page_id)
+            for svg_field in ("previewSvg", "preview25DSvg"):
+                svg_val = item.get(svg_field)
+                if isinstance(svg_val, str):
+                    for match in USE_HREF_RE.finditer(svg_val):
+                        ref = (match.group(1) or match.group(2) or "").strip()
+                        if ref.startswith("#"):
+                            target_id = ref[1:]
+                            if target_id not in declared_symbol_ids:
+                                findings.append(
+                                    Finding(
+                                        "svg-sprite",
+                                        display_path,
+                                        f"Revision '{rev_id}' specimen '{item.get('itemId')}' {svg_field} references undeclared SVG symbol '{ref}'.",
+                                        line=script_line,
+                                    )
+                                )
+                            elif target_id.startswith("brand-"):
+                                pages_using_brand_icons.add(owner_page_id)
 
     for group in (
         grid.get("runtimeComparisons", [])

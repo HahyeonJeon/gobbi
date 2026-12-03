@@ -119,16 +119,16 @@
     if (!status)
       return "neutral";
     const s = status.toLowerCase();
-    if (s === "ok" || s === "passed" || s === "ready" || s === "done" || s === "accepted" || s === "accept" || s === "resolved" || s === "fixed") {
+    if (s === "ok" || s === "passed" || s === "ready" || s === "done" || s === "complete" || s === "accepted" || s === "accept" || s === "locked" || s === "resolved" || s === "fixed") {
       return "ok";
     }
-    if (s === "wait" || s === "pending" || s === "open" || s === "in-progress" || s === "queued" || s === "revise" || s === "received" || s === "copied" || s === "re-anchor-needed") {
+    if (s === "wait" || s === "open" || s === "pending" || s === "in-progress" || s === "revise" || s === "warning" || s === "partial" || s === "received" || s === "copied" || s === "re-anchor-needed") {
       return "wait";
     }
-    if (s === "stop" || s === "failed" || s === "blocked" || s === "blocker" || s === "reject" || s === "overturned" || s === "high" || s === "stale-needs-rerun") {
+    if (s === "stop" || s === "failed" || s === "blocked" || s === "blocker" || s === "overturned" || s === "reject" || s === "rejected" || s === "high" || s === "stale-needs-rerun") {
       return "stop";
     }
-    if (s === "not run" || s === "not-run" || s === "inconclusive" || s === "deferred" || s === "neutral" || s === "skipped") {
+    if (s === "queued" || s === "planned" || s === "not run" || s === "not-run" || s === "inconclusive" || s === "deferred" || s === "neutral" || s === "skipped") {
       return "neutral";
     }
     return "neutral";
@@ -158,12 +158,12 @@
               id: key,
               kind: "decision",
               title: g.title,
-              subtitle: `Decision Gate · ${g.disposition}`,
+              subtitle: `Decision · ${g.disposition}`,
               pageId: page.pageId,
               targetId: g.targetId,
               sectionId: section.id,
               status: g.disposition,
-              keywords: `${g.title} ${g.prompt} ${g.targetId} ${g.options.map((o) => o.label).join(" ")}`.toLowerCase()
+              keywords: `${g.title} ${g.question ?? g.prompt} ${g.rationale ?? ""} ${g.targetId} ${g.options.map((o) => o.label).join(" ")}`.toLowerCase()
             });
           }
         } else if (section.kind === "task-graph") {
@@ -185,7 +185,8 @@
             }
           }
         } else if (section.kind === "ledger") {
-          const kind = section.ledger.variant === "issues" ? "issue" : "check";
+          const variant = section.ledger.variant;
+          const kind = variant === "issues" ? "issue" : variant === "risks" ? "risk" : variant === "outputs" ? "output" : variant === "decisions" ? "decision" : "check";
           for (const row of section.ledger.rows) {
             const key = `${kind}:${row.targetId}:${row.rowId}`;
             if (!seen.has(key)) {
@@ -251,7 +252,7 @@
       if (!initialRev) {
         throw new Error("Snapshot contains zero revisions.");
       }
-      const firstPage = initialRev.pages[0]?.pageId ?? "overview";
+      const firstPage = initialRev.pages.find((p) => p.kind === "overview")?.pageId ?? initialRev.pages[0]?.pageId ?? "overview";
       let activePageId = firstPage;
       let selectedTargetId = null;
       let missingTargetId = null;
@@ -1107,7 +1108,7 @@
     toolbar.appendChild(controls);
     root.appendChild(toolbar);
     let opsConsoleEl = null;
-    let scenarioTabBtns = [];
+    let tabButtons = [];
     let stepStripContainer = null;
     let stepStripCardEls = [];
     if (hasOpsConsole) {
@@ -1133,11 +1134,11 @@
             stopPlayback();
             activeScenarioIndex = idx;
             activeStepIndex = -1;
-            syncScenarioTabs();
+            syncTabs();
             renderStepStrip();
             applyStepVisual();
           });
-          scenarioTabBtns.push(tab);
+          tabButtons.push(tab);
           tabBar.appendChild(tab);
         });
         opsConsoleEl.appendChild(tabBar);
@@ -1147,8 +1148,8 @@
       opsConsoleEl.appendChild(stepStripContainer);
       root.appendChild(opsConsoleEl);
     }
-    const syncScenarioTabs = () => {
-      scenarioTabBtns.forEach((btn, idx) => {
+    const syncTabs = () => {
+      tabButtons.forEach((btn, idx) => {
         const on = idx === activeScenarioIndex;
         btn.classList.toggle("is-active", on);
         btn.setAttribute("aria-selected", String(on));
@@ -1272,7 +1273,7 @@
       const containersLayer = svgEl("g", { class: "wb-layer-containers" });
       for (const c of activeSpec.containers ?? []) {
         const cg = svgEl("g", {
-          class: `wb-container wb-el-${c.level}`,
+          class: "wb-container",
           "data-wb-target": c.targetId
         });
         cg.appendChild(svgEl("rect", {
@@ -1355,8 +1356,7 @@
             x: anchor.x,
             y: anchor.y + 3.5,
             "text-anchor": "middle",
-            class: "wb-wire-label",
-            style: "paint-order: stroke; stroke-linejoin: round;"
+            class: "wb-wire-label"
           });
           txt.textContent = edge.label;
           lg.appendChild(bg);
@@ -1383,8 +1383,9 @@
       for (const node of activeSpec.nodes) {
         const level = node.level ?? 2;
         const isStaleNode = node.status === "stale-needs-rerun";
+        const nodeTone = statusToTone(node.status);
         const g = svgEl("g", {
-          class: `wb-diagram-node wb-el-${level} ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
+          class: `wb-diagram-node ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
           "data-node-id": node.id,
           "data-wb-target": node.targetId,
           "data-wb-stale": isStaleNode ? "true" : undefined,
@@ -1400,6 +1401,16 @@
           rx: 2,
           class: `wb-node-rect wb-el-${level}${node.kind ? ` wb-node-${node.kind}` : ""}`
         }));
+        if (node.status && node.status.trim()) {
+          g.appendChild(svgEl("rect", {
+            x: node.x,
+            y: node.y,
+            width: 3.5,
+            height: node.h,
+            rx: 1.5,
+            class: `wb-node-status-bar wb-status-${nodeTone}`
+          }));
+        }
         let textStartX = node.x + 14;
         if (node.brandIcon || node.uiIcon) {
           const iconHref = node.brandIcon ? node.brandIcon.startsWith("#") ? node.brandIcon : `#brand-${node.brandIcon}` : node.uiIcon.startsWith("#") ? node.uiIcon : `#wb-ico-${node.uiIcon}`;
@@ -1463,13 +1474,14 @@
           const labelReserve = node.barLabel ? Math.max(36, node.barLabel.length * 6.5 + 8) : 0;
           const trackW = Math.max(24, node.w - 24 - labelReserve);
           const barH = 8;
+          const isNotRunBar = (node.status ?? "").toLowerCase() === "not run" || (node.status ?? "").toLowerCase() === "not-run";
           g.appendChild(svgEl("rect", {
             x: barX,
             y: barY,
             width: trackW,
             height: barH,
             rx: 1,
-            class: "wb-svg-bar-track"
+            class: `wb-svg-bar-track${isNotRunBar ? " is-neutral is-not-run" : ""}`
           }));
           if (clamped > 0) {
             g.appendChild(svgEl("rect", {
@@ -1478,7 +1490,7 @@
               width: Math.max(2, Math.round(trackW * clamped)),
               height: barH,
               rx: 1,
-              class: `wb-svg-bar-fill ${statusClass(node.status)}`,
+              class: `wb-svg-bar-fill ${statusClass(node.status)} is-${nodeTone}`,
               "data-bar-ratio": String(clamped)
             }));
           }
@@ -2056,6 +2068,7 @@
         targetId: m.targetId
       });
       tasks.forEach((task, rowIdx) => {
+        const taskChipLabel = task.status === "done" ? "Complete" : task.status === "in-progress" ? "In progress" : task.status === "queued" ? "Planned" : task.status === "blocked" ? "Blocked" : task.status;
         nodes.push({
           id: task.taskId,
           label: task.title,
@@ -2065,9 +2078,10 @@
           w: nodeW,
           h: nodeH,
           targetId: task.targetId,
+          brandIcon: task.brandIcon,
           status: task.status,
           level: 2,
-          chips: [task.status, ...task.domain ? [task.domain] : []],
+          chips: [taskChipLabel, ...task.domain ? [task.domain] : []],
           stageIndex: colIdx
         });
       });
@@ -2139,6 +2153,11 @@
     svg.appendChild(use);
     return svg;
   }
+  function renderInlineBrandIcon(name, size = 16) {
+    const svg = renderIcon(name, "brand", size);
+    svg.setAttribute("class", "wb-icon wb-brand-icon wb-brand-icon-inline");
+    return svg;
+  }
   function formatSourceAnchor(path, line) {
     if (!path)
       return "";
@@ -2150,10 +2169,10 @@
     if (tone === "ok")
       return "✓";
     if (tone === "wait")
-      return "○";
+      return s === "open" ? "○" : "◐";
     if (tone === "stop")
-      return s === "failed" || s === "reject" ? "×" : "◇";
-    return "◌";
+      return s === "blocker" || s === "stale-needs-rerun" ? "◇" : "×";
+    return "○";
   }
   function renderStatusBadge(label, statusForTone, extraBadgeClass = "") {
     const effective = statusForTone ?? label;
@@ -2207,11 +2226,15 @@
           return byVar;
       }
       if (pageKind === "issues") {
-        const primary = ledgers.find((l) => l.variant === "issues");
+        const primary = ledgers.find((l) => l.variant === "issues" || l.variant === "risks");
         if (primary)
           return primary;
-      } else if (pageKind === "verification") {
+      } else if (pageKind === "verification" || pageKind === "results") {
         const primary = ledgers.find((l) => l.variant === "verification");
+        if (primary)
+          return primary;
+      } else if (pageKind === "discussion") {
+        const primary = ledgers.find((l) => l.variant === "decisions");
         if (primary)
           return primary;
       }
@@ -2567,7 +2590,11 @@
   function sanitizeDiagramForStaleVerification(diagram, page, revision) {
     if (!isRevisionVerificationStale(revision))
       return diagram;
-    const isVerificationFigure = page.kind === "verification" || referencesVerificationData(revision, {
+    const isVerificationFigure = page.kind === "verification" || page.kind === "results" && (diagram.chartKind === "pipeline" || referencesVerificationData(revision, {
+      id: diagram.id,
+      label: diagram.title,
+      targetId: diagram.targetId
+    })) || referencesVerificationData(revision, {
       id: diagram.id,
       label: diagram.title,
       targetId: diagram.targetId
@@ -2835,9 +2862,21 @@
           targetId: s.targetId
         }))
       }));
-      const deliveryEntries = revision.pages.filter((p) => p.kind === "plan" || p.kind === "verification").map((p) => ({
+      const discussionEntries = revision.pages.filter((p) => p.kind === "discussion").map((p) => ({
         pageId: p.pageId,
-        pageCode: p.pageCode ?? (p.kind === "plan" ? "P" : "V"),
+        pageCode: p.pageCode ?? "C",
+        title: p.title,
+        readiness: p.status?.toLowerCase() === "ready" ? "ready" : "draft",
+        sections: p.sections.map((s, si) => ({
+          sheetNo: s.sheetNo ?? String(si + 1).padStart(2, "0"),
+          title: s.title,
+          sectionId: s.id,
+          targetId: s.targetId
+        }))
+      }));
+      const deliveryEntries = revision.pages.filter((p) => p.kind === "plan" || p.kind === "results" || p.kind === "verification").map((p) => ({
+        pageId: p.pageId,
+        pageCode: p.pageCode ?? (p.kind === "plan" ? "P" : p.kind === "results" ? "R" : "V"),
         title: p.title,
         readiness: p.status?.toLowerCase() === "ready" ? "ready" : "draft",
         sections: p.sections.map((s, si) => ({
@@ -2862,6 +2901,8 @@
       const derived = [];
       if (designEntries.length > 0)
         derived.push({ label: "DESIGN", entries: designEntries });
+      if (discussionEntries.length > 0)
+        derived.push({ label: "DISCUSSION", entries: discussionEntries });
       if (deliveryEntries.length > 0)
         derived.push({ label: "DELIVERY", entries: deliveryEntries });
       if (issueEntries.length > 0)
@@ -2876,7 +2917,7 @@
       const list = el("div", "wb-index-entries");
       for (const entry of group.entries) {
         const entryPage = revision.pages.find((p) => p.pageId === entry.pageId);
-        const isVerificationEntry = entryPage?.kind === "verification" || entry.pageId === "verification";
+        const isVerificationEntry = entryPage?.kind === "results" || entryPage?.kind === "verification" || entry.pageId === "results" || entry.pageId === "verification";
         const entryStale = verificationStale && isVerificationEntry;
         const card = el("div", `wb-index-entry${entryStale ? " wb-status-stop is-stale" : ""}`);
         card.setAttribute("data-index-page", entry.pageId);
@@ -2891,6 +2932,13 @@
         }
         pageLink.addEventListener("click", () => store.navigatePage(entry.pageId));
         head.appendChild(pageLink);
+        if (entry.brandIcons && entry.brandIcons.length > 0) {
+          const iconStrip = el("span", "wb-index-brand-icons");
+          for (const bi of entry.brandIcons) {
+            iconStrip.appendChild(renderInlineBrandIcon(bi, 14));
+          }
+          head.appendChild(iconStrip);
+        }
         if (entryStale) {
           const staleLabel = "stale-needs-rerun (rerun required)";
           const glyphEl = el("span", "wb-readiness-glyph is-stale wb-status-stop", "◇");
@@ -3067,7 +3115,7 @@
         if (section.kind === "decision-gate" && section.gate.disposition === "open") {
           openGates.push({ pageId: page.pageId, gate: section.gate });
         }
-        if (section.kind === "ledger" && section.ledger.variant === "issues") {
+        if (section.kind === "ledger" && (section.ledger.variant === "issues" || section.ledger.variant === "risks")) {
           for (const row of section.ledger.rows) {
             if (row.bucket === "blocker" || row.severity === "blocker") {
               blockers.push({ pageId: page.pageId, row });
@@ -3121,28 +3169,105 @@
   function renderDecisionGateCard(gate, store) {
     const card = el("div", "wb-view wb-decision-card");
     card.setAttribute("data-wb-target", gate.targetId);
-    const header = el("div", "wb-view-header");
-    const titleWrap = el("div", "wb-decision-title-wrap");
-    titleWrap.appendChild(el("h3", "wb-card-title", gate.title));
-    titleWrap.appendChild(renderStatusBadge(gate.disposition, gate.disposition));
-    header.appendChild(titleWrap);
+    const optIdOf = (opt) => opt.optionId || opt.id || "";
+    const isLocked = gate.disposition === "locked" || gate.disposition === "accepted";
+    const isOverturned = gate.disposition === "overturned";
+    const bannerStateClass = isLocked ? "is-locked" : isOverturned ? "is-overturned" : "is-open";
+    const questionText = gate.question ?? gate.prompt;
+    const chosenOption = gate.selectedOptionId ? gate.options.find((o) => optIdOf(o) === gate.selectedOptionId) : undefined;
+    const hasRationale = typeof gate.rationale === "string" && gate.rationale.trim().length > 0;
+    const hasDecisionSource = typeof gate.decisionSource === "string" && gate.decisionSource.trim().length > 0;
+    const missingLockedFields = [];
+    if (isLocked) {
+      if (!chosenOption)
+        missingLockedFields.push("selectedOptionId");
+      if (!hasRationale)
+        missingLockedFields.push("rationale");
+      if (!hasDecisionSource)
+        missingLockedFields.push("decisionSource");
+    }
+    const isIncompleteLocked = isLocked && missingLockedFields.length > 0;
+    const effectiveBannerStateClass = isIncompleteLocked ? "is-incomplete wb-status-wait" : bannerStateClass;
+    const banner = el("div", `wb-decision-outcome-banner ${effectiveBannerStateClass}`);
+    if (isIncompleteLocked)
+      banner.setAttribute("data-wb-incomplete", "true");
+    const bannerMain = el("div", "wb-decision-outcome-main");
+    const bannerHead = el("div", "wb-decision-outcome-head");
+    if (isIncompleteLocked) {
+      bannerHead.appendChild(renderStatusBadge("gate-incomplete", "wait"));
+      bannerHead.appendChild(el("strong", "wb-decision-outcome-title", `· Incomplete decision record (missing ${missingLockedFields.join(", ")})`));
+      if (hasDecisionSource && gate.decisionSource) {
+        bannerHead.appendChild(el("span", "wb-decision-outcome-meta wb-decision-source", gate.decisionSource));
+      }
+    } else if (isLocked) {
+      bannerHead.appendChild(renderStatusBadge("Locked", "locked"));
+      if (chosenOption) {
+        bannerHead.appendChild(el("strong", "wb-decision-outcome-title wb-decision-chosen-label", `· ${chosenOption.label}`));
+      }
+      if (hasDecisionSource && gate.decisionSource) {
+        bannerHead.appendChild(el("span", "wb-decision-outcome-meta wb-decision-source", gate.decisionSource));
+      }
+    } else if (isOverturned) {
+      bannerHead.appendChild(renderStatusBadge("Overturned", "overturned"));
+      if (hasDecisionSource && gate.decisionSource) {
+        bannerHead.appendChild(el("span", "wb-decision-outcome-meta wb-decision-source", gate.decisionSource));
+      }
+    } else {
+      bannerHead.appendChild(renderStatusBadge("Open Decision", "open"));
+    }
+    bannerMain.appendChild(bannerHead);
+    if (isLocked && hasRationale && gate.rationale) {
+      bannerMain.appendChild(elRich("p", "wb-decision-outcome-rationale wb-decision-rationale-lead", gate.rationale));
+      if (questionText) {
+        bannerMain.appendChild(elRich("p", "wb-decision-prompt", questionText));
+      }
+    } else if (questionText) {
+      bannerMain.appendChild(elRich("p", "wb-decision-prompt", questionText));
+    }
+    banner.appendChild(bannerMain);
+    const bannerActions = el("div", "wb-decision-outcome-actions");
+    if (gate.affectedRefs && gate.affectedRefs.length > 0) {
+      const refsWrap = el("div", "wb-decision-ref-row wb-decision-refs");
+      for (const ref of gate.affectedRefs) {
+        const refBtn = el("button", "wb-decision-ref-chip", `${ref.code} ${ref.label} ↗`);
+        refBtn.type = "button";
+        refBtn.setAttribute("data-wb-ref-target", ref.targetId);
+        refBtn.addEventListener("click", () => {
+          if (ref.targetId)
+            store.selectTarget(ref.targetId);
+          else if (ref.pageId)
+            store.navigatePage(ref.pageId);
+        });
+        refsWrap.appendChild(refBtn);
+      }
+      bannerActions.appendChild(refsWrap);
+    }
     const inspectBtn = el("button", "wb-btn wb-btn-ghost", "Inspect Decision");
     inspectBtn.type = "button";
     inspectBtn.addEventListener("click", () => store.selectTarget(gate.targetId));
-    header.appendChild(inspectBtn);
-    card.appendChild(header);
-    card.appendChild(elRich("p", "wb-decision-prompt", gate.prompt));
+    bannerActions.appendChild(inspectBtn);
+    banner.appendChild(bannerActions);
+    card.appendChild(banner);
     const note = el("p", "wb-decision-disclaimer", "Exploratory review view: selecting or commenting on an option drafts feedback and is not binding approval.");
     card.appendChild(note);
     const optionsGrid = el("div", "wb-decision-options");
     for (const opt of gate.options) {
-      const isRec = opt.recommended || opt.optionId === gate.recommendedOptionId;
-      const col = el("div", `wb-decision-option${isRec ? " is-recommended" : ""}`);
+      const oid = optIdOf(opt);
+      const isChosen = Boolean(gate.selectedOptionId && oid === gate.selectedOptionId);
+      const isRec = Boolean(opt.recommended || gate.recommendedOptionId && oid === gate.recommendedOptionId);
+      const col = el("div", `wb-decision-option wb-option-card${isChosen ? " is-chosen" : ""}${isRec ? " is-recommended" : ""}`);
       if (opt.targetId)
         col.setAttribute("data-wb-target", opt.targetId);
       const optHeader = el("div", "wb-decision-option-header");
-      optHeader.appendChild(el("h4", "wb-decision-option-title", opt.label));
-      if (isRec) {
+      const optTitleGroup = el("div", "wb-decision-option-title-wrap");
+      if (opt.brandIcon) {
+        optTitleGroup.appendChild(renderInlineBrandIcon(opt.brandIcon, 16));
+      }
+      optTitleGroup.appendChild(el("h4", "wb-decision-option-title", opt.label));
+      optHeader.appendChild(optTitleGroup);
+      if (isChosen) {
+        optHeader.appendChild(renderStatusBadge("Chosen", "ok"));
+      } else if (isRec) {
         optHeader.appendChild(renderStatusBadge("Recommended", "ok"));
       }
       col.appendChild(optHeader);
@@ -3184,7 +3309,7 @@
       trade.append(prosBox, consBox);
       col.appendChild(trade);
       const actions = el("div", "wb-decision-option-actions");
-      const commentBtn = el("button", "wb-btn wb-btn-ghost", "Comment on option");
+      const commentBtn = el("button", "wb-btn wb-btn-ghost", "Comment on Option");
       commentBtn.type = "button";
       commentBtn.addEventListener("click", () => {
         store.openFeedbackForTarget(opt.targetId ?? gate.targetId, "approve-candidate", `${gate.title} — ${opt.label}`, `Regarding ${opt.label}: `);
@@ -3194,11 +3319,51 @@
       optionsGrid.appendChild(col);
     }
     card.appendChild(optionsGrid);
-    if (gate.reversalEvidence) {
-      const rev = el("div", "wb-decision-reversal");
-      rev.appendChild(el("strong", "", "Reversal evidence: "));
-      rev.appendChild(elRich("span", "", gate.reversalEvidence));
-      card.appendChild(rev);
+    if (gate.criteriaMatrix && gate.criteriaMatrix.length > 0) {
+      const cWrap = el("div", "wb-decision-criteria-wrap");
+      const cTable = el("table", "wb-data-table wb-decision-criteria-table");
+      const thead = document.createElement("thead");
+      const htr = document.createElement("tr");
+      htr.appendChild(el("th", "", "Criterion"));
+      for (const opt of gate.options) {
+        htr.appendChild(el("th", "", opt.label));
+      }
+      thead.appendChild(htr);
+      cTable.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      for (const crow of gate.criteriaMatrix) {
+        const tr = document.createElement("tr");
+        tr.appendChild(el("td", "wb-criteria-name", crow.criterion));
+        const rowValues = crow && typeof crow.values === "object" && crow.values !== null ? crow.values : {};
+        for (const opt of gate.options) {
+          const oid = optIdOf(opt);
+          const isWinner = Boolean(crow.winnerOptionId && crow.winnerOptionId === oid);
+          const val = rowValues[oid] ?? "—";
+          const td = el("td", isWinner ? "is-winner" : "", val);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      cTable.appendChild(tbody);
+      cWrap.appendChild(cTable);
+      card.appendChild(cWrap);
+    }
+    const showBottomRationale = hasRationale && !isLocked;
+    if (showBottomRationale || gate.reversalEvidence) {
+      const split = el("div", "wb-decision-meta-split");
+      if (showBottomRationale && gate.rationale) {
+        const ratCol = el("div", "wb-decision-meta-cell wb-decision-rationale");
+        ratCol.appendChild(el("strong", "wb-decision-meta-label", "Rationale"));
+        ratCol.appendChild(elRich("p", "wb-decision-meta-body", gate.rationale));
+        split.appendChild(ratCol);
+      }
+      if (gate.reversalEvidence) {
+        const revCol = el("div", "wb-decision-meta-cell wb-decision-reversal");
+        revCol.appendChild(el("strong", "wb-decision-meta-label", "Reopen Trigger"));
+        revCol.appendChild(elRich("p", "wb-decision-meta-body", gate.reversalEvidence));
+        split.appendChild(revCol);
+      }
+      card.appendChild(split);
     }
     if (gate.stances && gate.stances.length > 0) {
       const stancesBox = el("div", "wb-decision-stances");
@@ -3211,7 +3376,7 @@
         if (st.role)
           head.appendChild(el("span", "wb-chip", st.role));
         if (st.prefersOptionId) {
-          const matched = gate.options.find((o) => o.optionId === st.prefersOptionId);
+          const matched = gate.options.find((o) => optIdOf(o) === st.prefersOptionId);
           head.appendChild(el("span", "wb-badge wb-status-neutral", `prefers ${matched?.label ?? st.prefersOptionId}`));
         }
         if (st.provenance)
@@ -3742,14 +3907,17 @@
       };
     }
     const doneCount = graph.goalProgress?.completed ?? graph.tasks.filter((t) => t.status === "done").length;
+    const inProgressCount = graph.tasks.filter((t) => t.status === "in-progress").length;
+    const blockedCount = graph.tasks.filter((t) => t.status === "blocked").length;
     const totalCount = graph.goalProgress?.total ?? graph.tasks.length;
     const pct = totalCount > 0 ? Math.round(doneCount / totalCount * 100) : 0;
+    const allDone = totalCount > 0 && doneCount >= totalCount;
     const header = el("div", "wb-view-header");
     const titleSide = el("div", "wb-dag-header-left");
     if (!duplicatesSectionTitle) {
       titleSide.appendChild(el("h3", "wb-card-title", graph.title));
     }
-    titleSide.appendChild(renderStatusBadge(`${doneCount} / ${totalCount} done (${pct}%)`, "ok", "wb-tabular"));
+    titleSide.appendChild(renderStatusBadge(`${doneCount} / ${totalCount} done (${pct}%)`, allDone ? "done" : "in-progress", "wb-tabular"));
     header.appendChild(titleSide);
     if (graph.asOfCommit || graph.asOfAt || graph.provenance) {
       header.appendChild(renderProvenanceStamp(graph.provenance ?? {
@@ -3761,9 +3929,24 @@
     }
     root.appendChild(header);
     const track = el("div", "wb-progress-track wb-dag-progress");
-    const fill = el("div", "wb-progress-fill wb-status-ok");
-    fill.style.width = `${pct}%`;
-    track.appendChild(fill);
+    const segOkW = totalCount > 0 ? Math.min(100, doneCount / totalCount * 100) : 0;
+    const segWaitW = totalCount > 0 ? Math.min(100 - segOkW, inProgressCount / totalCount * 100) : 0;
+    const segStopW = totalCount > 0 ? Math.min(100 - segOkW - segWaitW, blockedCount / totalCount * 100) : 0;
+    if (segOkW > 0) {
+      const segOk = el("div", "wb-progress-seg wb-progress-seg-ok wb-status-ok");
+      segOk.style.width = `${segOkW}%`;
+      track.appendChild(segOk);
+    }
+    if (segWaitW > 0) {
+      const segWait = el("div", "wb-progress-seg wb-progress-seg-wait wb-status-wait");
+      segWait.style.width = `${segWaitW}%`;
+      track.appendChild(segWait);
+    }
+    if (segStopW > 0) {
+      const segStop = el("div", "wb-progress-seg wb-progress-seg-stop wb-status-stop");
+      segStop.style.width = `${segStopW}%`;
+      track.appendChild(segStop);
+    }
     root.appendChild(track);
     let selectedTaskId = null;
     const taskByTarget = new Map(graph.tasks.map((t) => [t.targetId, t]));
@@ -3810,10 +3993,16 @@
       const tr = el("tr", "wb-matrix-row");
       tr.tabIndex = 0;
       tr.setAttribute("data-wb-target", task.targetId);
-      tr.appendChild(el("td", "wb-matrix-title", `${task.taskId} · ${task.title}`));
+      const titleTd = el("td", "wb-matrix-title");
+      if (task.brandIcon) {
+        titleTd.appendChild(renderInlineBrandIcon(task.brandIcon, 16));
+      }
+      titleTd.appendChild(document.createTextNode(`${task.taskId} · ${task.title}`));
+      tr.appendChild(titleTd);
       tr.appendChild(el("td", "", msLabels.get(task.milestoneId) ?? task.milestoneId));
       const statusTd = el("td");
-      statusTd.appendChild(renderStatusBadge(task.status, task.status));
+      const taskStatusLabel = task.status === "done" ? "Complete" : task.status === "in-progress" ? "In progress" : task.status === "queued" ? "Planned" : task.status === "blocked" ? "Blocked" : task.status;
+      statusTd.appendChild(renderStatusBadge(taskStatusLabel, task.status));
       tr.appendChild(statusTd);
       tr.appendChild(el("td", "wb-mono-cell", task.dependsOn.length > 0 ? task.dependsOn.join(", ") : "—"));
       tr.appendChild(el("td", "", task.owner ?? "—"));
@@ -3883,19 +4072,25 @@
       root.setAttribute("data-wb-target", ledger.targetId);
     const revCommit = revision.commit?.trim() ?? "";
     const ledgerCommit = ledger.subjectCommit?.trim() ?? "";
-    const ledgerStale = !revCommit || ledger.stale === true || Boolean(ledgerCommit && ledgerCommit !== revCommit);
+    const isVerificationLedger = ledger.variant === "verification";
+    const isCoverageLedger = ledger.variant === "coverage";
+    const isVerificationBoundLedger = isVerificationLedger || isCoverageLedger;
+    const revVerificationStale = isCoverageLedger ? isRevisionVerificationStale(revision) : false;
+    const ledgerStale = ledger.stale === true || isVerificationBoundLedger && (revVerificationStale || !revCommit || Boolean(ledgerCommit && ledgerCommit !== revCommit));
     const isStale = (row) => {
       if (ledgerStale)
         return true;
       if (row.stale === true || row.status === "stale-needs-rerun")
         return true;
+      if (!isVerificationBoundLedger)
+        return false;
       const rowCommit = row.commit?.trim() ?? "";
       if (rowCommit && rowCommit !== revCommit)
         return true;
       return false;
     };
     const anyRowStale = ledger.rows.some((row) => isStale(row));
-    const verificationSummaryStale = ledger.variant === "verification" && (ledgerStale || anyRowStale);
+    const verificationSummaryStale = isVerificationBoundLedger && (ledgerStale || anyRowStale);
     const activeFilters = new Map;
     let searchQuery = "";
     let sortKey = "rowId";
@@ -4152,9 +4347,19 @@
               td.className = "wb-mono-cell wb-tabular";
               td.textContent = row.rowId;
             } else if (col.key === "title") {
+              if (row.brandIcon) {
+                td.appendChild(renderInlineBrandIcon(row.brandIcon, 16));
+              }
               td.appendChild(el("strong", "wb-row-title", row.title));
               if (row.metric) {
-                td.appendChild(el("span", "wb-chip wb-tabular", row.metric));
+                if (stale && PASSING_CLAIM_RE.test(row.metric)) {
+                  const stripped = stripPassingClaims(row.metric);
+                  const staleMetric = el("span", "wb-chip wb-tabular wb-status-stop", stripped ? `stale (recorded: ${stripped})` : "stale — rerun required");
+                  staleMetric.setAttribute("data-wb-stale", "true");
+                  td.appendChild(staleMetric);
+                } else {
+                  td.appendChild(el("span", "wb-chip wb-tabular", row.metric));
+                }
               }
             } else {
               const v = getSortValue(row, col.key);
@@ -4268,6 +4473,9 @@
       const tr = el("tr", "wb-ontology-row");
       tr.setAttribute("data-wb-target", row.targetId);
       const nameTd = el("td");
+      if (row.brandIcon) {
+        nameTd.appendChild(renderInlineBrandIcon(row.brandIcon, 16));
+      }
       nameTd.appendChild(el("strong", "", row.name));
       if (row.status) {
         nameTd.appendChild(renderStatusBadge(row.status, row.status));
@@ -4290,12 +4498,17 @@
     for (const v of verdicts) {
       const verdictCommit = v.subjectCommit?.trim() ?? "";
       const stale = !revCommit || sectionStale || v.stale === true || v.verdict === "stale-needs-rerun" || Boolean(verdictCommit && verdictCommit !== revCommit);
-      const card = el("article", "wb-card wb-verdict-card");
+      const verdictLabel = stale ? "stale-needs-rerun" : v.verdict;
+      const card = el("article", `wb-card wb-verdict-card ${statusClass(verdictLabel)}`);
       card.setAttribute("data-wb-target", v.targetId);
       const head = el("div", "wb-card-header");
-      head.appendChild(el("h3", "wb-card-title", `${v.reviewer} · ${v.scope}`));
+      const titleWrap = el("div", "wb-verdict-title-wrap");
+      if (v.brandIcon) {
+        titleWrap.appendChild(renderInlineBrandIcon(v.brandIcon, 16));
+      }
+      titleWrap.appendChild(el("h3", "wb-card-title", `${v.reviewer} · ${v.scope}`));
+      head.appendChild(titleWrap);
       const badges = el("div", "wb-verdict-badges");
-      const verdictLabel = stale ? "stale-needs-rerun" : v.verdict;
       badges.appendChild(renderStatusBadge(verdictLabel, verdictLabel));
       if (stale && v.verdict && v.verdict !== "stale-needs-rerun") {
         const recordedCommit = verdictCommit || sectionCommit;
@@ -4308,7 +4521,17 @@
       card.appendChild(head);
       if (v.provenance)
         card.appendChild(renderProvenanceStamp(v.provenance));
-      card.appendChild(elRich("p", "wb-verdict-summary", v.summary));
+      if (stale) {
+        const recordedCommit = verdictCommit || sectionCommit;
+        const fromTag = recordedCommit ? `@${recordedCommit.slice(0, 8)}` : "prior commit";
+        const targetTag = revCommit ? `@${revCommit.slice(0, 8)}` : "active commit";
+        const strippedSummary = v.summary.replace(/^\s*(?:PASS(?:ED)?|ACCEPT(?:ED)?|APPROV(?:ED|E)|CLEAN|GREEN)(?:\s*\([^)]*\))?\s*(?:[:—–-]\s*|$)/i, "").trim();
+        const summaryEl = elRich("p", "wb-verdict-summary", strippedSummary ? `Historical verdict from ${fromTag} (rerun required for ${targetTag}): ${strippedSummary}` : `Historical verdict from ${fromTag} (rerun required for ${targetTag}).`);
+        summaryEl.setAttribute("data-wb-stale", "true");
+        card.appendChild(summaryEl);
+      } else {
+        card.appendChild(elRich("p", "wb-verdict-summary", v.summary));
+      }
       if (v.findings && v.findings.length > 0) {
         const ul = el("ul", "wb-finding-list");
         for (const f of v.findings) {
@@ -4940,8 +5163,12 @@
         return "overview";
       case "design":
         return "layers";
+      case "discussion":
+        return "comment";
       case "plan":
         return "plan";
+      case "results":
+        return "verification";
       case "verification":
         return "verification";
       case "issues":
@@ -5112,7 +5339,23 @@
       railHead.appendChild(collapseBtn);
       rail.appendChild(railHead);
       const list = el("div", "wb-rail-list");
-      const designPages = rev.pages.filter((p) => p.kind === "design" || p.group === "Design");
+      const kindRank = (p) => {
+        if (p.kind === "overview")
+          return 0;
+        if (p.kind === "design" || p.group === "Design")
+          return 1;
+        if (p.kind === "discussion")
+          return 2;
+        if (p.kind === "plan")
+          return 3;
+        if (p.kind === "results")
+          return 4;
+        if (p.kind === "verification")
+          return 5;
+        return 6;
+      };
+      const orderedPages = rev.pages.map((p, idx) => ({ p, idx, rank: kindRank(p) })).sort((a, b) => a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx).map((item) => item.p);
+      const designPages = orderedPages.filter((p) => p.kind === "design" || p.group === "Design");
       const renderedDesignGroup = { done: false };
       const appendPageItem = (page, isSubItem = false) => {
         const isActive = page.pageId === activePage.pageId;
@@ -5155,7 +5398,7 @@
         }
         list.appendChild(itemWrap);
       };
-      for (const page of rev.pages) {
+      for (const page of orderedPages) {
         if ((page.kind === "design" || page.group === "Design") && designPages.length > 1) {
           if (!renderedDesignGroup.done) {
             renderedDesignGroup.done = true;
@@ -5190,9 +5433,21 @@
         h.setSelectedTarget(selectedId);
       }
       if (scrollToSelected && selectedId) {
-        const found = stage.querySelector(`[data-wb-target="${CSS.escape(selectedId)}"]`);
+        const candidates = Array.from(stage.querySelectorAll(`[data-wb-target="${CSS.escape(selectedId)}"]`));
+        const isInsideDiagramSvg = (node) => {
+          let cur = node;
+          while (cur && cur !== stage) {
+            const elNode = cur;
+            if (elNode.classList?.contains("wb-diagram-svg") || elNode.tagName?.toUpperCase() === "SVG") {
+              return true;
+            }
+            cur = cur.parentNode;
+          }
+          return false;
+        };
+        const found = candidates.find((n) => n.tagName?.toUpperCase() === "SECTION" && n.classList?.contains("wb-sheet")) ?? candidates.find((n) => n.classList?.contains("wb-decision-card")) ?? candidates.find((n) => !isInsideDiagramSvg(n)) ?? candidates[0] ?? null;
         if (found) {
-          found.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          found.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       }
     };
@@ -5313,7 +5568,7 @@
         secWrap.setAttribute("data-sheet-no", sheetNo);
         if (sec.targetId)
           secWrap.setAttribute("data-wb-target", sec.targetId);
-        if (sec.title || sec.sheetNo || sec.caption) {
+        if (sec.title || sec.sheetNo || sec.caption || sec.decisionRefs && sec.decisionRefs.length > 0) {
           const sh = el("div", "wb-sheet-h");
           const shMain = el("div", "wb-sheet-h-main");
           const shRow = el("div", "wb-sheet-h-row");
@@ -5323,7 +5578,7 @@
           }
           shMain.appendChild(shRow);
           if (sec.caption) {
-            const staleVerificationFigCap = verificationStale && sec.kind === "figure" && (page.kind === "verification" || referencesVerificationData(rev, {
+            const staleVerificationFigCap = verificationStale && sec.kind === "figure" && (page.kind === "verification" || page.kind === "results" && sec.diagram.chartKind === "pipeline" || referencesVerificationData(rev, {
               id: sec.id,
               label: sec.title,
               summary: sec.caption,
@@ -5337,6 +5592,27 @@
             } else {
               shMain.appendChild(elRich("p", "wb-cap", sec.caption));
             }
+          }
+          if (sec.decisionRefs && sec.decisionRefs.length > 0) {
+            const refsRow = el("div", "wb-decision-ref-row wb-sheet-decision-refs");
+            for (const ref of sec.decisionRefs) {
+              const st = (ref.status ?? "open").toLowerCase();
+              const stateCls = st === "locked" || st === "accepted" ? "is-locked" : st === "overturned" ? "is-overturned" : "is-open";
+              const chip = el("button", `wb-decision-ref-chip ${stateCls} ${statusClass(ref.status)}`);
+              chip.type = "button";
+              chip.setAttribute("data-wb-decision-ref", ref.targetId);
+              chip.appendChild(el("span", "wb-decision-ref-code", ref.code));
+              const glyphEl = el("span", "wb-decision-ref-glyph", statusGlyph(ref.status));
+              glyphEl.setAttribute("aria-hidden", "true");
+              chip.appendChild(glyphEl);
+              chip.appendChild(el("span", "wb-decision-ref-label", `· ${ref.label} ↗`));
+              chip.addEventListener("click", () => {
+                rememberFocus();
+                store.selectTarget(ref.targetId);
+              });
+              refsRow.appendChild(chip);
+            }
+            shMain.appendChild(refsRow);
           }
           sh.appendChild(shMain);
           if (sec.targetId) {

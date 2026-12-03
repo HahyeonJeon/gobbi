@@ -5,14 +5,16 @@
  * and the automated Python snapshot verifier.
  */
 
-export type PageKind = "overview" | "design" | "plan" | "verification" | "issues";
+export type CanonicalPageKind = "overview" | "design" | "discussion" | "plan" | "results";
+export type LegacyPageKind = "verification" | "issues";
+export type PageKind = CanonicalPageKind | LegacyPageKind;
 export type DomainKind = "coding" | "authoring" | "design";
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 export type StatusTone = "ok" | "wait" | "stop" | "neutral";
 
 export type CheckStatus = "passed" | "failed" | "not run" | "inconclusive" | "stale-needs-rerun";
-export type DecisionDisposition = "open" | "accepted" | "overturned";
+export type DecisionDisposition = "open" | "locked" | "accepted" | "overturned";
 export type FeedbackIntent = "change" | "clarify" | "approve-candidate" | "harvest-gap";
 export type FeedbackDispositionState = "copied" | "received" | "resolved" | "deferred";
 export type TaskStatus = "done" | "in-progress" | "queued" | "blocked" | "skipped";
@@ -223,6 +225,7 @@ export interface SheetIndexEntry {
   title: string;
   readiness?: SheetReadiness;
   summary?: string;
+  brandIcons?: string[];
   sections?: SheetIndexSectionRef[];
   issueChips?: SheetIndexIssueChip[];
 }
@@ -252,7 +255,7 @@ export interface FigureContainer {
   badge?: string;
 }
 
-export type FigureChartKind = "pipeline" | "stacked-bars" | "rate-scope";
+export type FigureChartKind = "pipeline" | "stacked-bars" | "rate-scope" | "decision-map";
 
 export interface FigureNodeSegment {
   label: string;
@@ -367,10 +370,32 @@ export interface DecisionMetric {
   value: string;
 }
 
+export interface DecisionCriterionRow {
+  criterion: string;
+  values: Record<string, string>;
+  winnerOptionId?: string;
+}
+
+export interface DecisionAffectedRef {
+  code: string;
+  label: string;
+  pageId?: string;
+  targetId: string;
+}
+
+export interface SectionDecisionRef {
+  code: string;
+  label: string;
+  status?: string;
+  targetId: string;
+}
+
 export interface DecisionOption {
   optionId: string;
+  id?: string;
   label: string;
   summary: string;
+  brandIcon?: string;
   previewKind?: "code" | "schema" | "metrics" | "svg";
   previewCode?: string;
   previewLanguage?: CodeLanguage;
@@ -396,8 +421,14 @@ export interface DecisionGateSpec {
   targetId: string;
   title: string;
   prompt: string;
+  question?: string;
   disposition: DecisionDisposition;
+  selectedOptionId?: string;
   recommendedOptionId?: string;
+  rationale?: string;
+  decisionSource?: string;
+  criteriaMatrix?: DecisionCriterionRow[];
+  affectedRefs?: DecisionAffectedRef[];
   reversalEvidence?: string;
   options: DecisionOption[];
   stances?: ParticipantStance[];
@@ -521,6 +552,7 @@ export interface TaskNodeSpec {
   title: string;
   owner?: string;
   domain?: DomainKind;
+  brandIcon?: string;
   status: TaskStatus;
   dependsOn: string[];
   track?: number;
@@ -583,6 +615,7 @@ export interface LedgerRow {
   rowId: string;
   targetId: string;
   title: string;
+  brandIcon?: string;
   category?: string;
   severity?: "blocker" | "high" | "medium" | "low" | "info";
   bucket?: "blocker" | "deferred" | "fixed";
@@ -607,7 +640,7 @@ export interface LedgerTableSpec {
   ledgerId: string;
   targetId?: string;
   title: string;
-  variant: "verification" | "issues" | "coverage";
+  variant: "verification" | "decisions" | "risks" | "outputs" | "coverage" | "issues";
   subjectCommit?: string;
   stale?: boolean;
   summaryCards?: LedgerSummaryCard[];
@@ -621,6 +654,7 @@ export interface LedgerTableSpec {
 export interface OntologyRowSpec {
   targetId: string;
   name: string;
+  brandIcon?: string;
   ontology: OntologyFields;
   status?: string;
 }
@@ -638,6 +672,7 @@ export interface ReviewVerdictSpec {
   targetId: string;
   reviewer: string;
   scope: string;
+  brandIcon?: string;
   verdict: ReviewVerdictValue;
   subjectCommit?: string;
   stale?: boolean;
@@ -665,6 +700,7 @@ export interface PageSectionBase {
   sheetNo?: string;
   caption?: string;
   summaryStrip?: SummaryStripCluster[];
+  decisionRefs?: SectionDecisionRef[];
   targetId?: string;
 }
 
@@ -724,7 +760,7 @@ export interface SnapshotData {
 
 export interface SearchEntry {
   id: string;
-  kind: "page" | "target" | "decision" | "task" | "check" | "issue";
+  kind: "page" | "target" | "decision" | "task" | "check" | "issue" | "output" | "risk";
   title: string;
   subtitle: string;
   pageId: string;

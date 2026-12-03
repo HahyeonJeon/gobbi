@@ -28,6 +28,7 @@ import {
   renderSummaryStrip,
   renderTaskCoverageGraph,
   sanitizeDiagramForStaleVerification,
+  statusGlyph,
   type TaskGraphHandle,
 } from "./components";
 import {
@@ -75,8 +76,12 @@ function pageIconName(page: PageData): string {
       return "overview";
     case "design":
       return "layers";
+    case "discussion":
+      return "comment";
     case "plan":
       return "plan";
+    case "results":
+      return "verification";
     case "verification":
       return "verification";
     case "issues":
@@ -308,7 +313,21 @@ export function mountWorkbench(
 
     const list = el("div", "wb-rail-list");
 
-    const designPages = rev.pages.filter((p) => p.kind === "design" || p.group === "Design");
+    const kindRank = (p: PageData): number => {
+      if (p.kind === "overview") return 0;
+      if (p.kind === "design" || p.group === "Design") return 1;
+      if (p.kind === "discussion") return 2;
+      if (p.kind === "plan") return 3;
+      if (p.kind === "results") return 4;
+      if (p.kind === "verification") return 5;
+      return 6;
+    };
+    const orderedPages = rev.pages
+      .map((p, idx) => ({ p, idx, rank: kindRank(p) }))
+      .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx))
+      .map((item) => item.p);
+
+    const designPages = orderedPages.filter((p) => p.kind === "design" || p.group === "Design");
     const renderedDesignGroup = { done: false };
 
     const appendPageItem = (page: PageData, isSubItem = false): void => {
@@ -370,7 +389,7 @@ export function mountWorkbench(
       list.appendChild(itemWrap);
     };
 
-    for (const page of rev.pages) {
+    for (const page of orderedPages) {
       if ((page.kind === "design" || page.group === "Design") && designPages.length > 1) {
         if (!renderedDesignGroup.done) {
           renderedDesignGroup.done = true;
@@ -413,11 +432,33 @@ export function mountWorkbench(
       h.setSelectedTarget(selectedId);
     }
     if (scrollToSelected && selectedId) {
-      const found = stage.querySelector<HTMLElement>(
-        `[data-wb-target="${CSS.escape(selectedId)}"]`
+      const candidates = Array.from(
+        stage.querySelectorAll<HTMLElement>(`[data-wb-target="${CSS.escape(selectedId)}"]`)
       );
+      const isInsideDiagramSvg = (node: HTMLElement): boolean => {
+        let cur: Node | null = node;
+        while (cur && cur !== stage) {
+          const elNode = cur as Partial<HTMLElement>;
+          if (
+            elNode.classList?.contains("wb-diagram-svg") ||
+            elNode.tagName?.toUpperCase() === "SVG"
+          ) {
+            return true;
+          }
+          cur = cur.parentNode;
+        }
+        return false;
+      };
+      const found =
+        candidates.find(
+          (n) => n.tagName?.toUpperCase() === "SECTION" && n.classList?.contains("wb-sheet")
+        ) ??
+        candidates.find((n) => n.classList?.contains("wb-decision-card")) ??
+        candidates.find((n) => !isInsideDiagramSvg(n)) ??
+        candidates[0] ??
+        null;
       if (found) {
-        found.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        found.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }
   };
@@ -576,7 +617,12 @@ export function mountWorkbench(
       secWrap.setAttribute("data-sheet-no", sheetNo);
       if (sec.targetId) secWrap.setAttribute("data-wb-target", sec.targetId);
 
-      if (sec.title || sec.sheetNo || sec.caption) {
+      if (
+        sec.title ||
+        sec.sheetNo ||
+        sec.caption ||
+        (sec.decisionRefs && sec.decisionRefs.length > 0)
+      ) {
         const sh = el("div", "wb-sheet-h");
         const shMain = el("div", "wb-sheet-h-main");
         const shRow = el("div", "wb-sheet-h-row");
@@ -590,6 +636,7 @@ export function mountWorkbench(
             verificationStale &&
             sec.kind === "figure" &&
             (page.kind === "verification" ||
+              (page.kind === "results" && sec.diagram.chartKind === "pipeline") ||
               referencesVerificationData(rev, {
                 id: sec.id,
                 label: sec.title,
@@ -608,6 +655,35 @@ export function mountWorkbench(
           } else {
             shMain.appendChild(elRich("p", "wb-cap", sec.caption));
           }
+        }
+        if (sec.decisionRefs && sec.decisionRefs.length > 0) {
+          const refsRow = el("div", "wb-decision-ref-row wb-sheet-decision-refs");
+          for (const ref of sec.decisionRefs) {
+            const st = (ref.status ?? "open").toLowerCase();
+            const stateCls =
+              st === "locked" || st === "accepted"
+                ? "is-locked"
+                : st === "overturned"
+                  ? "is-overturned"
+                  : "is-open";
+            const chip = el(
+              "button",
+              `wb-decision-ref-chip ${stateCls} ${statusClass(ref.status)}`
+            );
+            chip.type = "button";
+            chip.setAttribute("data-wb-decision-ref", ref.targetId);
+            chip.appendChild(el("span", "wb-decision-ref-code", ref.code));
+            const glyphEl = el("span", "wb-decision-ref-glyph", statusGlyph(ref.status));
+            glyphEl.setAttribute("aria-hidden", "true");
+            chip.appendChild(glyphEl);
+            chip.appendChild(el("span", "wb-decision-ref-label", `· ${ref.label} ↗`));
+            chip.addEventListener("click", () => {
+              rememberFocus();
+              store.selectTarget(ref.targetId);
+            });
+            refsRow.appendChild(chip);
+          }
+          shMain.appendChild(refsRow);
         }
         sh.appendChild(shMain);
 

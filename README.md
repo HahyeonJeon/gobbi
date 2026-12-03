@@ -337,25 +337,33 @@ Use [Workbench](.gobbi/projects/gobbi/skills/workbench/SKILL.md) (`gobbi:workben
 Coding, Authoring, or Design session under Cowork or Workflow needs figure-first visual review. This cross-domain
 `operation` skill compiles a session's authoritative records into a self-contained, revision-scoped HTML, CSS,
 and TypeScript drafting workspace with a `file://`-safe classic bundle and zero external network dependencies.
-Its normalized 24-unit Ontology covers 1 System, 5 product-organized Pages (`overview`, `design`, `plan`,
-`verification`, `issues`), 5 Shell Chrome units, 3 Drafting Framing Primitives (`Title Block`, `Sheet`,
-`Summary Strip`), 5 Sheet Views (`Diagram`, `Decision`, `Comparison`, `Specimen Sheet`, `Register`), 3 Records,
-and 2 Assets. A 10-factor Drafting-Sheet Craft Contract enforces pure black, white, and grey ink chrome (color
-quarantined strictly to official brand icons and pinpoint semantic glyphs), figure-first composition, concise
-noun-phrase page and sheet titles, viewport-fixed desktop and narrow navigation, build-validated `24x24` SVG
-sprites, and explicit provenance and execution states. Target-addressed `Feedback Request` drafts bind to stable
-`targetId` anchors, route direction choices to Discussion and edits to their owning domain workflows, and
-reconcile each returned `commentId` as `received`, `resolved`, or `deferred` in the next revision.
+Its normalized 24-unit Ontology covers 1 System, 5 canonical page kinds (`Overview`, pure `Design` with clickable
+`Discussion` cross-link chips, `Discussion` with a Decision Map, Open and Locked Option A/B comparisons including
+rationale, criterion matrices, reopen triggers, and stances plus a Decision Log, `Plan` with point-color
+structural status cues and official brand icons, and `Results` consolidating Deliverables, Verification Pipeline,
+Test Tiers and Mirrors, Review Verdicts, and concise Open Risks), 5 Shell Chrome units, 3 Drafting Framing
+Primitives (`Title Block`, `Sheet`, `Summary Strip`), 5 Sheet Views (`Diagram`, `Decision`, `Comparison`,
+`Specimen Sheet`, `Register`), 3 Records, and 2 Assets. A 10-factor Drafting-Sheet Craft Contract enforces a pure
+achromatic neutral black, white, and grey surface ladder (zero beige), unstroked crisp SVG typography, editorial
+color syntax highlighting in code viewers, point-color structural status cues in `Plan` and `Results`, full-color
+official brand icons across all pages, figure-first composition, concise noun-phrase page and sheet titles,
+viewport-fixed desktop and narrow navigation, build-validated `24x24` SVG sprites, and explicit provenance and
+execution states. Target-addressed `Feedback Request` drafts bind to stable `targetId` anchors, route direction
+choices to Discussion and edits to their owning domain workflows, and reconcile each returned `commentId` as
+`received`, `resolved`, or `deferred` in the next revision.
 
-See the plugin-distributable [Strata showcase](.gobbi/projects/gobbi/skills/workbench/examples/strata/README.md)
-(`.gobbi/projects/gobbi/skills/workbench/examples/strata/`) for a complete multi-domain reference workspace
-spanning seven pages across five page kinds, containing 20 numbered sheets, 11 official open-source icons, 8
-verification tiers, an 82-row client-side filterable register, and an end-to-end `r1 → c3-e-recount → r2`
-reconciliation proof. It bundles zero font binaries, linking `../../assets/workbench.css` and
+See the plugin-distributable
+[Analytics Platform showcase](.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/README.md)
+(`.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/`) for a complete multi-domain reference
+workspace spanning seven pages across five page kinds, containing 23 numbered sheets (`01–03` on `Overview` plus
+20 across `Data Platform`, `Event Sync`, `UI Kit`, `Discussion`, `Plan`, and `Results`), 11 official open-source
+icons across pages, 8 verification tiers (`576` executed checks plus `1` live tier `not run`), and an end-to-end
+`r1` to `r2` reconciliation proof. It bundles zero font binaries, linking `../../assets/workbench.css` and
 `../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono` fallbacks. Open
-`.gobbi/projects/gobbi/skills/workbench/examples/strata/index.html` directly over `file://`, or serve the skill
-directory locally with `python3 -m http.server 4040 --bind 0.0.0.0 --directory .gobbi/projects/gobbi/skills/workbench`
-and open `http://<host>:4040/examples/strata/`.
+`.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/index.html` directly over `file://`, or serve
+the skill directory locally with
+`python3 -m http.server 4040 --bind 0.0.0.0 --directory .gobbi/projects/gobbi/skills/workbench` and open
+`http://<host>:4040/examples/analytics-platform/`.
 
 ## Develop Gobbi
 

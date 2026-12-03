@@ -128,8 +128,10 @@ export function statusToTone(status?: string): StatusTone {
     s === "passed" ||
     s === "ready" ||
     s === "done" ||
+    s === "complete" ||
     s === "accepted" ||
     s === "accept" ||
+    s === "locked" ||
     s === "resolved" ||
     s === "fixed"
   ) {
@@ -137,11 +139,12 @@ export function statusToTone(status?: string): StatusTone {
   }
   if (
     s === "wait" ||
-    s === "pending" ||
     s === "open" ||
+    s === "pending" ||
     s === "in-progress" ||
-    s === "queued" ||
     s === "revise" ||
+    s === "warning" ||
+    s === "partial" ||
     s === "received" ||
     s === "copied" ||
     s === "re-anchor-needed"
@@ -153,14 +156,17 @@ export function statusToTone(status?: string): StatusTone {
     s === "failed" ||
     s === "blocked" ||
     s === "blocker" ||
-    s === "reject" ||
     s === "overturned" ||
+    s === "reject" ||
+    s === "rejected" ||
     s === "high" ||
     s === "stale-needs-rerun"
   ) {
     return "stop";
   }
   if (
+    s === "queued" ||
+    s === "planned" ||
     s === "not run" ||
     s === "not-run" ||
     s === "inconclusive" ||
@@ -205,12 +211,12 @@ export function buildSearchIndex(revision: RevisionData): SearchEntry[] {
             id: key,
             kind: "decision",
             title: g.title,
-            subtitle: `Decision Gate · ${g.disposition}`,
+            subtitle: `Decision · ${g.disposition}`,
             pageId: page.pageId,
             targetId: g.targetId,
             sectionId: section.id,
             status: g.disposition,
-            keywords: `${g.title} ${g.prompt} ${g.targetId} ${g.options.map((o) => o.label).join(" ")}`.toLowerCase(),
+            keywords: `${g.title} ${g.question ?? g.prompt} ${g.rationale ?? ""} ${g.targetId} ${g.options.map((o) => o.label).join(" ")}`.toLowerCase(),
           });
         }
       } else if (section.kind === "task-graph") {
@@ -232,7 +238,17 @@ export function buildSearchIndex(revision: RevisionData): SearchEntry[] {
           }
         }
       } else if (section.kind === "ledger") {
-        const kind = section.ledger.variant === "issues" ? "issue" : "check";
+        const variant = section.ledger.variant;
+        const kind: SearchEntry["kind"] =
+          variant === "issues"
+            ? "issue"
+            : variant === "risks"
+              ? "risk"
+              : variant === "outputs"
+                ? "output"
+                : variant === "decisions"
+                  ? "decision"
+                  : "check";
         for (const row of section.ledger.rows) {
           const key = `${kind}:${row.targetId}:${row.rowId}`;
           if (!seen.has(key)) {
@@ -308,7 +324,10 @@ export class WorkbenchStore {
       throw new Error("Snapshot contains zero revisions.");
     }
 
-    const firstPage = initialRev.pages[0]?.pageId ?? "overview";
+    const firstPage =
+      initialRev.pages.find((p) => p.kind === "overview")?.pageId ??
+      initialRev.pages[0]?.pageId ??
+      "overview";
     let activePageId = firstPage;
     let selectedTargetId: string | null = null;
     let missingTargetId: string | null = null;
