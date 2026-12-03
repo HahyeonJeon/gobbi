@@ -163,6 +163,81 @@ export interface RevisionSummary {
   verificationTotals?: VerificationCounts;
 }
 
+/* ── Drafting Sheet Summary Strip & Sheet Index ─────────────────────────── */
+
+export interface SummaryStripItem {
+  label: string;
+  value: string | number;
+  tone?: StatusTone;
+  glyph?: string;
+  severityLevel?: 1 | 2 | 3;
+  filterKey?: string;
+  filterValue?: string;
+  targetLedgerId?: string;
+  targetVariant?: LedgerTableSpec["variant"];
+  pageId?: string;
+  targetId?: string;
+  note?: string;
+  verificationRelated?: boolean;
+}
+
+export interface SummaryStripCluster {
+  id?: string;
+  label: string;
+  value?: string | number;
+  sublabel?: string;
+  tone?: StatusTone;
+  glyph?: string;
+  severityLevel?: 1 | 2 | 3;
+  filterKey?: string;
+  filterValue?: string;
+  targetLedgerId?: string;
+  targetVariant?: LedgerTableSpec["variant"];
+  pageId?: string;
+  targetId?: string;
+  verificationRelated?: boolean;
+  items?: SummaryStripItem[];
+}
+
+export type SheetReadiness = "ready" | "draft" | "planned";
+
+export interface SheetIndexIssueChip {
+  id: string;
+  targetId?: string;
+  pageId?: string;
+  severity?: "blocker" | "high" | "medium" | "low" | "info";
+  title?: string;
+}
+
+export interface SheetIndexSectionRef {
+  sheetNo: string;
+  title: string;
+  sectionId?: string;
+  targetId?: string;
+  issueChips?: SheetIndexIssueChip[];
+}
+
+export interface SheetIndexEntry {
+  pageId: string;
+  pageCode: string;
+  title: string;
+  readiness?: SheetReadiness;
+  summary?: string;
+  sections?: SheetIndexSectionRef[];
+  issueChips?: SheetIndexIssueChip[];
+}
+
+export interface SheetIndexGroup {
+  id?: string;
+  label: string;
+  entries: SheetIndexEntry[];
+}
+
+export interface SheetIndexSpec {
+  indexId?: string;
+  groups: SheetIndexGroup[];
+}
+
 /* ── Interactive Figure Stage ────────────────────────────────────────────── */
 
 export interface FigureContainer {
@@ -175,6 +250,21 @@ export interface FigureContainer {
   level: 1 | 2 | 3 | 4;
   targetId?: string;
   badge?: string;
+}
+
+export type FigureChartKind = "pipeline" | "stacked-bars" | "rate-scope";
+
+export interface FigureNodeSegment {
+  label: string;
+  value: number;
+  ratio?: number;
+  shade?: "ink" | "dark" | "mid" | "light" | "pale" | "ok" | "wait" | "stop";
+}
+
+export interface FigureNodeIssueChip {
+  id: string;
+  targetId?: string;
+  severity?: "blocker" | "high" | "medium" | "low" | "info";
 }
 
 export interface FigureNode {
@@ -192,6 +282,13 @@ export interface FigureNode {
   level?: 1 | 2 | 3 | 4;
   chips?: string[];
   stageIndex?: number;
+  barRatio?: number;
+  barLabel?: string;
+  segments?: FigureNodeSegment[];
+  issueChips?: FigureNodeIssueChip[];
+  stepBalloon?: string | number;
+  cutoverPin?: string;
+  kind?: "box" | "bar" | "stacked-bar" | "gauge" | "dataset" | "pill";
 }
 
 export interface FigurePoint {
@@ -223,16 +320,42 @@ export interface FigureStep {
   targetId?: string;
 }
 
+export interface FigureStepStripItem {
+  num: string;
+  title: string;
+  guard?: string;
+  branchLabel?: string;
+  targetId?: string;
+  stepIndex?: number;
+}
+
+export interface FigureScenario {
+  id: string;
+  label: string;
+  steps: FigureStep[];
+  stepStrip?: FigureStepStripItem[];
+}
+
+export interface FigureLegendItem {
+  label: string;
+  kind?: "data" | "cmd" | "meta" | "mount" | "bound" | "ok" | "wait" | "stop" | "neutral" | "issue";
+  swatch?: string;
+}
+
 export interface FigureDiagramSpec {
   id: string;
   title: string;
   width: number;
   height: number;
   viewBox?: string;
+  chartKind?: FigureChartKind;
   containers?: FigureContainer[];
   nodes: FigureNode[];
   edges: FigureEdge[];
   steps?: FigureStep[];
+  stepStrip?: FigureStepStripItem[];
+  scenarios?: FigureScenario[];
+  legend?: FigureLegendItem[];
   narrowBreakPx?: number;
   targetId?: string;
 }
@@ -253,6 +376,7 @@ export interface DecisionOption {
   previewLanguage?: CodeLanguage;
   previewMetrics?: DecisionMetric[];
   previewSvg?: string;
+  optionSvg?: string;
   pros: string[];
   cons: string[];
   recommended?: boolean;
@@ -535,22 +659,35 @@ export interface ProseBlockSpec {
 
 /* ── Page Sections & Page Structure ──────────────────────────────────────── */
 
+export interface PageSectionBase {
+  id: string;
+  title: string;
+  sheetNo?: string;
+  caption?: string;
+  summaryStrip?: SummaryStripCluster[];
+  targetId?: string;
+}
+
 export type PageSection =
-  | { id: string; title: string; kind: "overview-summary"; targetId?: string }
-  | { id: string; title: string; kind: "figure"; targetId?: string; diagram: FigureDiagramSpec }
-  | { id: string; title: string; kind: "decision-gate"; targetId?: string; gate: DecisionGateSpec }
-  | { id: string; title: string; kind: "parity"; targetId?: string; parity: ParityPanelSpec }
-  | { id: string; title: string; kind: "specimen-grid"; targetId?: string; grid: SpecimenGridSpec }
-  | { id: string; title: string; kind: "task-graph"; targetId?: string; graph: TaskGraphSpec }
-  | { id: string; title: string; kind: "ledger"; targetId?: string; ledger: LedgerTableSpec }
-  | { id: string; title: string; kind: "ontology-table"; targetId?: string; rows: OntologyRowSpec[] }
-  | { id: string; title: string; kind: "review-verdicts"; targetId?: string; subjectCommit?: string; verdicts: ReviewVerdictSpec[] }
-  | { id: string; title: string; kind: "prose"; targetId?: string; blocks: ProseBlockSpec[] };
+  | (PageSectionBase & { kind: "overview-summary" })
+  | (PageSectionBase & { kind: "sheet-index"; index?: SheetIndexSpec; groups?: SheetIndexGroup[] })
+  | (PageSectionBase & { kind: "figure"; diagram: FigureDiagramSpec })
+  | (PageSectionBase & { kind: "decision-gate"; gate: DecisionGateSpec })
+  | (PageSectionBase & { kind: "parity"; parity: ParityPanelSpec })
+  | (PageSectionBase & { kind: "specimen-grid"; grid: SpecimenGridSpec })
+  | (PageSectionBase & { kind: "task-graph"; graph: TaskGraphSpec })
+  | (PageSectionBase & { kind: "ledger"; ledger: LedgerTableSpec })
+  | (PageSectionBase & { kind: "ontology-table"; rows: OntologyRowSpec[] })
+  | (PageSectionBase & { kind: "review-verdicts"; subjectCommit?: string; verdicts: ReviewVerdictSpec[] })
+  | (PageSectionBase & { kind: "prose"; blocks: ProseBlockSpec[] });
 
 export interface PageData {
   pageId: string;
   kind: PageKind;
   title: string;
+  pageCode?: string;
+  status?: string;
+  summaryStrip?: SummaryStripCluster[];
   navLabel?: string;
   group?: string;
   productArea?: string;

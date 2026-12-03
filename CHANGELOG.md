@@ -11,18 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Cross-domain `workbench` `operation` skill (`.gobbi/projects/gobbi/skills/workbench/`) that compiles Coding,
   Authoring, and Design session records under Cowork or Workflow into self-contained, revision-scoped HTML, CSS,
-  and TypeScript workspaces (`file://`-safe classic bundle at `engine/dist/workbench-engine.js`, zero-dependency
-  `assets/workbench.css`, and build-validated `24x24` `assets/ui-icons-sprite.svg`). Defines five
-  product-organized pages (`overview`, `design`, `plan`, `verification`, `issues`) and fifteen Ontology-defined
-  components (`schema.md`), a 10-factor Design Craft Contract (`craft-contract.md`) with always-fixed desktop
-  and narrow navigation, target-addressed Feedback Drawer round-trip reconciliation (`received`, `resolved`,
-  `deferred`), and an automated standard-library verifier (`scripts/verify_workbench.py`) with unit tests under
-  `tests/workbench/`.
-- Multi-domain `Strata` reference workbench showcase at `examples/workbench/strata/` demonstrating all five
-  pages (including platform architecture, match telemetry, and UI component studio views), 11 official open-source
-  icons, 8 verification tiers (`576` executed checks plus `1` explicitly marked `not run`), an 82-row filterable
-  Gap Ledger, and an end-to-end `r1 → c3-e-recount → r2` feedback round-trip proof, opening directly from disk
-  via `file://` or over `python3 -m http.server --bind 0.0.0.0`.
+  and TypeScript drafting workspaces (`file://`-safe classic bundle at `engine/dist/workbench-engine.js`,
+  zero-dependency monochrome `assets/workbench.css` with system `Inter` and `JetBrains Mono` fallbacks, and
+  build-validated `24x24` `assets/ui-icons-sprite.svg`). Defines a normalized 24-unit Ontology (`schema.md`:
+  1 System, 5 product-organized Pages, 5 Shell Chrome units, 3 Drafting Framing Primitives, 5 Sheet Views,
+  3 Records, and 2 Assets), a 10-factor Drafting-Sheet Craft Contract (`craft-contract.md`) with pure black,
+  white, and grey ink chrome, quarantined color for official brand icons and pinpoint semantic glyphs,
+  figure-first composition, concise noun-phrase titles, and viewport-fixed desktop and narrow navigation,
+  target-addressed `Feedback Request` round-trip reconciliation (`received`, `resolved`, `deferred`), and an
+  automated standard-library verifier (`scripts/verify_workbench.py`) with unit tests under `tests/workbench/`.
+- Plugin-distributable multi-domain `Strata` reference showcase inside the canonical skill at
+  `.gobbi/projects/gobbi/skills/workbench/examples/strata/` (synced into `plugins/gobbi/skills/workbench/examples/strata/`
+  and `plugins/antigravity/gobbi/skills/workbench/examples/strata/` with zero bundled font binaries, linking
+  `../../assets/workbench.css` and `../../engine/dist/workbench-engine.js`). Demonstrates seven pages across
+  five page kinds, containing 20 numbered sheets, 11 official open-source icons, 8 verification tiers (`576`
+  executed checks plus `1` live tier explicitly marked `not run`), an 82-row client-side filterable register,
+  and an end-to-end `r1 → c3-e-recount → r2` reconciliation proof, opening directly over `file://` or via
+  `python3 -m http.server 4040 --bind 0.0.0.0 --directory .gobbi/projects/gobbi/skills/workbench` at
+  `http://<host>:4040/examples/strata/`.
 
 ## 1.4.4 - 2026-11-22
 

@@ -334,21 +334,28 @@ Each domain adds its own fields in its own skill.
 ## Workbench
 
 Use [Workbench](.gobbi/projects/gobbi/skills/workbench/SKILL.md) (`gobbi:workbench`, Codex: `$workbench`) when a
-Coding, Authoring, or Design session under Cowork or Workflow needs interactive visual review. This cross-domain
+Coding, Authoring, or Design session under Cowork or Workflow needs figure-first visual review. This cross-domain
 `operation` skill compiles a session's authoritative records into a self-contained, revision-scoped HTML, CSS,
-and TypeScript workspace with a `file://`-safe classic bundle and zero external network dependencies. It
-organizes work into five product-oriented pages (`overview`, `design`, `plan`, `verification`, `issues`) and
-fifteen Ontology-defined components under a 10-factor Design Craft Contract: monochrome `oklch` chrome with one
-focal accent, always-fixed navigation across desktop and narrow viewports, build-validated `24x24` official SVG
-icon sprites, and explicit provenance and execution states. Feedback Drawer drafts bind to stable `targetId`
-anchors, route direction choices to Discussion and edits to their owning domain workflows, and reconcile each
-returned `commentId` as `received`, `resolved`, or `deferred` in the next revision.
+and TypeScript drafting workspace with a `file://`-safe classic bundle and zero external network dependencies.
+Its normalized 24-unit Ontology covers 1 System, 5 product-organized Pages (`overview`, `design`, `plan`,
+`verification`, `issues`), 5 Shell Chrome units, 3 Drafting Framing Primitives (`Title Block`, `Sheet`,
+`Summary Strip`), 5 Sheet Views (`Diagram`, `Decision`, `Comparison`, `Specimen Sheet`, `Register`), 3 Records,
+and 2 Assets. A 10-factor Drafting-Sheet Craft Contract enforces pure black, white, and grey ink chrome (color
+quarantined strictly to official brand icons and pinpoint semantic glyphs), figure-first composition, concise
+noun-phrase page and sheet titles, viewport-fixed desktop and narrow navigation, build-validated `24x24` SVG
+sprites, and explicit provenance and execution states. Target-addressed `Feedback Request` drafts bind to stable
+`targetId` anchors, route direction choices to Discussion and edits to their owning domain workflows, and
+reconcile each returned `commentId` as `received`, `resolved`, or `deferred` in the next revision.
 
-See the multi-domain [Strata showcase](examples/workbench/strata/README.md) (`examples/workbench/strata/`) for a
-complete reference workspace covering all five pages, 11 official open-source icons, 8 verification tiers, an
-82-row client-side filterable Gap Ledger, and an end-to-end `r1 → c3-e-recount → r2` feedback round-trip proof.
-Open `examples/workbench/strata/index.html` directly from disk via `file://`, or serve it locally with
-`python3 -m http.server 8765 --bind 0.0.0.0 --directory examples/workbench/strata`.
+See the plugin-distributable [Strata showcase](.gobbi/projects/gobbi/skills/workbench/examples/strata/README.md)
+(`.gobbi/projects/gobbi/skills/workbench/examples/strata/`) for a complete multi-domain reference workspace
+spanning seven pages across five page kinds, containing 20 numbered sheets, 11 official open-source icons, 8
+verification tiers, an 82-row client-side filterable register, and an end-to-end `r1 → c3-e-recount → r2`
+reconciliation proof. It bundles zero font binaries, linking `../../assets/workbench.css` and
+`../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono` fallbacks. Open
+`.gobbi/projects/gobbi/skills/workbench/examples/strata/index.html` directly over `file://`, or serve the skill
+directory locally with `python3 -m http.server 4040 --bind 0.0.0.0 --directory .gobbi/projects/gobbi/skills/workbench`
+and open `http://<host>:4040/examples/strata/`.
 
 ## Develop Gobbi
 

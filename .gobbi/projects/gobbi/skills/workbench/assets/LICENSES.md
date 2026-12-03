@@ -9,7 +9,7 @@ provenance rows for any self-hosted fonts and brand icon sprites they bundle.
 | Asset | Contents & Geometry | Authorship / Upstream Source | License |
 |---|---|---|---|
 | `ui-icons-sprite.svg` | 34 geometric `1.5px`-stroke interface icons (`wb-ico-*`), each a direct-child `<symbol viewBox="0 0 24 24">` with zero nested `<symbol>` elements | Original minimal vector glyphs authored for Gobbi Workbench; zero third-party icon dependencies | Same license as this repository |
-| `workbench.css` | Canonical Gobbi Workbench Design System stylesheet (`oklch` monochrome chrome, focal accent, semantic status tokens, responsive shell, ISO 128 SVG grammar); omits `@font-face` rules so canonical assets stay self-contained without bundled font binaries | Authored for Gobbi Workbench | Same license as this repository |
+| `workbench.css` | Canonical Gobbi Workbench Style System implementing the pure black, white, and grey Drafting Sheet monochrome token system with quarantined pinpoint semantic glyphs, square ink-framed sheets, responsive fixed shell, and `ISO 128` SVG grammar; omits `@font-face` rules so canonical assets stay self-contained without bundled font binaries | Authored for Gobbi Workbench | Same license as this repository |
 
 ### Included `ui-icons-sprite.svg` Symbols (34)
 

@@ -122,13 +122,13 @@
     if (s === "ok" || s === "passed" || s === "ready" || s === "done" || s === "accepted" || s === "accept" || s === "resolved" || s === "fixed") {
       return "ok";
     }
-    if (s === "wait" || s === "open" || s === "in-progress" || s === "queued" || s === "inconclusive" || s === "revise" || s === "deferred" || s === "received" || s === "copied" || s === "re-anchor-needed") {
+    if (s === "wait" || s === "pending" || s === "open" || s === "in-progress" || s === "queued" || s === "revise" || s === "received" || s === "copied" || s === "re-anchor-needed") {
       return "wait";
     }
     if (s === "stop" || s === "failed" || s === "blocked" || s === "blocker" || s === "reject" || s === "overturned" || s === "high" || s === "stale-needs-rerun") {
       return "stop";
     }
-    if (s === "not run" || s === "not-run" || s === "neutral" || s === "skipped") {
+    if (s === "not run" || s === "not-run" || s === "inconclusive" || s === "deferred" || s === "neutral" || s === "skipped") {
       return "neutral";
     }
     return "neutral";
@@ -144,9 +144,9 @@
         id: `page:${page.pageId}`,
         kind: "page",
         title: page.title,
-        subtitle: page.productArea ? `${page.kind} · ${page.productArea}` : page.kind,
+        subtitle: page.pageCode ? `${page.pageCode} · ${page.productArea ?? page.kind}` : page.productArea ? `${page.kind} · ${page.productArea}` : page.kind,
         pageId: page.pageId,
-        keywords: `${page.title} ${page.navLabel ?? ""} ${page.productArea ?? ""} ${page.kind}`.toLowerCase()
+        keywords: `${page.title} ${page.pageCode ?? ""} ${page.navLabel ?? ""} ${page.productArea ?? ""} ${page.kind}`.toLowerCase()
       });
       for (const section of page.sections) {
         if (section.kind === "decision-gate") {
@@ -398,7 +398,7 @@
       }, ["rev", "page", "target", "inspector", "drafts"]);
       this.syncHash(false);
     }
-    navigatePage(pageId) {
+    navigatePage(pageId, sectionId) {
       const rev = this.getActiveRevision();
       if (!rev.pages.some((p) => p.pageId === pageId))
         return;
@@ -408,9 +408,12 @@
       const partial = {
         activePageId: pageId,
         mobileRailOpen: false,
-        activeSectionId: null
+        activeSectionId: sectionId ?? null
       };
       const changedKeys = ["page", "rail"];
+      if (sectionId) {
+        changedKeys.push("scrollspy");
+      }
       if (clearStaleTarget) {
         partial.selectedTargetId = null;
         changedKeys.push("target");
@@ -1018,29 +1021,54 @@
   }
   function createInteractiveFigureStage(spec, callbacks) {
     const root = document.createElement("div");
-    root.className = "wb-figure-stage";
+    root.className = spec.chartKind ? `wb-figure-stage wb-chart-${spec.chartKind}` : "wb-figure-stage";
     root.setAttribute("tabindex", "0");
     root.setAttribute("role", "region");
     root.setAttribute("aria-label", spec.title);
+    if (spec.chartKind) {
+      root.setAttribute("data-chart-kind", spec.chartKind);
+    }
     if (spec.targetId) {
       root.setAttribute("data-wb-target", spec.targetId);
+    }
+    const hasStaleNode = spec.nodes.some((n) => n.status === "stale-needs-rerun");
+    if (hasStaleNode || spec.title.toLowerCase().includes("stale-needs-rerun")) {
+      root.setAttribute("data-wb-stale", "true");
     }
     let selectedTargetId = callbacks.selectedTargetId ?? null;
     let zoom = 1;
     let panX = 0;
     let panY = 0;
     let isVertical = false;
+    let activeScenarioIndex = 0;
     let activeStepIndex = -1;
     let playTimer = null;
     let packetRaf = null;
+    const scenarios = spec.scenarios ?? [];
+    const getActiveSteps = () => {
+      if (scenarios.length > 0) {
+        return scenarios[activeScenarioIndex]?.steps ?? [];
+      }
+      return spec.steps ?? [];
+    };
+    const getActiveStepStrip = () => {
+      if (scenarios.length > 0) {
+        return scenarios[activeScenarioIndex]?.stepStrip ?? [];
+      }
+      return spec.stepStrip ?? [];
+    };
+    const hasAnySteps = scenarios.some((sc) => sc.steps.length > 0) || (spec.steps?.length ?? 0) > 0;
+    const hasOpsConsole = scenarios.length > 0 || (spec.stepStrip?.length ?? 0) > 0;
     const toolbar = document.createElement("div");
     toolbar.className = "wb-figure-toolbar";
     const titleWrap = document.createElement("div");
     titleWrap.className = "wb-figure-title-wrap";
-    const titleEl = document.createElement("span");
-    titleEl.className = "wb-figure-title";
-    titleEl.textContent = spec.title;
-    titleWrap.appendChild(titleEl);
+    if (!callbacks.hideTitle) {
+      const titleEl = document.createElement("span");
+      titleEl.className = "wb-figure-title";
+      titleEl.textContent = spec.title;
+      titleWrap.appendChild(titleEl);
+    }
     const layoutBadge = document.createElement("span");
     layoutBadge.className = "wb-badge wb-status-neutral";
     layoutBadge.textContent = "Wide";
@@ -1048,7 +1076,7 @@
     const controls = document.createElement("div");
     controls.className = "wb-figure-controls";
     const zoomReadout = document.createElement("span");
-    zoomReadout.className = "wb-figure-zoom-readout";
+    zoomReadout.className = "wb-figure-zoom-readout wb-tabular";
     zoomReadout.textContent = "100%";
     const mkBtn = (label, title, onClick) => {
       const btn = document.createElement("button");
@@ -1078,6 +1106,115 @@
     toolbar.appendChild(titleWrap);
     toolbar.appendChild(controls);
     root.appendChild(toolbar);
+    let opsConsoleEl = null;
+    let scenarioTabBtns = [];
+    let stepStripContainer = null;
+    let stepStripCardEls = [];
+    if (hasOpsConsole) {
+      opsConsoleEl = document.createElement("div");
+      opsConsoleEl.className = "wb-ops-console";
+      if (scenarios.length > 0) {
+        const tabBar = document.createElement("div");
+        tabBar.className = "wb-scenario-tabs";
+        tabBar.setAttribute("role", "tablist");
+        tabBar.setAttribute("aria-label", `${spec.title} scenarios`);
+        scenarios.forEach((sc, idx) => {
+          const tab = document.createElement("button");
+          tab.type = "button";
+          tab.className = `wb-scenario-tab${idx === 0 ? " is-active" : ""}`;
+          tab.textContent = sc.label;
+          tab.setAttribute("role", "tab");
+          tab.setAttribute("aria-selected", String(idx === 0));
+          tab.setAttribute("aria-pressed", String(idx === 0));
+          tab.setAttribute("data-scenario-id", sc.id);
+          tab.addEventListener("click", () => {
+            if (activeScenarioIndex === idx)
+              return;
+            stopPlayback();
+            activeScenarioIndex = idx;
+            activeStepIndex = -1;
+            syncScenarioTabs();
+            renderStepStrip();
+            applyStepVisual();
+          });
+          scenarioTabBtns.push(tab);
+          tabBar.appendChild(tab);
+        });
+        opsConsoleEl.appendChild(tabBar);
+      }
+      stepStripContainer = document.createElement("div");
+      stepStripContainer.className = "wb-step-strip";
+      opsConsoleEl.appendChild(stepStripContainer);
+      root.appendChild(opsConsoleEl);
+    }
+    const syncScenarioTabs = () => {
+      scenarioTabBtns.forEach((btn, idx) => {
+        const on = idx === activeScenarioIndex;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-selected", String(on));
+        btn.setAttribute("aria-pressed", String(on));
+      });
+    };
+    const renderStepStrip = () => {
+      if (!stepStripContainer)
+        return;
+      stepStripContainer.innerHTML = "";
+      stepStripCardEls = [];
+      const strip = getActiveStepStrip();
+      stepStripContainer.hidden = strip.length === 0;
+      if (strip.length === 0)
+        return;
+      const currentSteps = getActiveSteps();
+      strip.forEach((item, idx) => {
+        if (idx > 0) {
+          const sep = document.createElement("span");
+          sep.className = "wb-step-arrow";
+          sep.setAttribute("aria-hidden", "true");
+          sep.textContent = "→";
+          stepStripContainer.appendChild(sep);
+        }
+        const box = document.createElement("div");
+        box.className = "wb-step-box";
+        const targetStepIdx = item.stepIndex ?? idx;
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "wb-step-card";
+        card.setAttribute("data-step-num", item.num);
+        if (item.targetId) {
+          card.setAttribute("data-wb-target", item.targetId);
+        }
+        const numSpan = document.createElement("span");
+        numSpan.className = "wb-step-num wb-tabular";
+        numSpan.textContent = item.num;
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "wb-step-title";
+        titleSpan.textContent = item.title;
+        card.append(numSpan, titleSpan);
+        card.addEventListener("click", () => {
+          stopPlayback();
+          if (currentSteps.length > 0 && targetStepIdx >= 0 && targetStepIdx < currentSteps.length) {
+            stepTo(targetStepIdx);
+          } else if (item.targetId) {
+            callbacks.onSelectTarget(item.targetId);
+          }
+        });
+        box.appendChild(card);
+        stepStripCardEls.push({ el: card, stepIdx: targetStepIdx });
+        if (item.guard) {
+          const guard = document.createElement("div");
+          guard.className = "wb-step-guard";
+          guard.textContent = `◇ ${item.guard}`;
+          box.appendChild(guard);
+        }
+        if (item.branchLabel) {
+          const branch = document.createElement("div");
+          branch.className = "wb-step-branch";
+          branch.textContent = item.branchLabel;
+          box.appendChild(branch);
+        }
+        stepStripContainer.appendChild(box);
+      });
+    };
     const canvasWrap = document.createElement("div");
     canvasWrap.className = "wb-figure-canvas";
     root.appendChild(canvasWrap);
@@ -1109,7 +1246,8 @@
         width: "100%",
         role: "img",
         "aria-label": spec.title,
-        class: "wb-diagram-svg"
+        class: spec.chartKind ? `wb-diagram-svg wb-chart-${spec.chartKind}` : "wb-diagram-svg",
+        "data-chart-kind": spec.chartKind
       });
       const defs = svgEl("defs");
       const addMarker = (id, cls) => {
@@ -1142,7 +1280,7 @@
           y: c.y,
           width: c.w,
           height: c.h,
-          rx: Math.max(8, 16 - c.level * 2),
+          rx: 2,
           class: `wb-container-rect wb-el-${c.level}`
         }));
         const label = svgEl("text", {
@@ -1210,7 +1348,7 @@
             y: anchor.y - 11,
             width: estW,
             height: 22,
-            rx: 5,
+            rx: 2,
             class: "wb-wire-label-bg"
           });
           const txt = svgEl("text", {
@@ -1244,21 +1382,23 @@
       };
       for (const node of activeSpec.nodes) {
         const level = node.level ?? 2;
+        const isStaleNode = node.status === "stale-needs-rerun";
         const g = svgEl("g", {
-          class: `wb-diagram-node wb-el-${level} ${statusClass(node.status)}`,
+          class: `wb-diagram-node wb-el-${level} ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
           "data-node-id": node.id,
           "data-wb-target": node.targetId,
+          "data-wb-stale": isStaleNode ? "true" : undefined,
           tabindex: node.targetId ? 0 : undefined,
           role: node.targetId ? "button" : undefined,
-          "aria-label": node.targetId ? `${node.label}${node.sublabel ? ` — ${node.sublabel}` : ""}` : undefined
+          "aria-label": node.targetId || isStaleNode ? `${node.label}${node.sublabel ? ` — ${node.sublabel}` : ""}` : undefined
         });
         g.appendChild(svgEl("rect", {
           x: node.x,
           y: node.y,
           width: node.w,
           height: node.h,
-          rx: 10,
-          class: `wb-node-rect wb-el-${level}`
+          rx: 2,
+          class: `wb-node-rect wb-el-${level}${node.kind ? ` wb-node-${node.kind}` : ""}`
         }));
         let textStartX = node.x + 14;
         if (node.brandIcon || node.uiIcon) {
@@ -1274,13 +1414,17 @@
           g.appendChild(useEl);
           textStartX = node.x + 40;
         }
-        const maxLabelW = Math.max(40, node.x + node.w - textStartX - 12);
-        const hasChips = Boolean(node.chips && node.chips.length > 0 && node.h >= 68);
-        const allowWrap = node.h >= 84;
+        const hasBar = typeof node.barRatio === "number";
+        const hasSegments = Boolean(node.segments && node.segments.length > 0);
+        const hasChips = Boolean(node.chips && node.chips.length > 0 && node.h >= 68 && !hasBar && !hasSegments);
+        const hasVisualMetric = hasBar || hasSegments;
+        const issueChipsReserveW = node.issueChips && node.issueChips.length > 0 ? node.issueChips.reduce((acc, ic) => acc + Math.max(26, ic.id.length * 6.5 + 10) + 4, 4) : 0;
+        const maxLabelW = Math.max(40, node.x + node.w - textStartX - 12 - issueChipsReserveW);
+        const allowWrap = node.h >= 84 && !hasVisualMetric;
         const approxCharsPerLine = Math.max(12, Math.floor(maxLabelW / 7.1));
         const titleLines = allowWrap ? wrapTitleTwoLines(node.label, approxCharsPerLine) : [node.label];
         const isTwoLine = titleLines.length > 1;
-        const labelY = isTwoLine ? node.y + 22 : node.sublabel ? node.y + (hasChips && node.h < 84 ? 22 : 26) : node.y + node.h / 2 + 4;
+        const labelY = isTwoLine ? node.y + 22 : hasVisualMetric ? node.y + 20 : node.sublabel ? node.y + (hasChips && node.h < 84 ? 22 : 26) : node.y + node.h / 2 + 4;
         const labelEl = svgEl("text", {
           x: textStartX,
           y: labelY,
@@ -1302,7 +1446,7 @@
         }
         g.appendChild(labelEl);
         if (node.sublabel) {
-          const subY = isTwoLine ? node.y + 54 : node.y + (hasChips && node.h < 84 ? 38 : 44);
+          const subY = isTwoLine ? node.y + 54 : hasVisualMetric ? node.y + 36 : node.y + (hasChips && node.h < 84 ? 38 : 44);
           const subEl = svgEl("text", {
             x: textStartX,
             y: subY,
@@ -1311,6 +1455,91 @@
           subEl.textContent = node.sublabel;
           g.appendChild(subEl);
           nodeLabelsToRefine.push({ text: subEl, maxW: maxLabelW, fullText: node.sublabel });
+        }
+        if (hasBar && typeof node.barRatio === "number") {
+          const clamped = Math.max(0, Math.min(1, node.barRatio));
+          const barX = node.x + 12;
+          const barY = node.y + node.h - 20;
+          const labelReserve = node.barLabel ? Math.max(36, node.barLabel.length * 6.5 + 8) : 0;
+          const trackW = Math.max(24, node.w - 24 - labelReserve);
+          const barH = 8;
+          g.appendChild(svgEl("rect", {
+            x: barX,
+            y: barY,
+            width: trackW,
+            height: barH,
+            rx: 1,
+            class: "wb-svg-bar-track"
+          }));
+          if (clamped > 0) {
+            g.appendChild(svgEl("rect", {
+              x: barX,
+              y: barY,
+              width: Math.max(2, Math.round(trackW * clamped)),
+              height: barH,
+              rx: 1,
+              class: `wb-svg-bar-fill ${statusClass(node.status)}`,
+              "data-bar-ratio": String(clamped)
+            }));
+          }
+          if (node.barLabel) {
+            const bl = svgEl("text", {
+              x: node.x + node.w - 12,
+              y: barY + 7.5,
+              "text-anchor": "end",
+              class: "wb-svg-bar-label"
+            });
+            bl.textContent = node.barLabel;
+            g.appendChild(bl);
+          }
+        }
+        if (hasSegments && node.segments) {
+          const segX0 = node.x + 12;
+          const segW = Math.max(40, node.w - 24);
+          const segH = node.h >= 68 ? 16 : 12;
+          const segY = node.y + node.h - segH - 10;
+          const defaultShades = ["ink", "dark", "mid", "light", "pale"];
+          const totalVal = node.segments.reduce((acc, s) => acc + Math.max(0, s.value), 0);
+          g.appendChild(svgEl("rect", {
+            x: segX0,
+            y: segY,
+            width: segW,
+            height: segH,
+            rx: 1,
+            class: "wb-svg-seg-track"
+          }));
+          let curX = segX0;
+          node.segments.forEach((seg, sIdx) => {
+            const share = typeof seg.ratio === "number" ? Math.max(0, Math.min(1, seg.ratio)) : totalVal > 0 ? Math.max(0, seg.value) / totalVal : 0;
+            const sw = sIdx === node.segments.length - 1 ? Math.max(0, segX0 + segW - curX) : Math.round(segW * share);
+            if (sw <= 0)
+              return;
+            const shade = seg.shade ?? defaultShades[sIdx % defaultShades.length] ?? "mid";
+            const segRect = svgEl("rect", {
+              x: curX,
+              y: segY,
+              width: sw,
+              height: segH,
+              class: `wb-svg-seg wb-seg-${shade}`,
+              "data-seg-label": seg.label,
+              "data-seg-value": String(seg.value)
+            });
+            const titleElSeg = svgEl("title");
+            titleElSeg.textContent = `${seg.label}: ${seg.value}`;
+            segRect.appendChild(titleElSeg);
+            g.appendChild(segRect);
+            if (sw >= 24 && segH >= 14) {
+              const st = svgEl("text", {
+                x: curX + sw / 2,
+                y: segY + segH - 4,
+                "text-anchor": "middle",
+                class: `wb-svg-seg-text wb-seg-text-${shade}`
+              });
+              st.textContent = String(seg.value);
+              g.appendChild(st);
+            }
+            curX += sw;
+          });
         }
         if (hasChips && node.chips) {
           let chipX = node.x + 12;
@@ -1325,7 +1554,7 @@
               y: chipY,
               width: cw,
               height: chipH,
-              rx: 5,
+              rx: 2,
               class: "wb-node-chip-bg"
             }));
             const ct = svgEl("text", {
@@ -1337,6 +1566,105 @@
             ct.textContent = chip;
             g.appendChild(ct);
             chipX += cw + 6;
+          }
+        }
+        if (node.cutoverPin) {
+          const pinX = node.x + node.w - 10;
+          const pinTopY = node.y - 16;
+          g.appendChild(svgEl("line", {
+            x1: pinX,
+            y1: pinTopY + 12,
+            x2: pinX,
+            y2: node.y + node.h,
+            class: "wb-svg-cutover-line"
+          }));
+          const pinW = Math.max(26, node.cutoverPin.length * 6.5 + 10);
+          g.appendChild(svgEl("rect", {
+            x: pinX - pinW / 2,
+            y: pinTopY - 4,
+            width: pinW,
+            height: 16,
+            rx: 2,
+            class: "wb-svg-cutover-pin-bg"
+          }));
+          const pinText = svgEl("text", {
+            x: pinX,
+            y: pinTopY + 7.5,
+            "text-anchor": "middle",
+            class: "wb-svg-cutover-pin-text"
+          });
+          pinText.textContent = node.cutoverPin;
+          g.appendChild(pinText);
+        }
+        if (node.stepBalloon !== undefined && String(node.stepBalloon).trim() !== "") {
+          const bg = svgEl("g", {
+            class: "wb-step-balloon",
+            "data-step-balloon": String(node.stepBalloon)
+          });
+          const bx = node.x + 4;
+          const by = node.y + 4;
+          bg.appendChild(svgEl("circle", {
+            cx: bx,
+            cy: by,
+            r: 10,
+            class: "wb-step-balloon-bg"
+          }));
+          const bt = svgEl("text", {
+            x: bx,
+            y: by + 3.5,
+            "text-anchor": "middle",
+            class: "wb-step-balloon-text"
+          });
+          bt.textContent = String(node.stepBalloon);
+          bg.appendChild(bt);
+          g.appendChild(bg);
+        }
+        if (node.issueChips && node.issueChips.length > 0) {
+          let rightEdge = node.x + node.w - 8;
+          const chipY = node.y + 7;
+          for (let i = node.issueChips.length - 1;i >= 0; i--) {
+            const ic = node.issueChips[i];
+            const cw = Math.max(26, ic.id.length * 6.5 + 10);
+            const cx = rightEdge - cw;
+            const ig = svgEl("g", {
+              class: `wb-svg-iss-chip${ic.severity ? ` ${statusClass(ic.severity)}` : ""}`,
+              "data-issue-id": ic.id,
+              "data-wb-target": ic.targetId,
+              role: ic.targetId ? "button" : undefined,
+              tabindex: ic.targetId ? 0 : undefined
+            });
+            ig.appendChild(svgEl("rect", {
+              x: cx,
+              y: chipY,
+              width: cw,
+              height: 18,
+              rx: 2,
+              class: "wb-svg-iss-chip-bg"
+            }));
+            const it = svgEl("text", {
+              x: cx + cw / 2,
+              y: chipY + 12.5,
+              "text-anchor": "middle",
+              class: "wb-svg-iss-chip-text"
+            });
+            it.textContent = ic.id;
+            ig.appendChild(it);
+            if (ic.targetId) {
+              ig.style.cursor = "pointer";
+              ig.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                callbacks.onSelectTarget(ic.targetId);
+              });
+              ig.addEventListener("keydown", (ev) => {
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  callbacks.onSelectTarget(ic.targetId);
+                }
+              });
+            }
+            g.appendChild(ig);
+            rightEdge = cx - 4;
           }
         }
         if (node.targetId) {
@@ -1443,10 +1771,10 @@
         g.classList.toggle("is-selected", Boolean(selectedTargetId && tid === selectedTargetId));
       }
     };
-    const steps = spec.steps ?? [];
     let transportEl = null;
     let playBtn = null;
     let stepCounterEl = null;
+    let stepTitleEl = null;
     let stepCaptionEl = null;
     const stopPacketAnimation = () => {
       if (packetRaf !== null) {
@@ -1489,29 +1817,41 @@
     };
     const applyStepVisual = () => {
       stopPacketAnimation();
+      const currentSteps = getActiveSteps();
       const markerBase = `wb-arrow-${spec.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-      const step = activeStepIndex >= 0 ? steps[activeStepIndex] : undefined;
+      const step = activeStepIndex >= 0 ? currentSteps[activeStepIndex] : undefined;
+      const activeNodes = step && Array.isArray(step.activeNodeIds) ? step.activeNodeIds : [];
+      const activeEdges = step && Array.isArray(step.activeEdgeIds) ? step.activeEdgeIds : [];
       for (const [id, g] of nodeElMap.entries()) {
-        const isActive = step ? step.activeNodeIds.includes(id) : false;
+        const isActive = step ? activeNodes.includes(id) : false;
         const isDimmed = Boolean(step) && !isActive;
         g.classList.toggle("is-step-active", isActive);
         g.classList.toggle("is-step-dimmed", isDimmed);
       }
       for (const [id, path] of edgePathMap.entries()) {
-        const isActive = step ? step.activeEdgeIds.includes(id) : false;
+        const isActive = step ? activeEdges.includes(id) : false;
         const isDimmed = Boolean(step) && !isActive;
         path.classList.toggle("is-energized", isActive);
         path.classList.toggle("is-step-dimmed", isDimmed);
         path.setAttribute("marker-end", `url(#${isActive ? `${markerBase}-active` : markerBase})`);
       }
+      for (const item of stepStripCardEls) {
+        const on = activeStepIndex >= 0 && item.stepIdx === activeStepIndex;
+        item.el.classList.toggle("is-active", on);
+        item.el.setAttribute("aria-pressed", String(on));
+      }
       if (stepCounterEl && stepCaptionEl) {
         if (!step) {
-          stepCounterEl.textContent = `0 / ${steps.length}`;
-          stepCaptionEl.textContent = "Step playback idle — click Play or Next to trace causal flow.";
+          stepCounterEl.textContent = `– / ${currentSteps.length}`;
+          if (stepTitleEl)
+            stepTitleEl.textContent = "Step playback idle";
+          stepCaptionEl.textContent = "Select a step, or click Play / Next to trace causal flow.";
         } else {
-          stepCounterEl.textContent = `${activeStepIndex + 1} / ${steps.length}`;
-          stepCaptionEl.textContent = `${step.title}: ${step.caption}`;
-          const packetEdge = step.packetEdgeId ?? step.activeEdgeIds[0];
+          stepCounterEl.textContent = `${activeStepIndex + 1} / ${currentSteps.length}`;
+          if (stepTitleEl)
+            stepTitleEl.textContent = step.title;
+          stepCaptionEl.textContent = step.caption;
+          const packetEdge = step.packetEdgeId ?? activeEdges[0];
           if (packetEdge) {
             animatePacket(packetEdge);
           }
@@ -1525,15 +1865,17 @@
       }
       if (playBtn) {
         playBtn.textContent = "Play";
+        playBtn.classList.remove("is-playing");
         playBtn.setAttribute("aria-pressed", "false");
       }
     };
     const stepTo = (idx) => {
-      if (steps.length === 0)
+      const currentSteps = getActiveSteps();
+      if (currentSteps.length === 0)
         return;
       if (idx < 0) {
         activeStepIndex = -1;
-      } else if (idx >= steps.length) {
+      } else if (idx >= currentSteps.length) {
         activeStepIndex = 0;
       } else {
         activeStepIndex = idx;
@@ -1541,7 +1883,8 @@
       applyStepVisual();
     };
     const togglePlayback = () => {
-      if (steps.length === 0)
+      const currentSteps = getActiveSteps();
+      if (currentSteps.length === 0)
         return;
       if (playTimer !== null) {
         stopPlayback();
@@ -1550,45 +1893,63 @@
       if (activeStepIndex < 0) {
         stepTo(0);
       } else {
-        stepTo((activeStepIndex + 1) % steps.length);
+        stepTo((activeStepIndex + 1) % currentSteps.length);
       }
       if (playBtn) {
         playBtn.textContent = "Pause";
+        playBtn.classList.add("is-playing");
         playBtn.setAttribute("aria-pressed", "true");
       }
       playTimer = window.setInterval(() => {
-        if (activeStepIndex + 1 >= steps.length) {
+        const stepsNow = getActiveSteps();
+        if (activeStepIndex + 1 >= stepsNow.length) {
           stopPlayback();
           return;
         }
         stepTo(activeStepIndex + 1);
       }, prefersReducedMotion() ? 1800 : 1600);
     };
-    if (steps.length > 0) {
+    if (hasAnySteps) {
       transportEl = document.createElement("div");
-      transportEl.className = "wb-transport";
+      transportEl.className = "wb-transport wb-tp";
+      const segGroup = document.createElement("div");
+      segGroup.className = "wb-tp-seg";
+      segGroup.setAttribute("role", "group");
+      segGroup.setAttribute("aria-label", "Step playback controls");
       const btnPrev = mkBtn("Prev", "Previous step (ArrowLeft)", () => {
         stopPlayback();
         stepTo(activeStepIndex <= 0 ? -1 : activeStepIndex - 1);
       });
+      btnPrev.className = "wb-btn wb-tp-btn";
       playBtn = mkBtn("Play", "Play or pause causal trace (Space)", () => togglePlayback());
-      playBtn.className = "wb-btn wb-btn-primary";
+      playBtn.className = "wb-btn wb-tp-btn wb-tp-play";
       playBtn.setAttribute("aria-pressed", "false");
       const btnNext = mkBtn("Next", "Next step (ArrowRight)", () => {
         stopPlayback();
-        stepTo(activeStepIndex + 1 >= steps.length ? 0 : activeStepIndex + 1);
+        const len = getActiveSteps().length;
+        stepTo(activeStepIndex + 1 >= len ? 0 : activeStepIndex + 1);
       });
+      btnNext.className = "wb-btn wb-tp-btn";
       stepCounterEl = document.createElement("span");
-      stepCounterEl.className = "wb-badge wb-status-neutral wb-tabular";
+      stepCounterEl.className = "wb-tp-count wb-tabular";
+      segGroup.append(btnPrev, playBtn, btnNext, stepCounterEl);
+      const readout = document.createElement("div");
+      readout.className = "wb-tp-readout";
+      stepTitleEl = document.createElement("span");
+      stepTitleEl.className = "wb-tp-title";
       stepCaptionEl = document.createElement("span");
       stepCaptionEl.className = "wb-transport-caption";
-      transportEl.append(btnPrev, playBtn, btnNext, stepCounterEl, stepCaptionEl);
+      readout.append(stepTitleEl, stepCaptionEl);
+      transportEl.append(segGroup, readout);
       root.appendChild(transportEl);
       root.addEventListener("keydown", (ev) => {
+        const len = getActiveSteps().length;
+        if (len === 0)
+          return;
         if (ev.key === "ArrowRight") {
           ev.preventDefault();
           stopPlayback();
-          stepTo(activeStepIndex + 1 >= steps.length ? 0 : activeStepIndex + 1);
+          stepTo(activeStepIndex + 1 >= len ? 0 : activeStepIndex + 1);
         } else if (ev.key === "ArrowLeft") {
           ev.preventDefault();
           stopPlayback();
@@ -1599,6 +1960,27 @@
         }
       });
     }
+    const legendItems = spec.legend ?? [];
+    if (legendItems.length > 0) {
+      const ul = document.createElement("ul");
+      ul.className = "wb-lgd";
+      for (const item of legendItems) {
+        const li = document.createElement("li");
+        li.className = "wb-lgd-item";
+        const sw = document.createElement("span");
+        sw.className = `wb-lgd-swatch wb-lgd-${item.kind ?? "data"}`;
+        sw.setAttribute("aria-hidden", "true");
+        if (item.swatch)
+          sw.textContent = item.swatch;
+        const lbl = document.createElement("span");
+        lbl.className = "wb-lgd-label";
+        lbl.textContent = item.label;
+        li.append(sw, lbl);
+        ul.appendChild(li);
+      }
+      root.appendChild(ul);
+    }
+    renderStepStrip();
     const narrowBreak = spec.narrowBreakPx ?? 720;
     const checkLayout = () => {
       const width = root.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 1024);
@@ -1761,6 +2143,113 @@
     if (!path)
       return "";
     return line !== undefined ? `${path}:${line}` : path;
+  }
+  function statusGlyph(status) {
+    const tone = statusToTone(status);
+    const s = (status ?? "").toLowerCase();
+    if (tone === "ok")
+      return "✓";
+    if (tone === "wait")
+      return "○";
+    if (tone === "stop")
+      return s === "failed" || s === "reject" ? "×" : "◇";
+    return "◌";
+  }
+  function renderStatusBadge(label, statusForTone, extraBadgeClass = "") {
+    const effective = statusForTone ?? label;
+    const toneClass = statusClass(effective);
+    const wrap = el("span", `wb-status-inline ${toneClass}`);
+    const glyph = el("span", `wb-glyph ${toneClass}`, statusGlyph(effective));
+    glyph.setAttribute("aria-hidden", "true");
+    const badge = el("span", `wb-badge ${toneClass}${extraBadgeClass ? ` ${extraBadgeClass}` : ""}`, label);
+    wrap.append(glyph, badge);
+    return wrap;
+  }
+  function severityToLevel(severity) {
+    const s = (severity ?? "").toLowerCase();
+    if (s === "high" || s === "blocker" || s === "critical")
+      return 3;
+    if (s === "medium" || s === "med" || s === "moderate")
+      return 2;
+    return 1;
+  }
+  function renderSeverityBars(level) {
+    const bars = el("span", "wb-sev-bars");
+    bars.setAttribute("data-level", String(level));
+    bars.setAttribute("aria-hidden", "true");
+    for (let i = 1;i <= 3; i++) {
+      bars.appendChild(el("span", `wb-sev-bar${i <= level ? " is-on" : ""}`));
+    }
+    return bars;
+  }
+  function renderSeverityMeter(severity, showLabel = true) {
+    const level = severityToLevel(severity);
+    const wrap = el("span", "wb-sev-cell");
+    wrap.setAttribute("data-severity", severity.toLowerCase());
+    wrap.appendChild(renderSeverityBars(level));
+    if (showLabel) {
+      wrap.appendChild(el("span", "wb-sev-label", severity));
+    }
+    return wrap;
+  }
+  function createStageFilterBus(pageKind) {
+    const ledgers = [];
+    const summaryListeners = new Set;
+    const findTarget = (target) => {
+      if (target?.targetLedgerId) {
+        const exact = ledgers.find((l) => l.ledgerId === target.targetLedgerId || l.sectionId === target.targetLedgerId);
+        if (exact)
+          return exact;
+      }
+      if (target?.targetVariant) {
+        const byVar = ledgers.find((l) => l.variant === target.targetVariant);
+        if (byVar)
+          return byVar;
+      }
+      if (pageKind === "issues") {
+        const primary = ledgers.find((l) => l.variant === "issues");
+        if (primary)
+          return primary;
+      } else if (pageKind === "verification") {
+        const primary = ledgers.find((l) => l.variant === "verification");
+        if (primary)
+          return primary;
+      }
+      return ledgers[0];
+    };
+    return {
+      registerLedger(entry) {
+        const idx = ledgers.findIndex((l) => l.ledgerId === entry.ledgerId);
+        if (idx >= 0)
+          ledgers[idx] = entry;
+        else
+          ledgers.push(entry);
+      },
+      notifyLedgerFilters(ledgerId, activeFilters) {
+        for (const fn of summaryListeners) {
+          fn(ledgerId, activeFilters);
+        }
+      },
+      resolveTargetLedgerId(target) {
+        return findTarget(target)?.ledgerId;
+      },
+      toggleSummaryFilter(key, value, target) {
+        const resolved = findTarget(target);
+        if (!resolved)
+          return;
+        resolved.applyFilter(key, value);
+      },
+      getTargetFilters(target) {
+        const resolved = findTarget(target);
+        return resolved ? resolved.getFilters() : new Map;
+      },
+      subscribeSummary(fn) {
+        summaryListeners.add(fn);
+        return () => {
+          summaryListeners.delete(fn);
+        };
+      }
+    };
   }
   function renderProvenanceStamp(info, fallbackLabel) {
     const wrap = el("span", "wb-provenance");
@@ -2049,43 +2538,432 @@
     }
     return false;
   }
+  function referencesVerificationData(revision, fields) {
+    if (fields.verificationRelated === true)
+      return true;
+    const verificationPageIds = new Set(revision.pages.filter((p) => p.kind === "verification").map((p) => p.pageId));
+    if (fields.pageId && (fields.pageId === "verification" || verificationPageIds.has(fields.pageId))) {
+      return true;
+    }
+    if (fields.targetId) {
+      const t = revision.targets[fields.targetId];
+      if (t && (t.pageId === "verification" || verificationPageIds.has(t.pageId) || t.kind === "check" || t.kind === "verdict")) {
+        return true;
+      }
+    }
+    const text = [
+      fields.id,
+      fields.label,
+      fields.value !== undefined ? String(fields.value) : undefined,
+      fields.note,
+      fields.summary
+    ].filter((s) => Boolean(s)).join(" ");
+    return VERIFICATION_SUMMARY_RE.test(text);
+  }
+  var PASSING_CLAIM_RE = /\b(passed|pass|passing|accept|accepted|verified|ok|green|clean)\b|✓/i;
+  function stripPassingClaims(text) {
+    return text.replace(/✓/g, "").replace(/\b(passed|pass|passing|accept|accepted|verified|ok|green|clean)\b/gi, "").replace(/\s{2,}/g, " ").replace(/[\s·:—-]+$/g, "").replace(/^[\s·:—-]+/g, "").trim();
+  }
+  function sanitizeDiagramForStaleVerification(diagram, page, revision) {
+    if (!isRevisionVerificationStale(revision))
+      return diagram;
+    const isVerificationFigure = page.kind === "verification" || referencesVerificationData(revision, {
+      id: diagram.id,
+      label: diagram.title,
+      targetId: diagram.targetId
+    });
+    if (!isVerificationFigure)
+      return diagram;
+    const sanitizeStep = (step) => PASSING_CLAIM_RE.test(`${step.title} ${step.caption}`) ? {
+      ...step,
+      title: stripPassingClaims(step.title) || "stale-needs-rerun",
+      caption: "stale-needs-rerun — verification receipts do not match active commit; rerun required."
+    } : step;
+    const nodes = diagram.nodes.map((node) => {
+      const statusLower = (node.status ?? "").toLowerCase();
+      const combinedText = `${node.label} ${node.sublabel ?? ""}`;
+      const claimsPassing = statusToTone(node.status) === "ok" || PASSING_CLAIM_RE.test(combinedText);
+      const hasZeroNotRun = /\b0\s+not[- ]?run\b/i.test(combinedText);
+      const isNotRun = !claimsPassing && !hasZeroNotRun && (statusLower === "not run" || statusLower === "not-run" || /\bnot[- ]?run\b/i.test(node.sublabel ?? ""));
+      if (isNotRun)
+        return node;
+      if (!claimsPassing && typeof node.barRatio !== "number") {
+        return node;
+      }
+      const cleanedLabel = PASSING_CLAIM_RE.test(node.label) ? stripPassingClaims(node.label) || "stale-needs-rerun" : node.label;
+      const sanitizedChips = node.chips ? node.chips.map((c) => statusToTone(c) === "ok" || PASSING_CLAIM_RE.test(c) ? "stale-needs-rerun" : c) : undefined;
+      return {
+        ...node,
+        label: cleanedLabel,
+        sublabel: "stale — rerun required",
+        status: "stale-needs-rerun",
+        barRatio: typeof node.barRatio === "number" ? 0 : undefined,
+        barLabel: typeof node.barRatio === "number" || node.barLabel ? "stale" : undefined,
+        chips: sanitizedChips
+      };
+    });
+    const baseTitle = stripPassingClaims(diagram.title) || diagram.title;
+    const staleTitle = baseTitle.toLowerCase().includes("stale-needs-rerun") ? baseTitle : `${baseTitle} — stale-needs-rerun`;
+    return {
+      ...diagram,
+      title: staleTitle,
+      nodes,
+      steps: diagram.steps ? diagram.steps.map(sanitizeStep) : undefined,
+      scenarios: diagram.scenarios ? diagram.scenarios.map((sc) => ({
+        ...sc,
+        steps: sc.steps.map(sanitizeStep)
+      })) : undefined
+    };
+  }
+  function renderSummaryStrip(clusters, revision, store, filterBus) {
+    const strip = el("div", "wb-strip");
+    strip.setAttribute("role", "region");
+    strip.setAttribute("aria-label", "Summary Strip");
+    const verificationStale = isRevisionVerificationStale(revision);
+    const filterButtons = [];
+    for (const cluster of clusters) {
+      const clusterStale = verificationStale && referencesVerificationData(revision, {
+        id: cluster.id,
+        label: cluster.label,
+        value: cluster.value,
+        summary: cluster.sublabel,
+        pageId: cluster.pageId,
+        targetId: cluster.targetId,
+        verificationRelated: cluster.verificationRelated
+      });
+      const clusterEl = el("div", `wb-strip-cluster${clusterStale ? " wb-status-stop is-stale" : ""}`);
+      if (cluster.id)
+        clusterEl.setAttribute("data-cluster-id", cluster.id);
+      if (clusterStale)
+        clusterEl.setAttribute("data-wb-stale", "true");
+      if (cluster.items && cluster.items.length > 0) {
+        clusterEl.appendChild(el("div", "wb-strip-k", cluster.label));
+        const itemsRow = el("div", "wb-strip-items");
+        for (const item of cluster.items) {
+          const itemStale = clusterStale || verificationStale && referencesVerificationData(revision, {
+            label: `${cluster.label} ${item.label}`,
+            value: item.value,
+            note: item.note,
+            pageId: item.pageId,
+            targetId: item.targetId,
+            verificationRelated: item.verificationRelated
+          });
+          const isInteractive = Boolean(item.filterKey && item.filterValue && filterBus || item.targetId || item.pageId);
+          const itemEl = isInteractive ? el("button", `wb-strip-item is-clickable${itemStale ? " wb-status-stop is-stale" : ""}`) : el("div", `wb-strip-item${itemStale ? " wb-status-stop is-stale" : ""}`);
+          if (isInteractive) {
+            itemEl.type = "button";
+          }
+          if (item.targetId)
+            itemEl.setAttribute("data-wb-target", item.targetId);
+          if (itemStale)
+            itemEl.setAttribute("data-wb-stale", "true");
+          const top = el("div", "wb-strip-item-top");
+          if (itemStale) {
+            const g = el("span", "wb-glyph wb-status-stop", "◇");
+            g.setAttribute("aria-hidden", "true");
+            top.appendChild(g);
+            top.appendChild(el("span", "wb-strip-val wb-tabular", "stale-needs-rerun"));
+          } else {
+            if (item.severityLevel) {
+              top.appendChild(renderSeverityBars(item.severityLevel));
+            } else if (item.glyph || item.tone) {
+              const toneCls = item.tone ? statusClass(item.tone) : "wb-status-neutral";
+              const g = el("span", `wb-glyph ${toneCls}`, item.glyph ?? statusGlyph(item.tone));
+              g.setAttribute("aria-hidden", "true");
+              top.appendChild(g);
+            }
+            top.appendChild(el("span", "wb-strip-val wb-tabular", String(item.value)));
+          }
+          itemEl.appendChild(top);
+          itemEl.appendChild(el("span", "wb-strip-item-label", item.label));
+          if (itemStale) {
+            itemEl.appendChild(el("span", "wb-strip-note", "Stale · commit mismatch — rerun required"));
+          } else if (item.note) {
+            itemEl.appendChild(el("span", "wb-strip-note", item.note));
+          }
+          if (isInteractive) {
+            const btn = itemEl;
+            const filterTarget = {
+              targetLedgerId: item.targetLedgerId ?? cluster.targetLedgerId,
+              targetVariant: item.targetVariant ?? cluster.targetVariant
+            };
+            if (item.filterKey && item.filterValue && filterBus) {
+              btn.setAttribute("data-filter-key", item.filterKey);
+              btn.setAttribute("data-filter-value", item.filterValue);
+              btn.setAttribute("aria-pressed", "false");
+              filterButtons.push({
+                btn,
+                key: item.filterKey,
+                value: item.filterValue,
+                target: filterTarget
+              });
+            }
+            btn.addEventListener("click", () => {
+              if (item.filterKey && item.filterValue && filterBus) {
+                filterBus.toggleSummaryFilter(item.filterKey, item.filterValue, filterTarget);
+              } else if (item.targetId) {
+                store.selectTarget(item.targetId);
+              } else if (item.pageId) {
+                store.navigatePage(item.pageId);
+              }
+            });
+          }
+          itemsRow.appendChild(itemEl);
+        }
+        clusterEl.appendChild(itemsRow);
+      } else {
+        const isInteractive = Boolean(cluster.filterKey && cluster.filterValue && filterBus || cluster.targetId || cluster.pageId);
+        const bodyEl = isInteractive ? el("button", `wb-strip-single is-clickable${clusterStale ? " wb-status-stop is-stale" : ""}`) : el("div", `wb-strip-single${clusterStale ? " wb-status-stop is-stale" : ""}`);
+        if (isInteractive)
+          bodyEl.type = "button";
+        if (cluster.targetId)
+          bodyEl.setAttribute("data-wb-target", cluster.targetId);
+        bodyEl.appendChild(el("span", "wb-strip-k", cluster.label));
+        const valRow = el("div", "wb-strip-val-row");
+        if (clusterStale) {
+          const g = el("span", "wb-glyph wb-status-stop", "◇");
+          g.setAttribute("aria-hidden", "true");
+          valRow.appendChild(g);
+          valRow.appendChild(el("span", "wb-strip-val wb-tabular", "stale-needs-rerun"));
+        } else {
+          if (cluster.severityLevel) {
+            valRow.appendChild(renderSeverityBars(cluster.severityLevel));
+          } else if (cluster.glyph || cluster.tone) {
+            const toneCls = cluster.tone ? statusClass(cluster.tone) : "wb-status-neutral";
+            const g = el("span", `wb-glyph ${toneCls}`, cluster.glyph ?? statusGlyph(cluster.tone));
+            g.setAttribute("aria-hidden", "true");
+            valRow.appendChild(g);
+          }
+          valRow.appendChild(el("span", "wb-strip-val wb-tabular", cluster.value !== undefined ? String(cluster.value) : "—"));
+        }
+        bodyEl.appendChild(valRow);
+        if (clusterStale) {
+          bodyEl.appendChild(el("span", "wb-strip-note", "Stale · commit mismatch — rerun required"));
+        } else if (cluster.sublabel) {
+          bodyEl.appendChild(el("span", "wb-strip-note", cluster.sublabel));
+        }
+        if (isInteractive) {
+          const btn = bodyEl;
+          const filterTarget = {
+            targetLedgerId: cluster.targetLedgerId,
+            targetVariant: cluster.targetVariant
+          };
+          if (cluster.filterKey && cluster.filterValue && filterBus) {
+            btn.setAttribute("data-filter-key", cluster.filterKey);
+            btn.setAttribute("data-filter-value", cluster.filterValue);
+            btn.setAttribute("aria-pressed", "false");
+            filterButtons.push({
+              btn,
+              key: cluster.filterKey,
+              value: cluster.filterValue,
+              target: filterTarget
+            });
+          }
+          btn.addEventListener("click", () => {
+            if (cluster.filterKey && cluster.filterValue && filterBus) {
+              filterBus.toggleSummaryFilter(cluster.filterKey, cluster.filterValue, filterTarget);
+            } else if (cluster.targetId) {
+              store.selectTarget(cluster.targetId);
+            } else if (cluster.pageId) {
+              store.navigatePage(cluster.pageId);
+            }
+          });
+        }
+        clusterEl.appendChild(bodyEl);
+      }
+      strip.appendChild(clusterEl);
+    }
+    if (filterBus && filterButtons.length > 0) {
+      const syncFilterBtns = (changedLedgerId, activeFilters) => {
+        for (const fb of filterButtons) {
+          const resolvedId = filterBus.resolveTargetLedgerId(fb.target);
+          if (changedLedgerId && resolvedId && resolvedId !== changedLedgerId)
+            continue;
+          const filters = changedLedgerId && resolvedId === changedLedgerId && activeFilters ? activeFilters : filterBus.getTargetFilters(fb.target);
+          const active = filters.get(fb.key) === fb.value;
+          fb.btn.classList.toggle("is-active", active);
+          fb.btn.setAttribute("aria-pressed", String(active));
+        }
+      };
+      syncFilterBtns(null);
+      filterBus.subscribeSummary((ledgerId, activeFilters) => {
+        syncFilterBtns(ledgerId, activeFilters);
+      });
+    }
+    return strip;
+  }
+  function readinessGlyph(readiness) {
+    if (readiness === "ready")
+      return { glyph: "●", cls: "is-ready", title: "Ready" };
+    if (readiness === "planned")
+      return { glyph: "◌", cls: "is-planned", title: "Planned / Not run" };
+    return { glyph: "◑", cls: "is-draft", title: "Draft" };
+  }
+  function renderIssueTabChip(chip, store) {
+    const btn = el("button", `wb-iss-chip${chip.severity ? ` ${statusClass(chip.severity)}` : ""}`, chip.id);
+    btn.type = "button";
+    btn.setAttribute("data-issue-id", chip.id);
+    if (chip.targetId)
+      btn.setAttribute("data-wb-target", chip.targetId);
+    btn.title = chip.title ? `${chip.id} — ${chip.title}` : `Inspect ${chip.id}`;
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (chip.targetId) {
+        store.selectTarget(chip.targetId);
+      } else if (chip.pageId) {
+        store.navigatePage(chip.pageId);
+      } else {
+        const issuesPage = store.getActiveRevision().pages.find((p) => p.kind === "issues");
+        if (issuesPage)
+          store.navigatePage(issuesPage.pageId);
+      }
+    });
+    return btn;
+  }
+  function renderSheetIndex(indexSpec, fallbackGroups, revision, store) {
+    const rawGroups = indexSpec?.groups ?? fallbackGroups;
+    const groups = rawGroups && rawGroups.length > 0 ? rawGroups : (() => {
+      const designEntries = revision.pages.filter((p) => p.kind === "design").map((p, i) => ({
+        pageId: p.pageId,
+        pageCode: p.pageCode ?? `D${i + 1}`,
+        title: p.title,
+        readiness: p.status?.toLowerCase() === "ready" ? "ready" : "draft",
+        sections: p.sections.map((s, si) => ({
+          sheetNo: s.sheetNo ?? String(si + 1).padStart(2, "0"),
+          title: s.title,
+          sectionId: s.id,
+          targetId: s.targetId
+        }))
+      }));
+      const deliveryEntries = revision.pages.filter((p) => p.kind === "plan" || p.kind === "verification").map((p) => ({
+        pageId: p.pageId,
+        pageCode: p.pageCode ?? (p.kind === "plan" ? "P" : "V"),
+        title: p.title,
+        readiness: p.status?.toLowerCase() === "ready" ? "ready" : "draft",
+        sections: p.sections.map((s, si) => ({
+          sheetNo: s.sheetNo ?? String(si + 1).padStart(2, "0"),
+          title: s.title,
+          sectionId: s.id,
+          targetId: s.targetId
+        }))
+      }));
+      const issueEntries = revision.pages.filter((p) => p.kind === "issues").map((p) => ({
+        pageId: p.pageId,
+        pageCode: p.pageCode ?? "I",
+        title: p.title,
+        readiness: p.status?.toLowerCase() === "ready" ? "ready" : "draft",
+        sections: p.sections.map((s, si) => ({
+          sheetNo: s.sheetNo ?? String(si + 1).padStart(2, "0"),
+          title: s.title,
+          sectionId: s.id,
+          targetId: s.targetId
+        }))
+      }));
+      const derived = [];
+      if (designEntries.length > 0)
+        derived.push({ label: "DESIGN", entries: designEntries });
+      if (deliveryEntries.length > 0)
+        derived.push({ label: "DELIVERY", entries: deliveryEntries });
+      if (issueEntries.length > 0)
+        derived.push({ label: "ISSUES", entries: issueEntries });
+      return derived;
+    })();
+    const grid = el("div", "wb-index-grid");
+    const verificationStale = isRevisionVerificationStale(revision);
+    for (const group of groups) {
+      const col = el("div", "wb-index-col");
+      col.appendChild(el("div", "wb-index-group-h", group.label));
+      const list = el("div", "wb-index-entries");
+      for (const entry of group.entries) {
+        const entryPage = revision.pages.find((p) => p.pageId === entry.pageId);
+        const isVerificationEntry = entryPage?.kind === "verification" || entry.pageId === "verification";
+        const entryStale = verificationStale && isVerificationEntry;
+        const card = el("div", `wb-index-entry${entryStale ? " wb-status-stop is-stale" : ""}`);
+        card.setAttribute("data-index-page", entry.pageId);
+        if (entryStale)
+          card.setAttribute("data-wb-stale", "true");
+        const head = el("div", "wb-index-entry-head");
+        head.appendChild(el("span", "wb-sno wb-index-code wb-tabular", entry.pageCode));
+        const pageLink = el("button", "wb-index-page-link", entry.title);
+        pageLink.type = "button";
+        if (entryStale) {
+          pageLink.setAttribute("aria-label", `${entry.title} — stale-needs-rerun (rerun required)`);
+        }
+        pageLink.addEventListener("click", () => store.navigatePage(entry.pageId));
+        head.appendChild(pageLink);
+        if (entryStale) {
+          const staleLabel = "stale-needs-rerun (rerun required)";
+          const glyphEl = el("span", "wb-readiness-glyph is-stale wb-status-stop", "◇");
+          glyphEl.title = staleLabel;
+          glyphEl.setAttribute("aria-label", staleLabel);
+          head.appendChild(glyphEl);
+        } else {
+          const rg = readinessGlyph(entry.readiness);
+          const glyphEl = el("span", `wb-readiness-glyph ${rg.cls}`, rg.glyph);
+          glyphEl.title = rg.title;
+          glyphEl.setAttribute("aria-label", rg.title);
+          head.appendChild(glyphEl);
+        }
+        if (entry.issueChips && entry.issueChips.length > 0) {
+          const chipRow = el("span", "wb-index-chips");
+          for (const ic of entry.issueChips) {
+            chipRow.appendChild(renderIssueTabChip(ic, store));
+          }
+          head.appendChild(chipRow);
+        }
+        card.appendChild(head);
+        if (entryStale) {
+          const staleSummary = el("p", "wb-index-summary wb-status-stop", "stale-needs-rerun — verification commit mismatch (rerun required)");
+          staleSummary.setAttribute("data-wb-stale", "true");
+          card.appendChild(staleSummary);
+        } else if (entry.summary) {
+          card.appendChild(elRich("p", "wb-index-summary", entry.summary));
+        }
+        if (entry.sections && entry.sections.length > 0) {
+          const secList = el("ul", "wb-index-sections");
+          for (const sref of entry.sections) {
+            const li = el("li", "wb-index-sec-row");
+            const secBtn = el("button", "wb-index-sec-link");
+            secBtn.type = "button";
+            secBtn.appendChild(el("span", "wb-sno wb-tabular", sref.sheetNo));
+            secBtn.appendChild(el("span", "wb-index-sec-title", sref.title));
+            secBtn.addEventListener("click", () => {
+              if (sref.targetId && revision.targets[sref.targetId]) {
+                store.selectTarget(sref.targetId);
+              } else {
+                store.navigatePage(entry.pageId, sref.sectionId ?? null);
+              }
+            });
+            li.appendChild(secBtn);
+            if (sref.issueChips && sref.issueChips.length > 0) {
+              const sChips = el("span", "wb-index-chips");
+              for (const ic of sref.issueChips) {
+                sChips.appendChild(renderIssueTabChip(ic, store));
+              }
+              li.appendChild(sChips);
+            }
+            secList.appendChild(li);
+          }
+          card.appendChild(secList);
+        }
+        list.appendChild(card);
+      }
+      col.appendChild(list);
+      grid.appendChild(col);
+    }
+    return grid;
+  }
   function renderOverviewSummary(revision, store) {
     const wrap = el("div", "wb-overview-grid");
     const summary = revision.summary;
     const verificationStale = isRevisionVerificationStale(revision);
-    const verificationPageIds = new Set(revision.pages.filter((p) => p.kind === "verification").map((p) => p.pageId));
-    const referencesVerification = (fields) => {
-      if (fields.pageId && (fields.pageId === "verification" || verificationPageIds.has(fields.pageId))) {
-        return true;
-      }
-      if (fields.targetId) {
-        const t = revision.targets[fields.targetId];
-        if (t && (t.pageId === "verification" || verificationPageIds.has(t.pageId) || t.kind === "check" || t.kind === "verdict")) {
-          return true;
-        }
-      }
-      const text = [fields.id, fields.label, fields.value, fields.note, fields.summary].filter((s) => Boolean(s)).join(" ");
-      return VERIFICATION_SUMMARY_RE.test(text);
-    };
-    const goalCard = el("div", "wb-card wb-goal-card");
-    const goalHeader = el("div", "wb-card-header");
-    goalHeader.appendChild(el("h3", "wb-card-title", "Pinned Original Goal"));
-    if (summary.pinnedGoal && summary.pinnedGoal.trim().length > 0) {
-      goalHeader.appendChild(el("span", `wb-badge ${statusClass(summary.goalStatus ?? "ok")}`, summary.goalStatus ?? "active"));
-      goalCard.appendChild(goalHeader);
-      goalCard.appendChild(elRich("p", "wb-goal-text", summary.pinnedGoal));
-    } else {
-      goalHeader.appendChild(el("span", "wb-badge wb-status-wait", "goal-unrecorded"));
-      goalCard.appendChild(goalHeader);
-      goalCard.appendChild(el("p", "wb-goal-warning", "Original Goal was not supplied in this snapshot. Provide an authoritative Goal record rather than inferring one."));
-    }
-    wrap.appendChild(goalCard);
+    const referencesVerification = (fields) => referencesVerificationData(revision, fields);
     if (summary.highlights && summary.highlights.length > 0) {
       const strip = el("div", "wb-metrics-strip");
       for (const h of summary.highlights) {
         const staleCard = verificationStale && referencesVerification(h);
         const toneClass = statusClass(staleCard ? "stale-needs-rerun" : h.tone);
-        const item = el("button", `wb-card wb-metric-card ${toneClass}`);
+        const item = el("button", `wb-metric-card ${toneClass}`);
         item.type = "button";
         if (h.targetId)
           item.setAttribute("data-wb-target", h.targetId);
@@ -2109,7 +2987,7 @@
       wrap.appendChild(strip);
     }
     if (summary.delta && summary.delta.length > 0) {
-      const deltaCard = el("div", "wb-card wb-delta-card");
+      const deltaCard = el("div", "wb-delta-block");
       const dh = el("div", "wb-card-header");
       dh.appendChild(el("h3", "wb-card-title", summary.deltaSinceRev ? `Delta Since ${summary.deltaSinceRev}` : "Revision Delta"));
       dh.appendChild(el("span", "wb-badge wb-status-neutral wb-tabular", `${summary.delta.length} changes`));
@@ -2119,7 +2997,7 @@
         const li = el("li", "wb-delta-item");
         if (item.targetId)
           li.setAttribute("data-wb-target", item.targetId);
-        const badge = el("span", `wb-badge ${statusClass(item.kind ?? "neutral")}`, item.kind ?? "changed");
+        const badge = renderStatusBadge(item.kind ?? "changed", item.kind ?? "neutral");
         const body = el("div", "wb-delta-body");
         body.appendChild(elRich("strong", "wb-delta-title", item.title));
         body.appendChild(elRich("span", "wb-delta-detail", item.detail));
@@ -2141,7 +3019,7 @@
       wrap.appendChild(deltaCard);
     }
     if (summary.readiness && summary.readiness.length > 0) {
-      const readyCard = el("div", "wb-card wb-readiness-card");
+      const readyCard = el("div", "wb-readiness-block");
       const rh = el("div", "wb-card-header");
       rh.appendChild(el("h3", "wb-card-title", "Product Readiness"));
       readyCard.appendChild(rh);
@@ -2157,7 +3035,7 @@
           tile.setAttribute("data-wb-stale", "true");
         const top = el("div", "wb-readiness-top");
         top.appendChild(el("span", "wb-readiness-label", r.label));
-        top.appendChild(el("span", `wb-badge ${statusClass(effectiveStatus)} wb-tabular`, staleReadiness ? "stale-needs-rerun" : `${r.readyCount}/${r.totalCount} (${pct}%)`));
+        top.appendChild(renderStatusBadge(staleReadiness ? "stale-needs-rerun" : `${r.readyCount}/${r.totalCount} (${pct}%)`, effectiveStatus, "wb-tabular"));
         const bar = el("div", "wb-progress-track");
         const fill = el("div", `wb-progress-fill ${statusClass(effectiveStatus)}`);
         fill.style.width = `${pct}%`;
@@ -2201,10 +3079,10 @@
     if (openGates.length > 0 || blockers.length > 0) {
       const jumpRow = el("div", "wb-overview-jumps");
       if (openGates.length > 0) {
-        const card = el("div", "wb-card");
+        const card = el("div", "wb-jump-block");
         const h = el("div", "wb-card-header");
-        h.appendChild(el("h3", "wb-card-title", "Open Decision Gates"));
-        h.appendChild(el("span", "wb-badge wb-status-wait wb-tabular", String(openGates.length)));
+        h.appendChild(el("h3", "wb-card-title", "Open Decisions"));
+        h.appendChild(renderStatusBadge(String(openGates.length), "wait", "wb-tabular"));
         card.appendChild(h);
         const ul = el("ul", "wb-jump-list");
         for (const { gate } of openGates) {
@@ -2219,10 +3097,10 @@
         jumpRow.appendChild(card);
       }
       if (blockers.length > 0) {
-        const card = el("div", "wb-card");
+        const card = el("div", "wb-jump-block");
         const h = el("div", "wb-card-header");
         h.appendChild(el("h3", "wb-card-title", "Active Blockers"));
-        h.appendChild(el("span", "wb-badge wb-status-stop wb-tabular", String(blockers.length)));
+        h.appendChild(renderStatusBadge(String(blockers.length), "stop", "wb-tabular"));
         card.appendChild(h);
         const ul = el("ul", "wb-jump-list");
         for (const { row } of blockers.slice(0, 8)) {
@@ -2241,14 +3119,14 @@
     return wrap;
   }
   function renderDecisionGateCard(gate, store) {
-    const card = el("article", "wb-card wb-decision-card");
+    const card = el("div", "wb-view wb-decision-card");
     card.setAttribute("data-wb-target", gate.targetId);
-    const header = el("div", "wb-card-header");
+    const header = el("div", "wb-view-header");
     const titleWrap = el("div", "wb-decision-title-wrap");
     titleWrap.appendChild(el("h3", "wb-card-title", gate.title));
-    titleWrap.appendChild(el("span", `wb-badge ${statusClass(gate.disposition)}`, gate.disposition));
+    titleWrap.appendChild(renderStatusBadge(gate.disposition, gate.disposition));
     header.appendChild(titleWrap);
-    const inspectBtn = el("button", "wb-btn wb-btn-ghost", "Inspect Gate");
+    const inspectBtn = el("button", "wb-btn wb-btn-ghost", "Inspect Decision");
     inspectBtn.type = "button";
     inspectBtn.addEventListener("click", () => store.selectTarget(gate.targetId));
     header.appendChild(inspectBtn);
@@ -2265,16 +3143,22 @@
       const optHeader = el("div", "wb-decision-option-header");
       optHeader.appendChild(el("h4", "wb-decision-option-title", opt.label));
       if (isRec) {
-        optHeader.appendChild(el("span", "wb-badge wb-status-ok", "Recommended"));
+        optHeader.appendChild(renderStatusBadge("Recommended", "ok"));
       }
       col.appendChild(optHeader);
-      col.appendChild(elRich("p", "wb-decision-option-summary", opt.summary));
+      const optSvg = opt.previewSvg ?? opt.optionSvg;
+      if (optSvg) {
+        const viewport = el("div", "wb-decision-viewport");
+        const preview = el("div", "wb-decision-svg-preview");
+        preview.innerHTML = optSvg;
+        viewport.appendChild(preview);
+        col.appendChild(viewport);
+      }
+      if (opt.summary) {
+        col.appendChild(elRich("p", "wb-decision-option-summary", opt.summary));
+      }
       if (opt.previewCode) {
         col.appendChild(renderCodePane(opt.previewCode, opt.previewLanguage ?? "json"));
-      } else if (opt.previewSvg) {
-        const preview = el("div", "wb-decision-svg-preview");
-        preview.innerHTML = opt.previewSvg;
-        col.appendChild(preview);
       } else if (opt.previewMetrics && opt.previewMetrics.length > 0) {
         const mGrid = el("dl", "wb-decision-metrics");
         for (const m of opt.previewMetrics) {
@@ -2481,10 +3365,10 @@
     });
   }
   function renderSpecCodeParityPanel(parity, store) {
-    const panel = el("section", "wb-card wb-parity-panel");
+    const panel = el("div", "wb-view wb-parity-panel");
     if (parity.targetId)
       panel.setAttribute("data-wb-target", parity.targetId);
-    const header = el("div", "wb-card-header");
+    const header = el("div", "wb-view-header");
     header.appendChild(el("h3", "wb-card-title", parity.title));
     const controlsRight = el("div", "wb-parity-mode-bar");
     const hasBeforeAfter = Boolean(parity.beforeCode && parity.afterCode);
@@ -2622,13 +3506,13 @@
     return panel;
   }
   function renderAssetSpecimenGrid(grid, store) {
-    const root = el("section", "wb-card wb-specimen-grid");
+    const root = el("div", "wb-view wb-specimen-grid");
     if (grid.targetId)
       root.setAttribute("data-wb-target", grid.targetId);
     let activeGround = grid.defaultGround ?? "light";
     let mode25D = false;
     let activeTab = grid.tiers[0]?.tierId ?? "runtime";
-    const header = el("div", "wb-card-header");
+    const header = el("div", "wb-view-header");
     header.appendChild(el("h3", "wb-card-title", grid.title));
     const controls = el("div", "wb-specimen-controls");
     const groundGroup = el("div", "wb-segmented");
@@ -2814,15 +3698,18 @@
     renderBody();
     return root;
   }
-  function renderTaskCoverageGraph(graph, page, store) {
-    const root = el("section", "wb-card wb-dag-stage");
+  function renderTaskCoverageGraph(graph, page, store, sectionTitle) {
+    const root = el("div", "wb-view wb-dag-stage");
     if (graph.targetId)
       root.setAttribute("data-wb-target", graph.targetId);
     const planningMode = graph.planningMode ?? page.planningMode ?? "planned";
+    const duplicatesSectionTitle = Boolean(sectionTitle && graph.title.trim().toLowerCase() === sectionTitle.trim().toLowerCase());
     if (planningMode === "skipped-cowork") {
-      const header2 = el("div", "wb-card-header");
-      header2.appendChild(el("h3", "wb-card-title", graph.title));
-      header2.appendChild(el("span", "wb-badge wb-status-neutral", "planningMode: skipped-cowork"));
+      const header2 = el("div", "wb-view-header");
+      if (!duplicatesSectionTitle) {
+        header2.appendChild(el("h3", "wb-card-title", graph.title));
+      }
+      header2.appendChild(renderStatusBadge("planningMode: skipped-cowork", "neutral"));
       root.appendChild(header2);
       const contract = graph.topicContract ?? page.topicContract;
       const box = el("div", "wb-topic-contract");
@@ -2857,10 +3744,12 @@
     const doneCount = graph.goalProgress?.completed ?? graph.tasks.filter((t) => t.status === "done").length;
     const totalCount = graph.goalProgress?.total ?? graph.tasks.length;
     const pct = totalCount > 0 ? Math.round(doneCount / totalCount * 100) : 0;
-    const header = el("div", "wb-card-header");
+    const header = el("div", "wb-view-header");
     const titleSide = el("div", "wb-dag-header-left");
-    titleSide.appendChild(el("h3", "wb-card-title", graph.title));
-    titleSide.appendChild(el("span", "wb-badge wb-status-ok wb-tabular", `${doneCount} / ${totalCount} done (${pct}%)`));
+    if (!duplicatesSectionTitle) {
+      titleSide.appendChild(el("h3", "wb-card-title", graph.title));
+    }
+    titleSide.appendChild(renderStatusBadge(`${doneCount} / ${totalCount} done (${pct}%)`, "ok", "wb-tabular"));
     header.appendChild(titleSide);
     if (graph.asOfCommit || graph.asOfAt || graph.provenance) {
       header.appendChild(renderProvenanceStamp(graph.provenance ?? {
@@ -2876,25 +3765,29 @@
     fill.style.width = `${pct}%`;
     track.appendChild(fill);
     root.appendChild(track);
-    let selectedTaskId = graph.tasks[0]?.taskId ?? null;
+    let selectedTaskId = null;
     const taskByTarget = new Map(graph.tasks.map((t) => [t.targetId, t]));
     const rowByTaskId = new Map;
+    const syncMatrixHighlight = () => {
+      for (const [tid, tr] of rowByTaskId.entries()) {
+        tr.classList.toggle("is-selected", tid === selectedTaskId);
+      }
+    };
     const dagSpec = buildTaskDagSpec(graph);
     const dagHandle = createInteractiveFigureStage(dagSpec, {
       selectedTargetId: store.getState().selectedTargetId,
+      hideTitle: true,
       onSelectTarget: (targetId) => {
         const task = taskByTarget.get(targetId);
         if (task) {
           selectedTaskId = task.taskId;
-          renderTaskSpecDetail();
           syncMatrixHighlight();
         }
         store.selectTarget(targetId);
       }
     });
     root.appendChild(dagHandle.element);
-    const lower = el("div", "wb-dag-lower");
-    const tableWrap = el("div", "wb-table-scroll");
+    const tableWrap = el("div", "wb-table-scroll wb-dag-matrix-wrap");
     const table = el("table", "wb-data-table wb-delivery-matrix");
     const thead = document.createElement("thead");
     const hrow = document.createElement("tr");
@@ -2909,7 +3802,6 @@
       selectedTaskId = task.taskId;
       dagHandle.setSelectedTarget(task.targetId);
       syncMatrixHighlight();
-      renderTaskSpecDetail();
       if (alsoInspect) {
         store.selectTarget(task.targetId);
       }
@@ -2921,11 +3813,22 @@
       tr.appendChild(el("td", "wb-matrix-title", `${task.taskId} · ${task.title}`));
       tr.appendChild(el("td", "", msLabels.get(task.milestoneId) ?? task.milestoneId));
       const statusTd = el("td");
-      statusTd.appendChild(el("span", `wb-badge ${statusClass(task.status)}`, task.status));
+      statusTd.appendChild(renderStatusBadge(task.status, task.status));
       tr.appendChild(statusTd);
       tr.appendChild(el("td", "wb-mono-cell", task.dependsOn.length > 0 ? task.dependsOn.join(", ") : "—"));
       tr.appendChild(el("td", "", task.owner ?? "—"));
-      tr.appendChild(el("td", "wb-mono-cell", task.receiptCommit ? `@${task.receiptCommit.slice(0, 7)}` : "pending"));
+      const receiptTd = el("td", "wb-mono-cell");
+      if (task.receiptCommit || task.provenance) {
+        receiptTd.appendChild(renderProvenanceStamp(task.provenance ?? {
+          label: "receipt",
+          commit: task.receiptCommit,
+          date: task.receiptAt,
+          verified: false
+        }));
+      } else {
+        receiptTd.textContent = "pending";
+      }
+      tr.appendChild(receiptTd);
       tr.addEventListener("click", () => selectTaskRow(task, true));
       tr.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
@@ -2948,84 +3851,18 @@
     });
     table.appendChild(tbody);
     tableWrap.appendChild(table);
-    const specDrawer = el("div", "wb-task-spec-panel");
-    const syncMatrixHighlight = () => {
-      for (const [tid, tr] of rowByTaskId.entries()) {
-        tr.classList.toggle("is-selected", tid === selectedTaskId);
-      }
-    };
-    const renderTaskSpecDetail = () => {
-      specDrawer.innerHTML = "";
-      const task = graph.tasks.find((t) => t.taskId === selectedTaskId);
-      if (!task) {
-        specDrawer.appendChild(el("p", "wb-empty-note", "Select a task in the DAG or delivery matrix to view its implementation spec."));
-        return;
-      }
-      const head = el("div", "wb-card-header");
-      head.appendChild(el("h4", "wb-subheading", `${task.taskId} · ${task.title}`));
-      head.appendChild(el("span", `wb-badge ${statusClass(task.status)}`, task.status));
-      specDrawer.appendChild(head);
-      if (task.summary)
-        specDrawer.appendChild(elRich("p", "wb-task-spec-summary", task.summary));
-      const meta = el("div", "wb-task-spec-meta");
-      if (task.owner)
-        meta.appendChild(el("span", "wb-chip", `owner: ${task.owner}`));
-      if (task.domain)
-        meta.appendChild(el("span", "wb-chip", `domain: ${task.domain}`));
-      if (task.receiptCommit || task.provenance) {
-        meta.appendChild(renderProvenanceStamp(task.provenance ?? {
-          label: "receipt",
-          commit: task.receiptCommit,
-          date: task.receiptAt,
-          verified: false
-        }));
-      }
-      specDrawer.appendChild(meta);
-      if (task.specDetails && task.specDetails.length > 0) {
-        const ul = el("ul", "wb-tradeoff-list");
-        for (const detail of task.specDetails)
-          ul.appendChild(elRich("li", "", detail));
-        specDrawer.appendChild(ul);
-      }
-      if (task.artifacts && task.artifacts.length > 0) {
-        const artWrap = el("div", "wb-task-artifacts");
-        artWrap.appendChild(el("strong", "", "Artifacts: "));
-        for (const a of task.artifacts) {
-          artWrap.appendChild(el("code", "wb-inline-code", a));
-        }
-        specDrawer.appendChild(artWrap);
-      }
-      if (task.specCode) {
-        specDrawer.appendChild(renderCodePane(task.specCode, task.specLanguage ?? "typescript", {
-          sourcePath: task.sourcePath,
-          sourceLine: task.sourceLine
-        }));
-      }
-      const actions = el("div", "wb-task-spec-actions");
-      const inspectBtn = el("button", "wb-btn wb-btn-ghost", "Open in Inspector");
-      inspectBtn.type = "button";
-      inspectBtn.addEventListener("click", () => store.selectTarget(task.targetId));
-      const commentBtn = el("button", "wb-btn wb-btn-primary", "Request Change");
-      commentBtn.type = "button";
-      commentBtn.addEventListener("click", () => {
-        store.openFeedbackForTarget(task.targetId, "change", `${task.taskId} · ${task.title}`);
-      });
-      actions.append(inspectBtn, commentBtn);
-      specDrawer.appendChild(actions);
-    };
-    lower.append(tableWrap, specDrawer);
-    root.appendChild(lower);
+    root.appendChild(tableWrap);
     syncMatrixHighlight();
-    renderTaskSpecDetail();
     return {
       element: root,
       setSelectedTarget(targetId) {
         dagHandle.setSelectedTarget(targetId);
         if (targetId && taskByTarget.has(targetId)) {
           selectedTaskId = taskByTarget.get(targetId).taskId;
-          syncMatrixHighlight();
-          renderTaskSpecDetail();
+        } else if (!targetId) {
+          selectedTaskId = null;
         }
+        syncMatrixHighlight();
       },
       destroy() {
         dagHandle.destroy();
@@ -3039,8 +3876,9 @@
     "inconclusive",
     "stale-needs-rerun"
   ]);
-  function renderEvidenceLedgerTable(ledger, revision, store) {
-    const root = el("section", "wb-card wb-ledger-table");
+  function renderEvidenceLedgerTable(ledger, revision, store, filterBus, sectionId) {
+    const root = el("div", "wb-view wb-ledger-table");
+    root.setAttribute("data-ledger-id", ledger.ledgerId);
     if (ledger.targetId)
       root.setAttribute("data-wb-target", ledger.targetId);
     const revCommit = revision.commit?.trim() ?? "";
@@ -3063,13 +3901,13 @@
     let sortKey = "rowId";
     let sortDir = 1;
     const expandedRows = new Set;
-    const header = el("div", "wb-card-header");
+    const header = el("div", "wb-view-header");
     const hLeft = el("div", "wb-ledger-header-left");
     hLeft.appendChild(el("h3", "wb-card-title", ledger.title));
     const countBadge = el("span", "wb-badge wb-status-neutral wb-tabular");
     hLeft.appendChild(countBadge);
     if (ledgerStale || verificationSummaryStale) {
-      hLeft.appendChild(el("span", "wb-badge wb-status-stop", "stale-needs-rerun"));
+      hLeft.appendChild(renderStatusBadge("stale-needs-rerun", "stale-needs-rerun"));
     }
     header.appendChild(hLeft);
     const searchInput = document.createElement("input");
@@ -3118,6 +3956,11 @@
       const f = row.fields?.[key];
       return f !== undefined ? String(f) : undefined;
     };
+    const syncSummaryFromLocal = () => {
+      if (filterBus) {
+        filterBus.notifyLedgerFilters(ledger.ledgerId, new Map(activeFilters));
+      }
+    };
     const renderFacets = () => {
       facetBar.innerHTML = "";
       for (const def of facetDefs) {
@@ -3138,6 +3981,7 @@
               activeFilters.delete(def.key);
             else
               activeFilters.set(def.key, val);
+            syncSummaryFromLocal();
             renderFacets();
             renderTable();
           });
@@ -3152,6 +3996,7 @@
           activeFilters.clear();
           searchQuery = "";
           searchInput.value = "";
+          syncSummaryFromLocal();
           renderFacets();
           renderTable();
         });
@@ -3269,15 +4114,15 @@
               const rawStatus = row.status;
               const strictWarning = ledger.variant === "verification" && !STRICT_CHECK_STATUSES.has(rawStatus);
               if (stale) {
-                td.appendChild(el("span", `wb-badge ${statusClass("stale-needs-rerun")}`, "stale-needs-rerun"));
+                td.appendChild(renderStatusBadge("stale-needs-rerun", "stale-needs-rerun"));
                 if (rawStatus && rawStatus !== "stale-needs-rerun") {
                   td.appendChild(el("span", "wb-chip", `recorded: ${rawStatus}`));
                 }
               } else {
-                td.appendChild(el("span", `wb-badge ${statusClass(rawStatus)}`, rawStatus));
+                td.appendChild(renderStatusBadge(rawStatus, rawStatus));
               }
               if (strictWarning) {
-                td.appendChild(el("span", "wb-badge wb-status-stop", "non-standard-status"));
+                td.appendChild(renderStatusBadge("non-standard-status", "stop"));
               }
             } else if (col.key === "sourcePath") {
               const anchor = formatSourceAnchor(row.sourcePath, row.sourceLine);
@@ -3287,12 +4132,17 @@
                 td.textContent = "—";
               }
               if (row.sourceMoved) {
-                td.appendChild(el("span", "wb-badge wb-status-wait", "source-moved"));
+                td.appendChild(renderStatusBadge("source-moved", "wait"));
               }
-            } else if (col.key === "severity" || col.key === "bucket") {
-              const val = col.key === "severity" ? row.severity : row.bucket;
-              if (val) {
-                td.appendChild(el("span", `wb-badge ${statusClass(val)}`, val));
+            } else if (col.key === "severity") {
+              if (row.severity) {
+                td.appendChild(renderSeverityMeter(row.severity, true));
+              } else {
+                td.textContent = "—";
+              }
+            } else if (col.key === "bucket") {
+              if (row.bucket) {
+                td.appendChild(renderStatusBadge(row.bucket, row.bucket));
               } else {
                 td.textContent = "—";
               }
@@ -3370,12 +4220,32 @@
       table.appendChild(tbody);
       tableWrap.appendChild(table);
     };
+    if (filterBus) {
+      filterBus.registerLedger({
+        ledgerId: ledger.ledgerId,
+        variant: ledger.variant,
+        sectionId,
+        applyFilter(key, value) {
+          if (activeFilters.get(key) === value) {
+            activeFilters.delete(key);
+          } else {
+            activeFilters.set(key, value);
+          }
+          syncSummaryFromLocal();
+          renderFacets();
+          renderTable();
+        },
+        getFilters() {
+          return new Map(activeFilters);
+        }
+      });
+    }
     renderFacets();
     renderTable();
     return root;
   }
   function renderOntologyTable(rows, store) {
-    const card = el("div", "wb-card wb-ontology-card");
+    const card = el("div", "wb-view wb-ontology-card");
     const wrap = el("div", "wb-table-scroll");
     const table = el("table", "wb-data-table wb-ontology-table");
     const thead = document.createElement("thead");
@@ -3400,7 +4270,7 @@
       const nameTd = el("td");
       nameTd.appendChild(el("strong", "", row.name));
       if (row.status) {
-        nameTd.appendChild(el("span", `wb-badge ${statusClass(row.status)}`, row.status));
+        nameTd.appendChild(renderStatusBadge(row.status, row.status));
       }
       tr.append(nameTd, elRich("td", "", row.ontology.definition), elRich("td", "", row.ontology.responsibility), elRich("td", "", row.ontology.boundary), elRich("td", "", row.ontology.relations), elRich("td", "", row.ontology.dependencies), elRich("td", "wb-mono-cell", row.ontology.properties));
       tr.style.cursor = "pointer";
@@ -3425,7 +4295,8 @@
       const head = el("div", "wb-card-header");
       head.appendChild(el("h3", "wb-card-title", `${v.reviewer} · ${v.scope}`));
       const badges = el("div", "wb-verdict-badges");
-      badges.appendChild(el("span", `wb-badge ${statusClass(stale ? "stale-needs-rerun" : v.verdict)}`, stale ? "stale-needs-rerun" : v.verdict));
+      const verdictLabel = stale ? "stale-needs-rerun" : v.verdict;
+      badges.appendChild(renderStatusBadge(verdictLabel, verdictLabel));
       if (stale && v.verdict && v.verdict !== "stale-needs-rerun") {
         const recordedCommit = verdictCommit || sectionCommit;
         badges.appendChild(el("span", "wb-chip", recordedCommit ? `prior ${v.verdict} @${recordedCommit.slice(0, 8)}` : `prior ${v.verdict}`));
@@ -3545,6 +4416,63 @@
     });
     actionRow.append(requestBtn, clarifyBtn);
     body.appendChild(actionRow);
+    let matchedTask = null;
+    for (const p of revision.pages) {
+      for (const sec of p.sections) {
+        if (sec.kind === "task-graph") {
+          const found = sec.graph.tasks.find((t) => t.targetId === target.targetId);
+          if (found) {
+            matchedTask = found;
+            break;
+          }
+        }
+      }
+      if (matchedTask)
+        break;
+    }
+    if (matchedTask) {
+      const taskSec = el("div", "wb-inspector-section wb-inspector-task");
+      taskSec.appendChild(el("h3", "wb-subheading", `Task Receipt · ${matchedTask.taskId}`));
+      if (matchedTask.summary) {
+        taskSec.appendChild(elRich("p", "wb-task-spec-summary", matchedTask.summary));
+      }
+      const tMeta = el("div", "wb-task-spec-meta");
+      tMeta.appendChild(renderStatusBadge(matchedTask.status, matchedTask.status));
+      if (matchedTask.owner)
+        tMeta.appendChild(el("span", "wb-chip", `owner: ${matchedTask.owner}`));
+      if (matchedTask.domain)
+        tMeta.appendChild(el("span", "wb-chip", `domain: ${matchedTask.domain}`));
+      if (matchedTask.receiptCommit || matchedTask.provenance) {
+        tMeta.appendChild(renderProvenanceStamp(matchedTask.provenance ?? {
+          label: "receipt",
+          commit: matchedTask.receiptCommit,
+          date: matchedTask.receiptAt,
+          verified: false
+        }));
+      }
+      taskSec.appendChild(tMeta);
+      if (matchedTask.specDetails && matchedTask.specDetails.length > 0) {
+        const ul = el("ul", "wb-tradeoff-list");
+        for (const detail of matchedTask.specDetails)
+          ul.appendChild(elRich("li", "", detail));
+        taskSec.appendChild(ul);
+      }
+      if (matchedTask.artifacts && matchedTask.artifacts.length > 0) {
+        const artWrap = el("div", "wb-task-artifacts");
+        artWrap.appendChild(el("strong", "", "Artifacts: "));
+        for (const a of matchedTask.artifacts) {
+          artWrap.appendChild(el("code", "wb-inline-code", a));
+        }
+        taskSec.appendChild(artWrap);
+      }
+      if (matchedTask.specCode) {
+        taskSec.appendChild(renderCodePane(matchedTask.specCode, matchedTask.specLanguage ?? "typescript", {
+          sourcePath: matchedTask.sourcePath,
+          sourceLine: matchedTask.sourceLine
+        }));
+      }
+      body.appendChild(taskSec);
+    }
     if (target.ontology) {
       const section = el("div", "wb-inspector-section");
       section.appendChild(el("h3", "wb-subheading", "6-Field Ontology"));
@@ -4098,26 +5026,19 @@
       const crumb = el("div", "wb-breadcrumb");
       crumb.appendChild(el("span", "wb-breadcrumb-project", snapshot.projectTitle));
       crumb.appendChild(el("span", "wb-breadcrumb-sep", "/"));
-      crumb.appendChild(el("strong", "wb-breadcrumb-page", page.title));
-      if (page.productArea) {
-        crumb.appendChild(el("span", "wb-chip", page.productArea));
+      if (page.pageCode) {
+        crumb.appendChild(el("span", "wb-sno wb-breadcrumb-code wb-tabular", page.pageCode));
       }
+      crumb.appendChild(el("strong", "wb-breadcrumb-page", page.title));
       left.appendChild(crumb);
       const center = el("div", "wb-topbar-center");
-      center.appendChild(renderProvenanceStamp(rev.provenance ?? {
-        label: "as-of",
-        rev: rev.revId,
-        commit: rev.commit,
-        date: rev.generatedAt,
-        verified: false
-      }));
       if (snapshot.revisions.length > 1) {
         const revSwitcher = el("div", "wb-rev-switcher");
         revSwitcher.setAttribute("role", "group");
         revSwitcher.setAttribute("aria-label", "Revision switcher");
         for (const r of snapshot.revisions) {
           const active = r.revId === rev.revId;
-          const btn = el("button", `wb-btn ${active ? "wb-btn-primary" : "wb-btn-ghost"}`, r.revId);
+          const btn = el("button", `wb-btn wb-rev-btn${active ? " is-active wb-btn-primary" : " wb-btn-ghost"}`, r.revId);
           btn.type = "button";
           btn.title = r.label;
           btn.setAttribute("aria-pressed", String(active));
@@ -4202,6 +5123,9 @@
         btn.setAttribute("aria-current", isActive ? "page" : "false");
         btn.title = page.title;
         btn.appendChild(renderIcon(pageIconName(page), "ui", 16));
+        if (page.pageCode) {
+          btn.appendChild(el("span", "wb-rail-code wb-tabular", page.pageCode));
+        }
         btn.appendChild(el("span", "wb-rail-item-label", page.navLabel ?? page.productArea ?? page.title));
         if (page.attentionCount && page.attentionCount > 0) {
           btn.appendChild(el("span", `wb-badge ${statusClass(page.attentionTone ?? "wait")} wb-tabular wb-rail-count`, String(page.attentionCount)));
@@ -4210,10 +5134,13 @@
         itemWrap.appendChild(btn);
         if (isActive && !state.railCollapsed && page.sections.length > 1) {
           const subList = el("div", "wb-rail-sections");
-          for (const sec of page.sections) {
-            const secBtn = el("button", `wb-rail-section-link${state.activeSectionId === sec.id ? " is-active" : ""}`, sec.title);
+          page.sections.forEach((sec, secIdx) => {
+            const secBtn = el("button", `wb-rail-section-link${state.activeSectionId === sec.id ? " is-active" : ""}`);
             secBtn.type = "button";
             secBtn.setAttribute("data-wb-section-link", sec.id);
+            const sno = sec.sheetNo ?? String(secIdx + 1).padStart(2, "0");
+            secBtn.appendChild(el("span", "wb-rail-sno wb-tabular", sno));
+            secBtn.appendChild(el("span", "wb-rail-sec-title", sec.title));
             secBtn.addEventListener("click", () => {
               const targetEl = stage.querySelector(`[data-wb-section="${CSS.escape(sec.id)}"]`);
               if (targetEl) {
@@ -4223,7 +5150,7 @@
               store.setMobileRailOpen(false);
             });
             subList.appendChild(secBtn);
-          }
+          });
           itemWrap.appendChild(subList);
         }
         list.appendChild(itemWrap);
@@ -4291,49 +5218,149 @@
       if (state.missingTargetId) {
         stage.appendChild(buildMissingTargetBanner(state.missingTargetId));
       }
-      const head = el("div", "wb-stage-header");
-      const hLeft = el("div", "wb-stage-header-left");
-      hLeft.appendChild(el("h1", "wb-stage-title", page.title));
-      if (page.domains && page.domains.length > 0) {
-        const chips = el("div", "wb-stage-domains");
-        for (const d of page.domains)
-          chips.appendChild(el("span", "wb-chip", d));
-        hLeft.appendChild(chips);
+      const pageFilterBus = createStageFilterBus(page.kind);
+      const verificationStale = isRevisionVerificationStale(rev);
+      const headSheet = el("section", "wb-sheet wb-sheet-head");
+      headSheet.setAttribute("data-wb-title-sheet", page.pageId);
+      const tb = el("div", "wb-tb");
+      tb.setAttribute("role", "region");
+      tb.setAttribute("aria-label", `${page.title} title block`);
+      const addTbCell = (field, keyLabel, valNode, extraClass = "") => {
+        const cell = el("div", `wb-tb-cell${extraClass ? ` ${extraClass}` : ""}`);
+        cell.setAttribute("data-wb-tb-field", field);
+        cell.appendChild(el("span", "wb-tb-k", keyLabel));
+        if (typeof valNode === "string") {
+          cell.appendChild(el("span", "wb-tb-v wb-tabular", valNode));
+        } else {
+          cell.appendChild(valNode);
+        }
+        tb.appendChild(cell);
+        return cell;
+      };
+      const h1 = el("h1", "wb-tb-title", page.title);
+      addTbCell("title", "TITLE", h1, "wb-tb-title-cell");
+      addTbCell("page", "PAGE", page.pageCode || page.kind, "wb-tb-meta-cell");
+      addTbCell("status", "STATUS", page.status || "Draft", "wb-tb-meta-cell");
+      addTbCell("date", "DATE", (rev.generatedAt || "").slice(0, 10) || "—", "wb-tb-meta-cell");
+      addTbCell("commit", "COMMIT", rev.commit || "—", "wb-tb-meta-cell wb-tb-mono");
+      addTbCell("rev", "REV", rev.revId, "wb-tb-meta-cell wb-tb-mono");
+      headSheet.appendChild(tb);
+      if (page.sections.length > 0) {
+        const tocNav = el("nav", "wb-toc");
+        tocNav.setAttribute("aria-label", "Page contents");
+        tocNav.appendChild(el("span", "wb-toc-label", "CONTENTS"));
+        const tocList = el("ol", "wb-toc-list");
+        page.sections.forEach((sec, secIdx) => {
+          const li = el("li", "wb-toc-item");
+          const link = el("button", "wb-toc-link");
+          link.type = "button";
+          link.setAttribute("data-wb-toc-target", sec.id);
+          const sno = sec.sheetNo ?? String(secIdx + 1).padStart(2, "0");
+          link.appendChild(el("span", "wb-sno wb-tabular", sno));
+          link.appendChild(el("span", "wb-toc-title", sec.title));
+          link.addEventListener("click", () => {
+            const targetEl = stage.querySelector(`[data-wb-section="${CSS.escape(sec.id)}"]`);
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            store.setActiveSection(sec.id);
+          });
+          li.appendChild(link);
+          tocList.appendChild(li);
+        });
+        tocNav.appendChild(tocList);
+        headSheet.appendChild(tocNav);
       }
-      head.appendChild(hLeft);
-      const hRight = el("div", "wb-stage-header-right");
-      const pageFbBtn = el("button", "wb-btn wb-btn-ghost", "Comment on Page");
+      if (page.kind === "overview") {
+        const goalRow = el("div", "wb-goal-row");
+        goalRow.appendChild(el("span", "wb-tb-k wb-goal-k", "GOAL"));
+        if (rev.summary.pinnedGoal && rev.summary.pinnedGoal.trim().length > 0) {
+          goalRow.appendChild(elRich("span", "wb-goal-text", rev.summary.pinnedGoal));
+          if (rev.summary.goalStatus) {
+            goalRow.appendChild(renderStatusBadge(rev.summary.goalStatus, rev.summary.goalStatus));
+          }
+        } else {
+          goalRow.appendChild(renderStatusBadge("goal-unrecorded", "wait"));
+          goalRow.appendChild(el("span", "wb-goal-warning", "Original Goal was not supplied in this snapshot."));
+        }
+        headSheet.appendChild(goalRow);
+      }
+      if (page.summaryStrip && page.summaryStrip.length > 0) {
+        headSheet.appendChild(renderSummaryStrip(page.summaryStrip, rev, store, pageFilterBus));
+      }
+      const tbFoot = el("div", "wb-tb-foot");
+      tbFoot.appendChild(renderProvenanceStamp(rev.provenance ?? {
+        label: "as-of",
+        rev: rev.revId,
+        commit: rev.commit,
+        date: rev.generatedAt,
+        verified: false
+      }));
+      const pageFbBtn = el("button", "wb-btn wb-btn-ghost wb-page-comment-btn", "Comment on Page");
       pageFbBtn.type = "button";
       pageFbBtn.addEventListener("click", () => {
         rememberFocus();
         store.openFeedbackForTarget(page.pageId, "change", page.title);
       });
-      hRight.appendChild(pageFbBtn);
-      head.appendChild(hRight);
-      stage.appendChild(head);
+      tbFoot.appendChild(pageFbBtn);
+      headSheet.appendChild(tbFoot);
+      stage.appendChild(headSheet);
       const sectionEls = [];
-      for (const sec of page.sections) {
-        const secWrap = el("section", "wb-stage-section");
+      page.sections.forEach((sec, secIdx) => {
+        const sheetNo = sec.sheetNo ?? String(secIdx + 1).padStart(2, "0");
+        const secWrap = el("section", "wb-sheet");
         secWrap.setAttribute("data-wb-section", sec.id);
+        secWrap.setAttribute("data-sheet-no", sheetNo);
         if (sec.targetId)
           secWrap.setAttribute("data-wb-target", sec.targetId);
-        if (sec.kind !== "overview-summary" && sec.title) {
-          const sh = el("div", "wb-section-header");
-          sh.appendChild(el("h2", "wb-section-title", sec.title));
+        if (sec.title || sec.sheetNo || sec.caption) {
+          const sh = el("div", "wb-sheet-h");
+          const shMain = el("div", "wb-sheet-h-main");
+          const shRow = el("div", "wb-sheet-h-row");
+          shRow.appendChild(el("span", "wb-sno wb-tabular", sheetNo));
+          if (sec.title) {
+            shRow.appendChild(el("h2", "wb-sheet-title", sec.title));
+          }
+          shMain.appendChild(shRow);
+          if (sec.caption) {
+            const staleVerificationFigCap = verificationStale && sec.kind === "figure" && (page.kind === "verification" || referencesVerificationData(rev, {
+              id: sec.id,
+              label: sec.title,
+              summary: sec.caption,
+              pageId: page.pageId,
+              targetId: sec.targetId
+            }));
+            if (staleVerificationFigCap) {
+              const capEl = el("p", "wb-cap wb-status-stop", "stale-needs-rerun — verification receipts do not match active commit; rerun required.");
+              capEl.setAttribute("data-wb-stale", "true");
+              shMain.appendChild(capEl);
+            } else {
+              shMain.appendChild(elRich("p", "wb-cap", sec.caption));
+            }
+          }
+          sh.appendChild(shMain);
           if (sec.targetId) {
-            const btn = el("button", "wb-btn wb-btn-ghost", "Inspect");
+            const btn = el("button", "wb-btn wb-btn-ghost wb-sheet-inspect", "Inspect");
             btn.type = "button";
             btn.addEventListener("click", () => store.selectTarget(sec.targetId));
             sh.appendChild(btn);
           }
           secWrap.appendChild(sh);
         }
+        if (sec.summaryStrip && sec.summaryStrip.length > 0) {
+          secWrap.appendChild(renderSummaryStrip(sec.summaryStrip, rev, store, pageFilterBus));
+        }
+        const sheetBody = el("div", "wb-sheet-body");
         switch (sec.kind) {
           case "overview-summary":
-            secWrap.appendChild(renderOverviewSummary(rev, store));
+            sheetBody.appendChild(renderOverviewSummary(rev, store));
+            break;
+          case "sheet-index":
+            sheetBody.appendChild(renderSheetIndex(sec.index, sec.groups, rev, store));
             break;
           case "figure": {
-            const handle = createInteractiveFigureStage(sec.diagram, {
+            const effectiveDiagram = sanitizeDiagramForStaleVerification(sec.diagram, page, rev);
+            const handle = createInteractiveFigureStage(effectiveDiagram, {
               selectedTargetId: state.selectedTargetId,
               onSelectTarget: (tid) => {
                 rememberFocus();
@@ -4341,39 +5368,46 @@
               }
             });
             stageHandles.push(handle);
-            secWrap.appendChild(handle.element);
+            sheetBody.appendChild(handle.element);
             break;
           }
           case "decision-gate":
-            secWrap.appendChild(renderDecisionGateCard(sec.gate, store));
+            sheetBody.appendChild(renderDecisionGateCard(sec.gate, store));
             break;
           case "parity":
-            secWrap.appendChild(renderSpecCodeParityPanel(sec.parity, store));
+            sheetBody.appendChild(renderSpecCodeParityPanel(sec.parity, store));
             break;
           case "specimen-grid":
-            secWrap.appendChild(renderAssetSpecimenGrid(sec.grid, store));
+            sheetBody.appendChild(renderAssetSpecimenGrid(sec.grid, store));
             break;
           case "task-graph": {
-            const handle = renderTaskCoverageGraph(sec.graph, page, store);
+            const handle = renderTaskCoverageGraph(sec.graph, page, store, sec.title);
             stageHandles.push(handle);
-            secWrap.appendChild(handle.element);
+            sheetBody.appendChild(handle.element);
             break;
           }
           case "ledger":
-            secWrap.appendChild(renderEvidenceLedgerTable(sec.ledger, rev, store));
+            sheetBody.appendChild(renderEvidenceLedgerTable(sec.ledger, rev, store, pageFilterBus, sec.id));
             break;
           case "ontology-table":
-            secWrap.appendChild(renderOntologyTable(sec.rows, store));
+            sheetBody.appendChild(renderOntologyTable(sec.rows, store));
             break;
           case "review-verdicts":
-            secWrap.appendChild(renderReviewVerdicts(sec.verdicts, rev, store, sec.subjectCommit));
+            sheetBody.appendChild(renderReviewVerdicts(sec.verdicts, rev, store, sec.subjectCommit));
             break;
           case "prose":
-            secWrap.appendChild(renderProseSection(sec.blocks, store));
+            sheetBody.appendChild(renderProseSection(sec.blocks, store));
             break;
         }
+        secWrap.appendChild(sheetBody);
         stage.appendChild(secWrap);
         sectionEls.push(secWrap);
+      });
+      if (state.activeSectionId) {
+        const targetSec = stage.querySelector(`[data-wb-section="${CSS.escape(state.activeSectionId)}"]`);
+        if (targetSec) {
+          targetSec.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       }
       if (typeof IntersectionObserver !== "undefined" && sectionEls.length > 0) {
         const visible = new Map;

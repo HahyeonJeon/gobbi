@@ -17,8 +17,12 @@ import type {
   FigureContainer,
   FigureDiagramSpec,
   FigureEdge,
+  FigureLegendItem,
   FigureNode,
   FigurePoint,
+  FigureScenario,
+  FigureStep,
+  FigureStepStripItem,
   TaskGraphSpec,
 } from "./types";
 
@@ -388,6 +392,7 @@ function recomposeDiagramVertical(spec: FigureDiagramSpec): FigureDiagramSpec {
 export interface FigureStageCallbacks {
   onSelectTarget: (targetId: string) => void;
   selectedTargetId?: string | null;
+  hideTitle?: boolean;
 }
 
 export interface FigureStageHandle {
@@ -401,12 +406,21 @@ export function createInteractiveFigureStage(
   callbacks: FigureStageCallbacks
 ): FigureStageHandle {
   const root = document.createElement("div");
-  root.className = "wb-figure-stage";
+  root.className = spec.chartKind
+    ? `wb-figure-stage wb-chart-${spec.chartKind}`
+    : "wb-figure-stage";
   root.setAttribute("tabindex", "0");
   root.setAttribute("role", "region");
   root.setAttribute("aria-label", spec.title);
+  if (spec.chartKind) {
+    root.setAttribute("data-chart-kind", spec.chartKind);
+  }
   if (spec.targetId) {
     root.setAttribute("data-wb-target", spec.targetId);
+  }
+  const hasStaleNode = spec.nodes.some((n) => n.status === "stale-needs-rerun");
+  if (hasStaleNode || spec.title.toLowerCase().includes("stale-needs-rerun")) {
+    root.setAttribute("data-wb-stale", "true");
   }
 
   let selectedTargetId: string | null = callbacks.selectedTargetId ?? null;
@@ -414,9 +428,28 @@ export function createInteractiveFigureStage(
   let panX = 0;
   let panY = 0;
   let isVertical = false;
+  let activeScenarioIndex = 0;
   let activeStepIndex = -1; // Opt-in only: never autoplays!
   let playTimer: number | null = null;
   let packetRaf: number | null = null;
+
+  const scenarios: FigureScenario[] = spec.scenarios ?? [];
+  const getActiveSteps = (): FigureStep[] => {
+    if (scenarios.length > 0) {
+      return scenarios[activeScenarioIndex]?.steps ?? [];
+    }
+    return spec.steps ?? [];
+  };
+  const getActiveStepStrip = (): FigureStepStripItem[] => {
+    if (scenarios.length > 0) {
+      return scenarios[activeScenarioIndex]?.stepStrip ?? [];
+    }
+    return spec.stepStrip ?? [];
+  };
+  const hasAnySteps =
+    scenarios.some((sc) => sc.steps.length > 0) || (spec.steps?.length ?? 0) > 0;
+  const hasOpsConsole =
+    scenarios.length > 0 || (spec.stepStrip?.length ?? 0) > 0;
 
   // Toolbar: Title + Pan/Zoom/Fit + Layout indicator
   const toolbar = document.createElement("div");
@@ -424,10 +457,12 @@ export function createInteractiveFigureStage(
 
   const titleWrap = document.createElement("div");
   titleWrap.className = "wb-figure-title-wrap";
-  const titleEl = document.createElement("span");
-  titleEl.className = "wb-figure-title";
-  titleEl.textContent = spec.title;
-  titleWrap.appendChild(titleEl);
+  if (!callbacks.hideTitle) {
+    const titleEl = document.createElement("span");
+    titleEl.className = "wb-figure-title";
+    titleEl.textContent = spec.title;
+    titleWrap.appendChild(titleEl);
+  }
 
   const layoutBadge = document.createElement("span");
   layoutBadge.className = "wb-badge wb-status-neutral";
@@ -438,7 +473,7 @@ export function createInteractiveFigureStage(
   controls.className = "wb-figure-controls";
 
   const zoomReadout = document.createElement("span");
-  zoomReadout.className = "wb-figure-zoom-readout";
+  zoomReadout.className = "wb-figure-zoom-readout wb-tabular";
   zoomReadout.textContent = "100%";
 
   const mkBtn = (label: string, title: string, onClick: () => void): HTMLButtonElement => {
@@ -478,6 +513,126 @@ export function createInteractiveFigureStage(
   toolbar.appendChild(controls);
   root.appendChild(toolbar);
 
+  // Operations Console: Scenario tabs + horizontal numbered step strip above SVG
+  let opsConsoleEl: HTMLElement | null = null;
+  let scenarioTabBtns: HTMLButtonElement[] = [];
+  let stepStripContainer: HTMLElement | null = null;
+  let stepStripCardEls: Array<{ el: HTMLElement; stepIdx: number }> = [];
+
+  if (hasOpsConsole) {
+    opsConsoleEl = document.createElement("div");
+    opsConsoleEl.className = "wb-ops-console";
+    if (scenarios.length > 0) {
+      const tabBar = document.createElement("div");
+      tabBar.className = "wb-scenario-tabs";
+      tabBar.setAttribute("role", "tablist");
+      tabBar.setAttribute("aria-label", `${spec.title} scenarios`);
+      scenarios.forEach((sc, idx) => {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = `wb-scenario-tab${idx === 0 ? " is-active" : ""}`;
+        tab.textContent = sc.label;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-selected", String(idx === 0));
+        tab.setAttribute("aria-pressed", String(idx === 0));
+        tab.setAttribute("data-scenario-id", sc.id);
+        tab.addEventListener("click", () => {
+          if (activeScenarioIndex === idx) return;
+          stopPlayback();
+          activeScenarioIndex = idx;
+          activeStepIndex = -1;
+          syncScenarioTabs();
+          renderStepStrip();
+          applyStepVisual();
+        });
+        scenarioTabBtns.push(tab);
+        tabBar.appendChild(tab);
+      });
+      opsConsoleEl.appendChild(tabBar);
+    }
+    stepStripContainer = document.createElement("div");
+    stepStripContainer.className = "wb-step-strip";
+    opsConsoleEl.appendChild(stepStripContainer);
+    root.appendChild(opsConsoleEl);
+  }
+
+  const syncScenarioTabs = (): void => {
+    scenarioTabBtns.forEach((btn, idx) => {
+      const on = idx === activeScenarioIndex;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-selected", String(on));
+      btn.setAttribute("aria-pressed", String(on));
+    });
+  };
+
+  const renderStepStrip = (): void => {
+    if (!stepStripContainer) return;
+    stepStripContainer.innerHTML = "";
+    stepStripCardEls = [];
+    const strip = getActiveStepStrip();
+    stepStripContainer.hidden = strip.length === 0;
+    if (strip.length === 0) return;
+
+    const currentSteps = getActiveSteps();
+    strip.forEach((item, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement("span");
+        sep.className = "wb-step-arrow";
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = "→";
+        stepStripContainer!.appendChild(sep);
+      }
+
+      const box = document.createElement("div");
+      box.className = "wb-step-box";
+
+      const targetStepIdx = item.stepIndex ?? idx;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "wb-step-card";
+      card.setAttribute("data-step-num", item.num);
+      if (item.targetId) {
+        card.setAttribute("data-wb-target", item.targetId);
+      }
+
+      const numSpan = document.createElement("span");
+      numSpan.className = "wb-step-num wb-tabular";
+      numSpan.textContent = item.num;
+
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "wb-step-title";
+      titleSpan.textContent = item.title;
+
+      card.append(numSpan, titleSpan);
+      card.addEventListener("click", () => {
+        stopPlayback();
+        if (currentSteps.length > 0 && targetStepIdx >= 0 && targetStepIdx < currentSteps.length) {
+          stepTo(targetStepIdx);
+        } else if (item.targetId) {
+          callbacks.onSelectTarget(item.targetId);
+        }
+      });
+      box.appendChild(card);
+      stepStripCardEls.push({ el: card, stepIdx: targetStepIdx });
+
+      if (item.guard) {
+        const guard = document.createElement("div");
+        guard.className = "wb-step-guard";
+        guard.textContent = `◇ ${item.guard}`;
+        box.appendChild(guard);
+      }
+
+      if (item.branchLabel) {
+        const branch = document.createElement("div");
+        branch.className = "wb-step-branch";
+        branch.textContent = item.branchLabel;
+        box.appendChild(branch);
+      }
+
+      stepStripContainer!.appendChild(box);
+    });
+  };
+
   // Canvas container
   const canvasWrap = document.createElement("div");
   canvasWrap.className = "wb-figure-canvas";
@@ -515,7 +670,8 @@ export function createInteractiveFigureStage(
       width: "100%",
       role: "img",
       "aria-label": spec.title,
-      class: "wb-diagram-svg",
+      class: spec.chartKind ? `wb-diagram-svg wb-chart-${spec.chartKind}` : "wb-diagram-svg",
+      "data-chart-kind": spec.chartKind,
     });
 
     // Defs for crisp geometric arrowheads
@@ -554,7 +710,7 @@ export function createInteractiveFigureStage(
           y: c.y,
           width: c.w,
           height: c.h,
-          rx: Math.max(8, 16 - c.level * 2),
+          rx: 2,
           class: `wb-container-rect wb-el-${c.level}`,
         })
       );
@@ -631,7 +787,7 @@ export function createInteractiveFigureStage(
           y: anchor.y - 11,
           width: estW,
           height: 22,
-          rx: 5,
+          rx: 2,
           class: "wb-wire-label-bg",
         });
         const txt = svgEl("text", {
@@ -673,13 +829,18 @@ export function createInteractiveFigureStage(
 
     for (const node of activeSpec.nodes) {
       const level = node.level ?? 2;
+      const isStaleNode = node.status === "stale-needs-rerun";
       const g = svgEl("g", {
-        class: `wb-diagram-node wb-el-${level} ${statusClass(node.status)}`,
+        class: `wb-diagram-node wb-el-${level} ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
         "data-node-id": node.id,
         "data-wb-target": node.targetId,
+        "data-wb-stale": isStaleNode ? "true" : undefined,
         tabindex: node.targetId ? 0 : undefined,
         role: node.targetId ? "button" : undefined,
-        "aria-label": node.targetId ? `${node.label}${node.sublabel ? ` — ${node.sublabel}` : ""}` : undefined,
+        "aria-label":
+          node.targetId || isStaleNode
+            ? `${node.label}${node.sublabel ? ` — ${node.sublabel}` : ""}`
+            : undefined,
       });
 
       g.appendChild(
@@ -688,8 +849,8 @@ export function createInteractiveFigureStage(
           y: node.y,
           width: node.w,
           height: node.h,
-          rx: 10,
-          class: `wb-node-rect wb-el-${level}`,
+          rx: 2,
+          class: `wb-node-rect wb-el-${level}${node.kind ? ` wb-node-${node.kind}` : ""}`,
         })
       );
 
@@ -714,9 +875,16 @@ export function createInteractiveFigureStage(
         textStartX = node.x + 40;
       }
 
-      const maxLabelW = Math.max(40, node.x + node.w - textStartX - 12);
-      const hasChips = Boolean(node.chips && node.chips.length > 0 && node.h >= 68);
-      const allowWrap = node.h >= 84;
+      const hasBar = typeof node.barRatio === "number";
+      const hasSegments = Boolean(node.segments && node.segments.length > 0);
+      const hasChips = Boolean(node.chips && node.chips.length > 0 && node.h >= 68 && !hasBar && !hasSegments);
+      const hasVisualMetric = hasBar || hasSegments;
+      const issueChipsReserveW =
+        node.issueChips && node.issueChips.length > 0
+          ? node.issueChips.reduce((acc, ic) => acc + Math.max(26, ic.id.length * 6.5 + 10) + 4, 4)
+          : 0;
+      const maxLabelW = Math.max(40, node.x + node.w - textStartX - 12 - issueChipsReserveW);
+      const allowWrap = node.h >= 84 && !hasVisualMetric;
       const approxCharsPerLine = Math.max(12, Math.floor(maxLabelW / 7.1));
       const titleLines = allowWrap
         ? wrapTitleTwoLines(node.label, approxCharsPerLine)
@@ -725,9 +893,11 @@ export function createInteractiveFigureStage(
 
       const labelY = isTwoLine
         ? node.y + 22
-        : node.sublabel
-          ? node.y + (hasChips && node.h < 84 ? 22 : 26)
-          : node.y + node.h / 2 + 4;
+        : hasVisualMetric
+          ? node.y + 20
+          : node.sublabel
+            ? node.y + (hasChips && node.h < 84 ? 22 : 26)
+            : node.y + node.h / 2 + 4;
 
       const labelEl = svgEl("text", {
         x: textStartX,
@@ -754,7 +924,9 @@ export function createInteractiveFigureStage(
       if (node.sublabel) {
         const subY = isTwoLine
           ? node.y + 54
-          : node.y + (hasChips && node.h < 84 ? 38 : 44);
+          : hasVisualMetric
+            ? node.y + 36
+            : node.y + (hasChips && node.h < 84 ? 38 : 44);
         const subEl = svgEl("text", {
           x: textStartX,
           y: subY,
@@ -763,6 +935,111 @@ export function createInteractiveFigureStage(
         subEl.textContent = node.sublabel;
         g.appendChild(subEl);
         nodeLabelsToRefine.push({ text: subEl, maxW: maxLabelW, fullText: node.sublabel });
+      }
+
+      // Proportional volume bar / rate-limit gauge (V1 Coverage Pipeline, T2 Source Scope)
+      if (hasBar && typeof node.barRatio === "number") {
+        const clamped = Math.max(0, Math.min(1, node.barRatio));
+        const barX = node.x + 12;
+        const barY = node.y + node.h - 20;
+        const labelReserve = node.barLabel ? Math.max(36, node.barLabel.length * 6.5 + 8) : 0;
+        const trackW = Math.max(24, node.w - 24 - labelReserve);
+        const barH = 8;
+
+        g.appendChild(
+          svgEl("rect", {
+            x: barX,
+            y: barY,
+            width: trackW,
+            height: barH,
+            rx: 1,
+            class: "wb-svg-bar-track",
+          })
+        );
+        if (clamped > 0) {
+          g.appendChild(
+            svgEl("rect", {
+              x: barX,
+              y: barY,
+              width: Math.max(2, Math.round(trackW * clamped)),
+              height: barH,
+              rx: 1,
+              class: `wb-svg-bar-fill ${statusClass(node.status)}`,
+              "data-bar-ratio": String(clamped),
+            })
+          );
+        }
+        if (node.barLabel) {
+          const bl = svgEl("text", {
+            x: node.x + node.w - 12,
+            y: barY + 7.5,
+            "text-anchor": "end",
+            class: "wb-svg-bar-label",
+          });
+          bl.textContent = node.barLabel;
+          g.appendChild(bl);
+        }
+      }
+
+      // Stacked monochrome horizontal bar segments (I1 Severity by Layer)
+      if (hasSegments && node.segments) {
+        const segX0 = node.x + 12;
+        const segW = Math.max(40, node.w - 24);
+        const segH = node.h >= 68 ? 16 : 12;
+        const segY = node.y + node.h - segH - 10;
+        const defaultShades = ["ink", "dark", "mid", "light", "pale"] as const;
+        const totalVal = node.segments.reduce((acc, s) => acc + Math.max(0, s.value), 0);
+
+        g.appendChild(
+          svgEl("rect", {
+            x: segX0,
+            y: segY,
+            width: segW,
+            height: segH,
+            rx: 1,
+            class: "wb-svg-seg-track",
+          })
+        );
+
+        let curX = segX0;
+        node.segments.forEach((seg, sIdx) => {
+          const share =
+            typeof seg.ratio === "number"
+              ? Math.max(0, Math.min(1, seg.ratio))
+              : totalVal > 0
+                ? Math.max(0, seg.value) / totalVal
+                : 0;
+          const sw = sIdx === node.segments!.length - 1
+            ? Math.max(0, segX0 + segW - curX)
+            : Math.round(segW * share);
+          if (sw <= 0) return;
+          const shade = seg.shade ?? defaultShades[sIdx % defaultShades.length] ?? "mid";
+          const segRect = svgEl("rect", {
+            x: curX,
+            y: segY,
+            width: sw,
+            height: segH,
+            class: `wb-svg-seg wb-seg-${shade}`,
+            "data-seg-label": seg.label,
+            "data-seg-value": String(seg.value),
+          });
+          const titleElSeg = svgEl("title");
+          titleElSeg.textContent = `${seg.label}: ${seg.value}`;
+          segRect.appendChild(titleElSeg);
+          g.appendChild(segRect);
+
+          if (sw >= 24 && segH >= 14) {
+            const st = svgEl("text", {
+              x: curX + sw / 2,
+              y: segY + segH - 4,
+              "text-anchor": "middle",
+              class: `wb-svg-seg-text wb-seg-text-${shade}`,
+            });
+            st.textContent = String(seg.value);
+            g.appendChild(st);
+          }
+          curX += sw;
+        });
       }
 
       if (hasChips && node.chips) {
@@ -778,7 +1055,7 @@ export function createInteractiveFigureStage(
               y: chipY,
               width: cw,
               height: chipH,
-              rx: 5,
+              rx: 2,
               class: "wb-node-chip-bg",
             })
           );
@@ -791,6 +1068,119 @@ export function createInteractiveFigureStage(
           ct.textContent = chip;
           g.appendChild(ct);
           chipX += cw + 6;
+        }
+      }
+
+      // Cutover pin marker (e.g. R10/R11 vertical cutover pin on pipeline stages)
+      if (node.cutoverPin) {
+        const pinX = node.x + node.w - 10;
+        const pinTopY = node.y - 16;
+        g.appendChild(
+          svgEl("line", {
+            x1: pinX,
+            y1: pinTopY + 12,
+            x2: pinX,
+            y2: node.y + node.h,
+            class: "wb-svg-cutover-line",
+          })
+        );
+        const pinW = Math.max(26, node.cutoverPin.length * 6.5 + 10);
+        g.appendChild(
+          svgEl("rect", {
+            x: pinX - pinW / 2,
+            y: pinTopY - 4,
+            width: pinW,
+            height: 16,
+            rx: 2,
+            class: "wb-svg-cutover-pin-bg",
+          })
+        );
+        const pinText = svgEl("text", {
+          x: pinX,
+          y: pinTopY + 7.5,
+          "text-anchor": "middle",
+          class: "wb-svg-cutover-pin-text",
+        });
+        pinText.textContent = node.cutoverPin;
+        g.appendChild(pinText);
+      }
+
+      // Circled monochrome step balloon (1)..(6) (S1 Architecture)
+      if (node.stepBalloon !== undefined && String(node.stepBalloon).trim() !== "") {
+        const bg = svgEl("g", {
+          class: "wb-step-balloon",
+          "data-step-balloon": String(node.stepBalloon),
+        });
+        const bx = node.x + 4;
+        const by = node.y + 4;
+        bg.appendChild(
+          svgEl("circle", {
+            cx: bx,
+            cy: by,
+            r: 10,
+            class: "wb-step-balloon-bg",
+          })
+        );
+        const bt = svgEl("text", {
+          x: bx,
+          y: by + 3.5,
+          "text-anchor": "middle",
+          class: "wb-step-balloon-text",
+        });
+        bt.textContent = String(node.stepBalloon);
+        bg.appendChild(bt);
+        g.appendChild(bg);
+      }
+
+      // Inline clickable issue tabs (R10/R11) anchored on node top-right
+      if (node.issueChips && node.issueChips.length > 0) {
+        let rightEdge = node.x + node.w - 8;
+        const chipY = node.y + 7;
+        for (let i = node.issueChips.length - 1; i >= 0; i--) {
+          const ic = node.issueChips[i]!;
+          const cw = Math.max(26, ic.id.length * 6.5 + 10);
+          const cx = rightEdge - cw;
+          const ig = svgEl("g", {
+            class: `wb-svg-iss-chip${ic.severity ? ` ${statusClass(ic.severity)}` : ""}`,
+            "data-issue-id": ic.id,
+            "data-wb-target": ic.targetId,
+            role: ic.targetId ? "button" : undefined,
+            tabindex: ic.targetId ? 0 : undefined,
+          });
+          ig.appendChild(
+            svgEl("rect", {
+              x: cx,
+              y: chipY,
+              width: cw,
+              height: 18,
+              rx: 2,
+              class: "wb-svg-iss-chip-bg",
+            })
+          );
+          const it = svgEl("text", {
+            x: cx + cw / 2,
+            y: chipY + 12.5,
+            "text-anchor": "middle",
+            class: "wb-svg-iss-chip-text",
+          });
+          it.textContent = ic.id;
+          ig.appendChild(it);
+          if (ic.targetId) {
+            ig.style.cursor = "pointer";
+            ig.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              callbacks.onSelectTarget(ic.targetId!);
+            });
+            ig.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                callbacks.onSelectTarget(ic.targetId!);
+              }
+            });
+          }
+          g.appendChild(ig);
+          rightEdge = cx - 4;
         }
       }
 
@@ -917,11 +1307,11 @@ export function createInteractiveFigureStage(
     }
   };
 
-  // Opt-in causal step playback transport
-  const steps = spec.steps ?? [];
+  // Opt-in causal step playback transport (.wb-tp monochrome segmented transport)
   let transportEl: HTMLElement | null = null;
   let playBtn: HTMLButtonElement | null = null;
   let stepCounterEl: HTMLElement | null = null;
+  let stepTitleEl: HTMLElement | null = null;
   let stepCaptionEl: HTMLElement | null = null;
 
   const stopPacketAnimation = (): void => {
@@ -968,18 +1358,21 @@ export function createInteractiveFigureStage(
 
   const applyStepVisual = (): void => {
     stopPacketAnimation();
+    const currentSteps = getActiveSteps();
     const markerBase = `wb-arrow-${spec.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-    const step = activeStepIndex >= 0 ? steps[activeStepIndex] : undefined;
+    const step = activeStepIndex >= 0 ? currentSteps[activeStepIndex] : undefined;
+    const activeNodes = step && Array.isArray(step.activeNodeIds) ? step.activeNodeIds : [];
+    const activeEdges = step && Array.isArray(step.activeEdgeIds) ? step.activeEdgeIds : [];
 
     for (const [id, g] of nodeElMap.entries()) {
-      const isActive = step ? step.activeNodeIds.includes(id) : false;
+      const isActive = step ? activeNodes.includes(id) : false;
       const isDimmed = Boolean(step) && !isActive;
       g.classList.toggle("is-step-active", isActive);
       g.classList.toggle("is-step-dimmed", isDimmed);
     }
 
     for (const [id, path] of edgePathMap.entries()) {
-      const isActive = step ? step.activeEdgeIds.includes(id) : false;
+      const isActive = step ? activeEdges.includes(id) : false;
       const isDimmed = Boolean(step) && !isActive;
       path.classList.toggle("is-energized", isActive);
       path.classList.toggle("is-step-dimmed", isDimmed);
@@ -989,14 +1382,22 @@ export function createInteractiveFigureStage(
       );
     }
 
+    for (const item of stepStripCardEls) {
+      const on = activeStepIndex >= 0 && item.stepIdx === activeStepIndex;
+      item.el.classList.toggle("is-active", on);
+      item.el.setAttribute("aria-pressed", String(on));
+    }
+
     if (stepCounterEl && stepCaptionEl) {
       if (!step) {
-        stepCounterEl.textContent = `0 / ${steps.length}`;
-        stepCaptionEl.textContent = "Step playback idle — click Play or Next to trace causal flow.";
+        stepCounterEl.textContent = `– / ${currentSteps.length}`;
+        if (stepTitleEl) stepTitleEl.textContent = "Step playback idle";
+        stepCaptionEl.textContent = "Select a step, or click Play / Next to trace causal flow.";
       } else {
-        stepCounterEl.textContent = `${activeStepIndex + 1} / ${steps.length}`;
-        stepCaptionEl.textContent = `${step.title}: ${step.caption}`;
-        const packetEdge = step.packetEdgeId ?? step.activeEdgeIds[0];
+        stepCounterEl.textContent = `${activeStepIndex + 1} / ${currentSteps.length}`;
+        if (stepTitleEl) stepTitleEl.textContent = step.title;
+        stepCaptionEl.textContent = step.caption;
+        const packetEdge = step.packetEdgeId ?? activeEdges[0];
         if (packetEdge) {
           animatePacket(packetEdge);
         }
@@ -1011,15 +1412,17 @@ export function createInteractiveFigureStage(
     }
     if (playBtn) {
       playBtn.textContent = "Play";
+      playBtn.classList.remove("is-playing");
       playBtn.setAttribute("aria-pressed", "false");
     }
   };
 
   const stepTo = (idx: number): void => {
-    if (steps.length === 0) return;
+    const currentSteps = getActiveSteps();
+    if (currentSteps.length === 0) return;
     if (idx < 0) {
       activeStepIndex = -1;
-    } else if (idx >= steps.length) {
+    } else if (idx >= currentSteps.length) {
       activeStepIndex = 0;
     } else {
       activeStepIndex = idx;
@@ -1028,7 +1431,8 @@ export function createInteractiveFigureStage(
   };
 
   const togglePlayback = (): void => {
-    if (steps.length === 0) return;
+    const currentSteps = getActiveSteps();
+    if (currentSteps.length === 0) return;
     if (playTimer !== null) {
       stopPlayback();
       return;
@@ -1036,14 +1440,16 @@ export function createInteractiveFigureStage(
     if (activeStepIndex < 0) {
       stepTo(0);
     } else {
-      stepTo((activeStepIndex + 1) % steps.length);
+      stepTo((activeStepIndex + 1) % currentSteps.length);
     }
     if (playBtn) {
       playBtn.textContent = "Pause";
+      playBtn.classList.add("is-playing");
       playBtn.setAttribute("aria-pressed", "true");
     }
     playTimer = window.setInterval(() => {
-      if (activeStepIndex + 1 >= steps.length) {
+      const stepsNow = getActiveSteps();
+      if (activeStepIndex + 1 >= stepsNow.length) {
         stopPlayback();
         return;
       }
@@ -1051,35 +1457,55 @@ export function createInteractiveFigureStage(
     }, prefersReducedMotion() ? 1800 : 1600);
   };
 
-  if (steps.length > 0) {
+  if (hasAnySteps) {
     transportEl = document.createElement("div");
-    transportEl.className = "wb-transport";
+    transportEl.className = "wb-transport wb-tp";
+
+    const segGroup = document.createElement("div");
+    segGroup.className = "wb-tp-seg";
+    segGroup.setAttribute("role", "group");
+    segGroup.setAttribute("aria-label", "Step playback controls");
 
     const btnPrev = mkBtn("Prev", "Previous step (ArrowLeft)", () => {
       stopPlayback();
       stepTo(activeStepIndex <= 0 ? -1 : activeStepIndex - 1);
     });
+    btnPrev.className = "wb-btn wb-tp-btn";
+
     playBtn = mkBtn("Play", "Play or pause causal trace (Space)", () => togglePlayback());
-    playBtn.className = "wb-btn wb-btn-primary";
+    playBtn.className = "wb-btn wb-tp-btn wb-tp-play";
     playBtn.setAttribute("aria-pressed", "false");
+
     const btnNext = mkBtn("Next", "Next step (ArrowRight)", () => {
       stopPlayback();
-      stepTo(activeStepIndex + 1 >= steps.length ? 0 : activeStepIndex + 1);
+      const len = getActiveSteps().length;
+      stepTo(activeStepIndex + 1 >= len ? 0 : activeStepIndex + 1);
     });
+    btnNext.className = "wb-btn wb-tp-btn";
 
     stepCounterEl = document.createElement("span");
-    stepCounterEl.className = "wb-badge wb-status-neutral wb-tabular";
+    stepCounterEl.className = "wb-tp-count wb-tabular";
+
+    segGroup.append(btnPrev, playBtn, btnNext, stepCounterEl);
+
+    const readout = document.createElement("div");
+    readout.className = "wb-tp-readout";
+    stepTitleEl = document.createElement("span");
+    stepTitleEl.className = "wb-tp-title";
     stepCaptionEl = document.createElement("span");
     stepCaptionEl.className = "wb-transport-caption";
+    readout.append(stepTitleEl, stepCaptionEl);
 
-    transportEl.append(btnPrev, playBtn, btnNext, stepCounterEl, stepCaptionEl);
+    transportEl.append(segGroup, readout);
     root.appendChild(transportEl);
 
     root.addEventListener("keydown", (ev) => {
+      const len = getActiveSteps().length;
+      if (len === 0) return;
       if (ev.key === "ArrowRight") {
         ev.preventDefault();
         stopPlayback();
-        stepTo(activeStepIndex + 1 >= steps.length ? 0 : activeStepIndex + 1);
+        stepTo(activeStepIndex + 1 >= len ? 0 : activeStepIndex + 1);
       } else if (ev.key === "ArrowLeft") {
         ev.preventDefault();
         stopPlayback();
@@ -1090,6 +1516,29 @@ export function createInteractiveFigureStage(
       }
     });
   }
+
+  // Inline trimmed legend (ul.wb-lgd) underneath
+  const legendItems: FigureLegendItem[] = spec.legend ?? [];
+  if (legendItems.length > 0) {
+    const ul = document.createElement("ul");
+    ul.className = "wb-lgd";
+    for (const item of legendItems) {
+      const li = document.createElement("li");
+      li.className = "wb-lgd-item";
+      const sw = document.createElement("span");
+      sw.className = `wb-lgd-swatch wb-lgd-${item.kind ?? "data"}`;
+      sw.setAttribute("aria-hidden", "true");
+      if (item.swatch) sw.textContent = item.swatch;
+      const lbl = document.createElement("span");
+      lbl.className = "wb-lgd-label";
+      lbl.textContent = item.label;
+      li.append(sw, lbl);
+      ul.appendChild(li);
+    }
+    root.appendChild(ul);
+  }
+
+  renderStepStrip();
 
   // Narrow-screen vertical recomposition via ResizeObserver
   const narrowBreak = spec.narrowBreakPx ?? 720;

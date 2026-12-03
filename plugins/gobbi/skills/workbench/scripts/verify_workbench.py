@@ -27,6 +27,8 @@ if sys.version_info < (3, 9):
     raise SystemExit(2)
 
 VALID_PAGE_KINDS = frozenset({"overview", "design", "plan", "verification", "issues"})
+VALID_SHEET_READINESS = frozenset({"ready", "draft", "planned"})
+VALID_FIGURE_CHART_KINDS = frozenset({"pipeline", "stacked-bars", "rate-scope"})
 STRICT_CHECK_STATUSES = frozenset({"passed", "failed", "not run", "inconclusive", "stale-needs-rerun"})
 VALID_DECISION_DISPOSITIONS = frozenset({"open", "accepted", "overturned"})
 VALID_FEEDBACK_INTENTS = frozenset({"change", "clarify", "approve-candidate", "harvest-gap"})
@@ -40,6 +42,8 @@ CSS_IMPORT_RE = re.compile(
     re.IGNORECASE,
 )
 CSS_URL_RE = re.compile(r"""url\(\s*(['"]?)(.*?)\1\s*\)""", re.IGNORECASE)
+CSS_WB_DECL_RE = re.compile(r"(--wb-[a-zA-Z0-9_-]+)\s*:")
+CSS_WB_VAR_REF_RE = re.compile(r"var\(\s*(--wb-[a-zA-Z0-9_-]+)\b")
 XLINK_HREF_RE = re.compile(r"""\bxlink:href\s*=""", re.IGNORECASE)
 XMLNS_XLINK_RE = re.compile(r"""\bxmlns:xlink\s*=""", re.IGNORECASE)
 USE_HREF_RE = re.compile(
@@ -372,8 +376,13 @@ def _check_css_assets(
     base_line: int,
     findings: list[Finding],
     checked_css_files: set[Path],
+    defined_wb_css_vars: set[str] | None = None,
 ) -> None:
     """Validate @import and url(...) references inside inline <style> or local CSS files."""
+    if defined_wb_css_vars is not None:
+        css_no_comments = JS_BLOCK_COMMENT_RE.sub("", css_text)
+        defined_wb_css_vars.update(CSS_WB_DECL_RE.findall(css_no_comments))
+
     # Check @import rules
     for match in CSS_IMPORT_RE.finditer(css_text):
         raw_ref = (match.group(2) or match.group(4) or "").strip()
@@ -412,6 +421,7 @@ def _check_css_assets(
                 1,
                 findings,
                 checked_css_files,
+                defined_wb_css_vars,
             )
 
     # Check url(...) references (including @font-face font files)
@@ -573,6 +583,7 @@ def _validate_snapshot_data(
     display_path: str,
     declared_symbol_ids: set[str],
     findings: list[Finding],
+    defined_wb_css_vars: set[str] | None = None,
 ) -> None:
     """Validate snapshot schema, unique targets, acyclic Plan DAG, strict enums, and disposition continuity."""
     tracker = _DuplicateKeyTrackingDecoder()
@@ -715,6 +726,9 @@ def _validate_snapshot_data(
             summary_obj = {}
 
         quantified_ver_counts: list[dict[str, int]] = []
+        sheet_index_sections: list[tuple[str, dict[str, Any]]] = []
+        page_numbered_sheets: dict[str, list[str]] = {}
+        page_kinds: dict[str, str] = {}
 
         pages = rev.get("pages")
         page_ids: set[str] = set()
@@ -763,6 +777,8 @@ def _validate_snapshot_data(
                 page_ids.add(pid)
 
             pkind = page.get("kind")
+            if isinstance(pid, str) and pid.strip() and isinstance(pkind, str):
+                page_kinds[pid] = pkind
             if pkind not in VALID_PAGE_KINDS:
                 findings.append(
                     Finding(
@@ -783,6 +799,27 @@ def _validate_snapshot_data(
                     )
                 )
 
+            for opt_page_str in ("pageCode", "status"):
+                if opt_page_str in page and page[opt_page_str] is not None:
+                    if not isinstance(page[opt_page_str], str) or not page[opt_page_str].strip():
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"Revision '{rev_id}' page '{pid}' field '{opt_page_str}' must be a non-empty string when provided.",
+                                line=script_line,
+                            )
+                        )
+
+            if "summaryStrip" in page and page["summaryStrip"] is not None:
+                _validate_summary_strip(
+                    page["summaryStrip"],
+                    f"Revision '{rev_id}' page '{pid}' summaryStrip",
+                    display_path,
+                    script_line,
+                    findings,
+                )
+
             sections = page.get("sections")
             if not isinstance(sections, list):
                 findings.append(
@@ -798,12 +835,55 @@ def _validate_snapshot_data(
             for sec in sections:
                 if not isinstance(sec, dict):
                     continue
+                sec_id = str(sec.get("id", "<unnamed>"))
                 sec_kind = sec.get("kind")
 
-                if sec_kind == "task-graph":
-                    _validate_task_graph(
-                        sec.get("graph"), rev_id, display_path, script_line, findings
+                if "sheetNo" in sec and sec["sheetNo"] is not None:
+                    if not isinstance(sec["sheetNo"], str) or not sec["sheetNo"].strip():
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"Revision '{rev_id}' section '{sec_id}' field 'sheetNo' must be a non-empty string when provided.",
+                                line=script_line,
+                            )
+                        )
+                    elif isinstance(pid, str) and pid.strip():
+                        page_numbered_sheets.setdefault(pid, []).append(sec["sheetNo"].strip())
+                if "caption" in sec and sec["caption"] is not None and not isinstance(sec["caption"], str):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' section '{sec_id}' field 'caption' must be a string when provided.",
+                            line=script_line,
+                        )
                     )
+                if "summaryStrip" in sec and sec["summaryStrip"] is not None:
+                    _validate_summary_strip(
+                        sec["summaryStrip"],
+                        f"Revision '{rev_id}' section '{sec_id}' summaryStrip",
+                        display_path,
+                        script_line,
+                        findings,
+                    )
+
+                if sec_kind == "sheet-index":
+                    sheet_index_sections.append((str(pid), sec))
+                elif sec_kind == "task-graph":
+                    graph_obj = sec.get("graph")
+                    _validate_task_graph(
+                        graph_obj, rev_id, display_path, script_line, findings
+                    )
+                    if isinstance(graph_obj, dict) and isinstance(graph_obj.get("diagram"), dict):
+                        _validate_figure_icons(
+                            graph_obj.get("diagram"),
+                            rev_id,
+                            declared_symbol_ids,
+                            display_path,
+                            script_line,
+                            findings,
+                        )
                 elif sec_kind == "ledger":
                     row_counts = _validate_ledger(
                         sec.get("ledger"), rev_id, rev_commit, display_path, script_line, findings
@@ -815,7 +895,12 @@ def _validate_snapshot_data(
                     )
                 elif sec_kind == "decision-gate":
                     _validate_decision_gate(
-                        sec.get("gate"), rev_id, display_path, script_line, findings
+                        sec.get("gate"),
+                        rev_id,
+                        declared_symbol_ids,
+                        display_path,
+                        script_line,
+                        findings,
                     )
                 elif sec_kind == "figure":
                     _validate_figure_icons(
@@ -965,6 +1050,32 @@ def _validate_snapshot_data(
                             line=script_line,
                         )
                     )
+
+        # Validate Sheet Index referential integrity + numbered sheet & page completeness against targets & pages
+        for si_page_id, si_sec in sheet_index_sections:
+            _validate_sheet_index(
+                si_sec,
+                rev_id,
+                si_page_id,
+                page_ids,
+                page_kinds,
+                page_numbered_sheets,
+                targets,
+                display_path,
+                script_line,
+                findings,
+            )
+
+        # Validate targetId referential integrity across sections, decisions, deltas, summary strips, rows & tasks
+        _validate_revision_target_refs(
+            rev, rev_id, targets, display_path, script_line, findings
+        )
+
+        # Validate inline SVG CSS custom properties (--wb-*) against linked CSS
+        if defined_wb_css_vars is not None:
+            _validate_inline_svg_css_vars(
+                rev, rev_id, defined_wb_css_vars, display_path, script_line, findings
+            )
 
         # Validate feedbackDispositions + cross-revision continuity
         dispositions = rev.get("feedbackDispositions")
@@ -1561,9 +1672,521 @@ def _validate_review_verdicts(
             )
 
 
+def _validate_summary_strip(
+    strip: Any,
+    context: str,
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    if not isinstance(strip, list):
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"{context} must be an array of summary strip clusters.",
+                line=script_line,
+            )
+        )
+        return
+    for idx, cluster in enumerate(strip):
+        if not isinstance(cluster, dict):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context}[{idx}] must be an object.",
+                    line=script_line,
+                )
+            )
+            continue
+        if not isinstance(cluster.get("label"), str) or not str(cluster.get("label")).strip():
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context}[{idx}] missing non-empty string 'label'.",
+                    line=script_line,
+                )
+            )
+        sev_lvl = cluster.get("severityLevel")
+        if sev_lvl is not None and (isinstance(sev_lvl, bool) or sev_lvl not in (1, 2, 3)):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context}[{idx}] severityLevel must be 1, 2, or 3 (got {sev_lvl!r}).",
+                    line=script_line,
+                )
+            )
+        items = cluster.get("items")
+        if items is not None:
+            if not isinstance(items, list):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{context}[{idx}].items must be an array.",
+                        line=script_line,
+                    )
+                )
+            else:
+                for i_idx, item in enumerate(items):
+                    if not isinstance(item, dict):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{context}[{idx}].items[{i_idx}] must be an object.",
+                                line=script_line,
+                            )
+                        )
+                        continue
+                    if not isinstance(item.get("label"), str) or not str(item.get("label")).strip():
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{context}[{idx}].items[{i_idx}] missing non-empty string 'label'.",
+                                line=script_line,
+                            )
+                        )
+                    val = item.get("value")
+                    if isinstance(val, bool) or not isinstance(val, (str, int, float)):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{context}[{idx}].items[{i_idx}] missing string or numeric 'value'.",
+                                line=script_line,
+                            )
+                        )
+                    i_sev = item.get("severityLevel")
+                    if i_sev is not None and (isinstance(i_sev, bool) or i_sev not in (1, 2, 3)):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{context}[{idx}].items[{i_idx}] severityLevel must be 1, 2, or 3 (got {i_sev!r}).",
+                                line=script_line,
+                            )
+                        )
+
+
+def _validate_sheet_index(
+    section: dict[str, Any],
+    rev_id: str,
+    owner_page_id: str,
+    page_ids: set[str],
+    page_kinds: dict[str, str],
+    page_numbered_sheets: dict[str, list[str]],
+    targets: dict[str, Any],
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    sec_id = str(section.get("id", "<unnamed>"))
+    raw_index = section.get("index")
+    groups: Any = None
+    if raw_index is not None:
+        if not isinstance(raw_index, dict):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' sheet-index section '{sec_id}' 'index' must be an object.",
+                    line=script_line,
+                )
+            )
+            return
+        groups = raw_index.get("groups")
+    elif "groups" in section:
+        groups = section.get("groups")
+
+    if groups is None:
+        return
+    if not isinstance(groups, list):
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"Revision '{rev_id}' sheet-index section '{sec_id}' 'groups' must be an array.",
+                line=script_line,
+            )
+        )
+        return
+
+    def _check_present_tid(obj: dict[str, Any], ctx: str) -> None:
+        if "targetId" not in obj:
+            return
+        tid = obj["targetId"]
+        if not isinstance(tid, str) or not tid.strip():
+            findings.append(
+                Finding(
+                    "targets-and-dag",
+                    display_path,
+                    f"Revision '{rev_id}' sheet-index '{sec_id}' {ctx} has malformed targetId {tid!r} (must be a non-empty registered string).",
+                    line=script_line,
+                )
+            )
+        elif tid not in targets:
+            findings.append(
+                Finding(
+                    "targets-and-dag",
+                    display_path,
+                    f"Revision '{rev_id}' sheet-index '{sec_id}' {ctx} references unregistered targetId '{tid}'.",
+                    line=script_line,
+                )
+            )
+
+    def _check_chip_targets(chips: Any, ctx: str) -> None:
+        if not isinstance(chips, list):
+            return
+        for c_idx, chip in enumerate(chips):
+            if not isinstance(chip, dict):
+                continue
+            _check_present_tid(chip, f"{ctx} issueChips[{c_idx}]")
+
+    indexed_page_ids: set[str] = set()
+
+    for g_idx, group in enumerate(groups):
+        if not isinstance(group, dict):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' sheet-index '{sec_id}' groups[{g_idx}] must be an object.",
+                    line=script_line,
+                )
+            )
+            continue
+        if not isinstance(group.get("label"), str) or not str(group.get("label")).strip():
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' sheet-index '{sec_id}' groups[{g_idx}] missing non-empty 'label'.",
+                    line=script_line,
+                )
+            )
+        entries = group.get("entries") if "entries" in group else group.get("pages", [])
+        if not isinstance(entries, list):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' sheet-index '{sec_id}' groups[{g_idx}] 'entries' must be an array.",
+                    line=script_line,
+                )
+            )
+            continue
+        for e_idx, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                continue
+            epage = entry.get("pageId")
+            if not isinstance(epage, str) or epage not in page_ids:
+                findings.append(
+                    Finding(
+                        "targets-and-dag",
+                        display_path,
+                        f"Revision '{rev_id}' page '{owner_page_id}' sheet-index '{sec_id}' groups[{g_idx}].entries[{e_idx}] references unknown pageId '{epage}'.",
+                        line=script_line,
+                    )
+                )
+            readiness = entry.get("readiness")
+            if readiness is not None and readiness not in VALID_SHEET_READINESS:
+                findings.append(
+                    Finding(
+                        "status-enum",
+                        display_path,
+                        f"Revision '{rev_id}' sheet-index '{sec_id}' entry '{epage}' has invalid readiness '{readiness}' (expected {sorted(VALID_SHEET_READINESS)}).",
+                        line=script_line,
+                    )
+                )
+            _check_present_tid(entry, f"entry '{epage}'")
+            _check_chip_targets(entry.get("issueChips"), f"entry '{epage}'")
+
+            sec_refs = entry.get("sections") if "sections" in entry else entry.get("sheets")
+            indexed_sheet_nos: set[str] = set()
+            if isinstance(sec_refs, list):
+                for s_idx, sref in enumerate(sec_refs):
+                    if not isinstance(sref, dict):
+                        continue
+                    sno = sref.get("sheetNo")
+                    if isinstance(sno, str) and sno.strip():
+                        indexed_sheet_nos.add(sno.strip())
+                    _check_present_tid(sref, f"entry '{epage}' section '{sno or s_idx}'")
+                    _check_chip_targets(
+                        sref.get("issueChips"), f"entry '{epage}' section '{sno or s_idx}'"
+                    )
+
+            if isinstance(epage, str) and epage in page_ids:
+                indexed_page_ids.add(epage)
+            if isinstance(epage, str) and epage in page_numbered_sheets:
+                actual_snos = page_numbered_sheets[epage]
+                missing_snos = [s for s in actual_snos if s not in indexed_sheet_nos]
+                if missing_snos:
+                    findings.append(
+                        Finding(
+                            "targets-and-dag",
+                            display_path,
+                            f"Revision '{rev_id}' sheet-index '{sec_id}' entry for page '{epage}' omits numbered sheet(s): {', '.join(missing_snos)}.",
+                            line=script_line,
+                        )
+                    )
+
+    # Verify every non-overview page with at least one numbered sheetNo is represented in the Sheet Index
+    for pid, snos in page_numbered_sheets.items():
+        if not snos:
+            continue
+        if page_kinds.get(pid) == "overview":
+            continue
+        if pid not in indexed_page_ids:
+            findings.append(
+                Finding(
+                    "targets-and-dag",
+                    display_path,
+                    f"Revision '{rev_id}' sheet-index '{sec_id}' omits page '{pid}' with numbered sheet(s): {', '.join(snos)}.",
+                    line=script_line,
+                )
+            )
+
+
+def _validate_revision_target_refs(
+    rev: dict[str, Any],
+    rev_id: str,
+    targets: dict[str, Any],
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    """Verify every declared targetId on sections, decisions, deltas, summary strips, rows & tasks exists in revision.targets."""
+
+    def check_obj_tid(obj: dict[str, Any], context: str) -> None:
+        if "targetId" not in obj:
+            return
+        tid = obj["targetId"]
+        if not isinstance(tid, str) or not tid.strip():
+            findings.append(
+                Finding(
+                    "targets-and-dag",
+                    display_path,
+                    f"Revision '{rev_id}' {context} has malformed targetId {tid!r} (must be a non-empty registered string).",
+                    line=script_line,
+                )
+            )
+        elif tid not in targets:
+            findings.append(
+                Finding(
+                    "targets-and-dag",
+                    display_path,
+                    f"Revision '{rev_id}' {context} references unregistered targetId '{tid}'.",
+                    line=script_line,
+                )
+            )
+
+    def check_strip(strip: Any, ctx: str) -> None:
+        if not isinstance(strip, list):
+            return
+        for idx, cl in enumerate(strip):
+            if not isinstance(cl, dict):
+                continue
+            check_obj_tid(cl, f"{ctx}[{idx}]")
+            items = cl.get("items")
+            if isinstance(items, list):
+                for i_idx, item in enumerate(items):
+                    if isinstance(item, dict):
+                        check_obj_tid(item, f"{ctx}[{idx}].items[{i_idx}]")
+
+    summary = rev.get("summary")
+    if isinstance(summary, dict):
+        for list_key in ("delta", "highlights", "readiness"):
+            items = summary.get(list_key)
+            if isinstance(items, list):
+                for idx, item in enumerate(items):
+                    if isinstance(item, dict):
+                        check_obj_tid(item, f"summary.{list_key}[{idx}]")
+
+    pages = rev.get("pages")
+    if not isinstance(pages, list):
+        return
+    for page in pages:
+        if not isinstance(page, dict):
+            continue
+        pid = str(page.get("pageId", "<unnamed>"))
+        check_strip(page.get("summaryStrip"), f"page '{pid}' summaryStrip")
+
+        sections = page.get("sections")
+        if not isinstance(sections, list):
+            continue
+        for sec in sections:
+            if not isinstance(sec, dict):
+                continue
+            sec_id = str(sec.get("id", "<unnamed>"))
+            sec_kind = sec.get("kind")
+            check_obj_tid(sec, f"page '{pid}' section '{sec_id}'")
+            check_strip(sec.get("summaryStrip"), f"section '{sec_id}' summaryStrip")
+
+            def check_diagram_targets(diag: Any, ctx: str) -> None:
+                if not isinstance(diag, dict):
+                    return
+                did = str(diag.get("id", ctx))
+                check_obj_tid(diag, f"diagram '{did}'")
+                for container in diag.get("containers", []) if isinstance(diag.get("containers"), list) else []:
+                    if isinstance(container, dict):
+                        cid = str(container.get("id", "<unnamed>"))
+                        check_obj_tid(container, f"diagram '{did}' container '{cid}'")
+                for node in diag.get("nodes", []) if isinstance(diag.get("nodes"), list) else []:
+                    if isinstance(node, dict):
+                        nid = str(node.get("id", "<unnamed>"))
+                        check_obj_tid(node, f"diagram '{did}' node '{nid}'")
+                        for ic in node.get("issueChips", []) if isinstance(node.get("issueChips"), list) else []:
+                            if isinstance(ic, dict):
+                                ic_id = str(ic.get("id", "<unnamed>"))
+                                check_obj_tid(ic, f"diagram '{did}' node '{nid}' issueChip '{ic_id}'")
+                for edge in diag.get("edges", []) if isinstance(diag.get("edges"), list) else []:
+                    if isinstance(edge, dict):
+                        eid = str(edge.get("id", "<unnamed>"))
+                        check_obj_tid(edge, f"diagram '{did}' edge '{eid}'")
+
+            if sec_kind == "figure":
+                check_diagram_targets(sec.get("diagram"), sec_id)
+            elif sec_kind == "decision-gate":
+                gate = sec.get("gate")
+                if isinstance(gate, dict):
+                    gid = str(gate.get("gateId", sec_id))
+                    check_obj_tid(gate, f"decision gate '{gid}'")
+                    opts = gate.get("options")
+                    if isinstance(opts, list):
+                        for opt in opts:
+                            if isinstance(opt, dict):
+                                oid = str(opt.get("optionId", "<unnamed>"))
+                                check_obj_tid(opt, f"decision gate '{gid}' option '{oid}'")
+            elif sec_kind == "ledger":
+                ledger = sec.get("ledger")
+                if isinstance(ledger, dict):
+                    lid = str(ledger.get("ledgerId", sec_id))
+                    check_obj_tid(ledger, f"ledger '{lid}'")
+                    rows = ledger.get("rows")
+                    if isinstance(rows, list):
+                        for row in rows:
+                            if isinstance(row, dict):
+                                rid = str(row.get("rowId", "<unnamed>"))
+                                check_obj_tid(row, f"ledger '{lid}' row '{rid}'")
+            elif sec_kind == "task-graph":
+                graph = sec.get("graph")
+                if isinstance(graph, dict):
+                    gid = str(graph.get("graphId", sec_id))
+                    check_obj_tid(graph, f"task-graph '{gid}'")
+                    check_diagram_targets(graph.get("diagram"), gid)
+                    tasks = graph.get("tasks")
+                    if isinstance(tasks, list):
+                        for task in tasks:
+                            if isinstance(task, dict):
+                                tk_id = str(task.get("taskId", "<unnamed>"))
+                                check_obj_tid(task, f"task-graph '{gid}' task '{tk_id}'")
+            elif sec_kind == "review-verdicts":
+                verdicts = sec.get("verdicts")
+                if isinstance(verdicts, list):
+                    for v in verdicts:
+                        if isinstance(v, dict):
+                            vid = str(v.get("verdictId", "<unnamed>"))
+                            check_obj_tid(v, f"review verdict '{vid}'")
+
+
+def _validate_inline_svg_css_vars(
+    rev: dict[str, Any],
+    rev_id: str,
+    defined_wb_css_vars: set[str],
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    """Ensure every var(--wb-*) token referenced inside inline SVG strings is declared in linked CSS."""
+
+    def walk(obj: Any, path_ctx: str) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if isinstance(v, str) and (k == "svg" or k.endswith("Svg")):
+                    missing_vars: list[str] = []
+                    seen_missing: set[str] = set()
+                    for var_name in CSS_WB_VAR_REF_RE.findall(v):
+                        if var_name not in defined_wb_css_vars and var_name not in seen_missing:
+                            seen_missing.add(var_name)
+                            missing_vars.append(var_name)
+                    for var_name in missing_vars:
+                        findings.append(
+                            Finding(
+                                "svg-css-vars",
+                                display_path,
+                                f"Revision '{rev_id}' {path_ctx}.{k} inline SVG references undefined CSS custom property '{var_name}' (not declared in linked CSS).",
+                                line=script_line,
+                            )
+                        )
+                elif isinstance(v, (dict, list)):
+                    walk(v, f"{path_ctx}.{k}")
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                if isinstance(item, (dict, list)):
+                    walk(item, f"{path_ctx}[{idx}]")
+
+    pages = rev.get("pages")
+    if isinstance(pages, list):
+        walk(pages, "pages")
+
+
+def _validate_step_strip(
+    strip: Any,
+    context: str,
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    if not isinstance(strip, list):
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"{context} stepStrip must be an array.",
+                line=script_line,
+            )
+        )
+        return
+    for idx, item in enumerate(strip):
+        if not isinstance(item, dict):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context} stepStrip[{idx}] must be an object.",
+                    line=script_line,
+                )
+            )
+            continue
+        if not isinstance(item.get("num"), str) or not str(item.get("num")).strip():
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context} stepStrip[{idx}] missing non-empty string 'num'.",
+                    line=script_line,
+                )
+            )
+        if not isinstance(item.get("title"), str) or not str(item.get("title")).strip():
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context} stepStrip[{idx}] missing non-empty string 'title'.",
+                    line=script_line,
+                )
+            )
+
+
 def _validate_decision_gate(
     gate: Any,
     rev_id: str,
+    declared_symbol_ids: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1581,6 +2204,39 @@ def _validate_decision_gate(
                 line=script_line,
             )
         )
+    options = gate.get("options", [])
+    if isinstance(options, list):
+        for opt in options:
+            if not isinstance(opt, dict):
+                continue
+            oid = str(opt.get("optionId", "<unnamed>"))
+            for svg_field in ("previewSvg", "optionSvg"):
+                svg_val = opt.get(svg_field)
+                if svg_val is None:
+                    continue
+                if not isinstance(svg_val, str):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' decision gate '{gid}' option '{oid}' field '{svg_field}' must be a string.",
+                            line=script_line,
+                        )
+                    )
+                    continue
+                for match in USE_HREF_RE.finditer(svg_val):
+                    ref = (match.group(1) or match.group(2) or "").strip()
+                    if ref.startswith("#"):
+                        target_id = ref[1:]
+                        if target_id not in declared_symbol_ids:
+                            findings.append(
+                                Finding(
+                                    "svg-sprite",
+                                    display_path,
+                                    f"Revision '{rev_id}' decision gate '{gid}' option '{oid}' {svg_field} references undeclared SVG symbol '{ref}'.",
+                                    line=script_line,
+                                )
+                            )
 
 
 def _validate_figure_icons(
@@ -1593,12 +2249,194 @@ def _validate_figure_icons(
 ) -> None:
     if not isinstance(diagram, dict):
         return
+    diag_id = str(diagram.get("id", "<unnamed>"))
+
+    chart_kind = diagram.get("chartKind")
+    if chart_kind is not None and chart_kind not in VALID_FIGURE_CHART_KINDS:
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"Revision '{rev_id}' diagram '{diag_id}' has invalid chartKind '{chart_kind}' (expected {sorted(VALID_FIGURE_CHART_KINDS)}).",
+                line=script_line,
+            )
+        )
+
+    if "stepStrip" in diagram and diagram["stepStrip"] is not None:
+        _validate_step_strip(
+            diagram["stepStrip"],
+            f"Revision '{rev_id}' diagram '{diag_id}'",
+            display_path,
+            script_line,
+            findings,
+        )
+
+    scenarios = diagram.get("scenarios")
+    if scenarios is not None:
+        if not isinstance(scenarios, list):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' diagram '{diag_id}' 'scenarios' must be an array.",
+                    line=script_line,
+                )
+            )
+        else:
+            for s_idx, sc in enumerate(scenarios):
+                if not isinstance(sc, dict):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' diagram '{diag_id}' scenarios[{s_idx}] must be an object.",
+                            line=script_line,
+                        )
+                    )
+                    continue
+                if not isinstance(sc.get("id"), str) or not str(sc.get("id")).strip():
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' diagram '{diag_id}' scenarios[{s_idx}] missing non-empty 'id'.",
+                            line=script_line,
+                        )
+                    )
+                if not isinstance(sc.get("label"), str) or not str(sc.get("label")).strip():
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' diagram '{diag_id}' scenarios[{s_idx}] missing non-empty 'label'.",
+                            line=script_line,
+                        )
+                    )
+                if not isinstance(sc.get("steps"), list):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' diagram '{diag_id}' scenarios[{s_idx}] missing 'steps' array.",
+                            line=script_line,
+                        )
+                    )
+                if "stepStrip" in sc and sc["stepStrip"] is not None:
+                    _validate_step_strip(
+                        sc["stepStrip"],
+                        f"Revision '{rev_id}' diagram '{diag_id}' scenarios[{s_idx}]",
+                        display_path,
+                        script_line,
+                        findings,
+                    )
+
     nodes = diagram.get("nodes", [])
+    edges = diagram.get("edges", [])
+    node_ids: set[str] = {
+        str(n["id"])
+        for n in (nodes if isinstance(nodes, list) else [])
+        if isinstance(n, dict) and isinstance(n.get("id"), str) and str(n.get("id")).strip()
+    }
+    edge_ids: set[str] = {
+        str(e["id"])
+        for e in (edges if isinstance(edges, list) else [])
+        if isinstance(e, dict) and isinstance(e.get("id"), str) and str(e.get("id")).strip()
+    }
+
+    def _validate_step_list(step_list: Any, list_ctx: str) -> None:
+        if not isinstance(step_list, list):
+            return
+        for st_idx, st in enumerate(step_list):
+            if not isinstance(st, dict):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"Revision '{rev_id}' diagram '{diag_id}' {list_ctx}[{st_idx}] must be an object.",
+                        line=script_line,
+                    )
+                )
+                continue
+            st_label = str(st.get("stepId") or f"{list_ctx}[{st_idx}]")
+            for field, valid_ids, id_label in (
+                ("activeNodeIds", node_ids, "activeNodeId"),
+                ("activeEdgeIds", edge_ids, "activeEdgeId"),
+            ):
+                raw_ids = st.get(field)
+                if not isinstance(raw_ids, list):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' diagram '{diag_id}' step '{st_label}' field '{field}' must be an array of non-empty strings (got {type(raw_ids).__name__}).",
+                            line=script_line,
+                        )
+                    )
+                else:
+                    for item_idx, ref_id in enumerate(raw_ids):
+                        if not isinstance(ref_id, str) or not ref_id.strip():
+                            findings.append(
+                                Finding(
+                                    "snapshot-schema",
+                                    display_path,
+                                    f"Revision '{rev_id}' diagram '{diag_id}' step '{st_label}' {field}[{item_idx}] must be a non-empty string.",
+                                    line=script_line,
+                                )
+                            )
+                        elif ref_id not in valid_ids:
+                            findings.append(
+                                Finding(
+                                    "targets-and-dag",
+                                    display_path,
+                                    f"Revision '{rev_id}' diagram '{diag_id}' step '{st_label}' references unknown {id_label} '{ref_id}'.",
+                                    line=script_line,
+                                )
+                            )
+            if "packetEdgeId" in st:
+                pkt = st["packetEdgeId"]
+                if not isinstance(pkt, str) or not pkt.strip():
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' diagram '{diag_id}' step '{st_label}' field 'packetEdgeId' must be a non-empty string when provided (got {pkt!r}).",
+                            line=script_line,
+                        )
+                    )
+                elif pkt not in edge_ids:
+                    findings.append(
+                        Finding(
+                            "targets-and-dag",
+                            display_path,
+                            f"Revision '{rev_id}' diagram '{diag_id}' step '{st_label}' references unknown packetEdgeId '{pkt}'.",
+                            line=script_line,
+                        )
+                    )
+
+    if "steps" in diagram and diagram["steps"] is not None:
+        if not isinstance(diagram["steps"], list):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' diagram '{diag_id}' field 'steps' must be an array.",
+                    line=script_line,
+                )
+            )
+        else:
+            _validate_step_list(diagram["steps"], "steps")
+    if isinstance(scenarios, list):
+        for s_idx, sc in enumerate(scenarios):
+            if isinstance(sc, dict):
+                sc_label = str(sc.get("id") or f"scenarios[{s_idx}]")
+                _validate_step_list(sc.get("steps"), f"scenario '{sc_label}'.steps")
+
     if not isinstance(nodes, list):
         return
     for node in nodes:
         if not isinstance(node, dict):
             continue
+        nid = str(node.get("id", "<unnamed>"))
         for field, prefix in (("brandIcon", "brand-"), ("uiIcon", "wb-ico-")):
             val = node.get(field)
             if isinstance(val, str) and val.strip():
@@ -1608,10 +2446,92 @@ def _validate_figure_icons(
                         Finding(
                             "svg-sprite",
                             display_path,
-                            f"Revision '{rev_id}' diagram node '{node.get('id')}' references undeclared SVG symbol '#{sym_id}'.",
+                            f"Revision '{rev_id}' diagram node '{nid}' references undeclared SVG symbol '#{sym_id}'.",
                             line=script_line,
                         )
                     )
+
+        bar_ratio = node.get("barRatio")
+        if bar_ratio is not None:
+            if isinstance(bar_ratio, bool) or not isinstance(bar_ratio, (int, float)) or not (0 <= float(bar_ratio) <= 1):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"Revision '{rev_id}' diagram node '{nid}' barRatio must be a number in [0, 1] (got {bar_ratio!r}).",
+                        line=script_line,
+                    )
+                )
+
+        segments = node.get("segments")
+        if segments is not None:
+            if not isinstance(segments, list):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"Revision '{rev_id}' diagram node '{nid}' segments must be an array.",
+                        line=script_line,
+                    )
+                )
+            else:
+                for seg_i, seg in enumerate(segments):
+                    if not isinstance(seg, dict):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"Revision '{rev_id}' diagram node '{nid}' segments[{seg_i}] must be an object.",
+                                line=script_line,
+                            )
+                        )
+                        continue
+                    sval = seg.get("value")
+                    if isinstance(sval, bool) or not isinstance(sval, (int, float)) or float(sval) < 0:
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"Revision '{rev_id}' diagram node '{nid}' segments[{seg_i}] value must be a non-negative number (got {sval!r}).",
+                                line=script_line,
+                            )
+                        )
+
+        step_balloon = node.get("stepBalloon")
+        if step_balloon is not None and (
+            isinstance(step_balloon, bool) or not isinstance(step_balloon, (str, int))
+        ):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"Revision '{rev_id}' diagram node '{nid}' stepBalloon must be a string or integer (got {step_balloon!r}).",
+                    line=script_line,
+                )
+            )
+
+        issue_chips = node.get("issueChips")
+        if issue_chips is not None:
+            if not isinstance(issue_chips, list):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"Revision '{rev_id}' diagram node '{nid}' issueChips must be an array.",
+                        line=script_line,
+                    )
+                )
+            else:
+                for ic_i, ic in enumerate(issue_chips):
+                    if not isinstance(ic, dict) or not isinstance(ic.get("id"), str) or not str(ic.get("id")).strip():
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"Revision '{rev_id}' diagram node '{nid}' issueChips[{ic_i}] must be an object with non-empty string 'id'.",
+                                line=script_line,
+                            )
+                        )
 
 
 def _validate_specimen_assets(
@@ -1825,6 +2745,7 @@ def verify_html_file(
 
     # 2. Zero external runtime dependencies, classic JS portability & local asset resolution
     checked_css_files: set[Path] = set()
+    defined_wb_css_vars: set[str] = set()
     checked_js_files: dict[Path, bool] = {}
     local_text_assets: list[Path] = [resolved]
     local_classic_script_paths: set[Path] = set()
@@ -1897,6 +2818,7 @@ def verify_html_file(
                 1,
                 findings,
                 checked_css_files,
+                defined_wb_css_vars,
             )
 
     if (
@@ -1921,6 +2843,7 @@ def verify_html_file(
             line,
             findings,
             checked_css_files,
+            defined_wb_css_vars,
         )
 
     # 3. Inline SVG sprite invariants
@@ -1956,6 +2879,7 @@ def verify_html_file(
             display_path,
             declared_symbol_ids,
             findings,
+            defined_wb_css_vars,
         )
 
     # 5. Optional --forbid-regex checks across HTML + referenced local text assets

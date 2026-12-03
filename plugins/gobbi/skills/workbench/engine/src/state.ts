@@ -137,12 +137,11 @@ export function statusToTone(status?: string): StatusTone {
   }
   if (
     s === "wait" ||
+    s === "pending" ||
     s === "open" ||
     s === "in-progress" ||
     s === "queued" ||
-    s === "inconclusive" ||
     s === "revise" ||
-    s === "deferred" ||
     s === "received" ||
     s === "copied" ||
     s === "re-anchor-needed"
@@ -161,7 +160,14 @@ export function statusToTone(status?: string): StatusTone {
   ) {
     return "stop";
   }
-  if (s === "not run" || s === "not-run" || s === "neutral" || s === "skipped") {
+  if (
+    s === "not run" ||
+    s === "not-run" ||
+    s === "inconclusive" ||
+    s === "deferred" ||
+    s === "neutral" ||
+    s === "skipped"
+  ) {
     return "neutral";
   }
   return "neutral";
@@ -180,9 +186,13 @@ export function buildSearchIndex(revision: RevisionData): SearchEntry[] {
       id: `page:${page.pageId}`,
       kind: "page",
       title: page.title,
-      subtitle: page.productArea ? `${page.kind} · ${page.productArea}` : page.kind,
+      subtitle: page.pageCode
+        ? `${page.pageCode} · ${page.productArea ?? page.kind}`
+        : page.productArea
+          ? `${page.kind} · ${page.productArea}`
+          : page.kind,
       pageId: page.pageId,
-      keywords: `${page.title} ${page.navLabel ?? ""} ${page.productArea ?? ""} ${page.kind}`.toLowerCase(),
+      keywords: `${page.title} ${page.pageCode ?? ""} ${page.navLabel ?? ""} ${page.productArea ?? ""} ${page.kind}`.toLowerCase(),
     });
 
     for (const section of page.sections) {
@@ -469,7 +479,7 @@ export class WorkbenchStore {
     this.syncHash(false);
   }
 
-  public navigatePage(pageId: string): void {
+  public navigatePage(pageId: string, sectionId?: string | null): void {
     const rev = this.getActiveRevision();
     if (!rev.pages.some((p) => p.pageId === pageId)) return;
 
@@ -485,9 +495,12 @@ export class WorkbenchStore {
     const partial: Partial<WorkbenchState> = {
       activePageId: pageId,
       mobileRailOpen: false,
-      activeSectionId: null,
+      activeSectionId: sectionId ?? null,
     };
     const changedKeys = ["page", "rail"];
+    if (sectionId) {
+      changedKeys.push("scrollspy");
+    }
 
     if (clearStaleTarget) {
       partial.selectedTargetId = null;

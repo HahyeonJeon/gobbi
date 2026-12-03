@@ -948,6 +948,427 @@ class VerifyWorkbenchTests(unittest.TestCase):
             self.assertTrue(any("exact viewBox='0 0 24 24'" in m and "0 0 48 12" in m for m in svg_msgs))
             self.assertTrue(any("custom-acme" in m and "wb-ico-" in m for m in svg_msgs))
 
+    # ── v2 Drafting Sheet primitives: Title Block, Summary Strip, Sheet Index, Diagram Ops Console ──
+
+    def test_accepts_v2_drafting_sheet_fields_and_primitives(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            for rev in snap["revisions"]:
+                ov_page = rev["pages"][0]
+                ov_page["pageCode"] = "Index"
+                ov_page["status"] = "Ready"
+                ov_page["summaryStrip"] = [
+                    {
+                        "id": "cl-ver",
+                        "label": "Verification",
+                        "value": "12 passed",
+                        "tone": "ok",
+                        "pageId": "verification",
+                    },
+                    {
+                        "id": "cl-sev",
+                        "label": "Severity",
+                        "items": [
+                            {"label": "High", "value": 2, "severityLevel": 3, "filterKey": "severity", "filterValue": "high"},
+                            {"label": "Medium", "value": 5, "severityLevel": 2, "filterKey": "severity", "filterValue": "medium"},
+                            {"label": "Low", "value": 3, "severityLevel": 1, "filterKey": "severity", "filterValue": "low"},
+                        ],
+                    },
+                ]
+                ov_page["sections"] = [
+                    {
+                        "id": "sec-idx",
+                        "sheetNo": "01",
+                        "title": "Sheet Index",
+                        "caption": "Architectural index of all snapshot sheets by readiness.",
+                        "kind": "sheet-index",
+                        "index": {
+                            "indexId": "idx-main",
+                            "groups": [
+                                {
+                                    "label": "DESIGN",
+                                    "entries": [
+                                        {
+                                            "pageId": "design-core",
+                                            "pageCode": "D1",
+                                            "title": "Platform",
+                                            "readiness": "ready",
+                                            "sections": [
+                                                {
+                                                    "sheetNo": "S1",
+                                                    "title": "Architecture",
+                                                    "sectionId": "sec-fig",
+                                                    "issueChips": [{"id": "R10", "targetId": "t-arch-ingest", "severity": "high"}],
+                                                },
+                                                {
+                                                    "sheetNo": "S2",
+                                                    "title": "Decision Gate",
+                                                    "sectionId": "sec-gate",
+                                                    "targetId": "t-gate-1",
+                                                },
+                                            ],
+                                        }
+                                    ],
+                                },
+                                {
+                                    "label": "DELIVERY",
+                                    "entries": [
+                                        {"pageId": "plan", "pageCode": "P", "title": "Plan", "readiness": "draft"},
+                                        {"pageId": "verification", "pageCode": "V", "title": "Verification", "readiness": "planned"},
+                                    ],
+                                },
+                            ],
+                        },
+                    }
+                ]
+
+                design_page = rev["pages"][1]
+                design_page["pageCode"] = "D1"
+                design_page["status"] = "Ready"
+                fig_sec = design_page["sections"][0]
+                fig_sec["sheetNo"] = "S1"
+                fig_sec["caption"] = "Layered architecture with step balloons, volume bars, and scenario playback."
+                fig_sec["diagram"]["chartKind"] = "pipeline"
+                fig_sec["diagram"]["nodes"][0]["barRatio"] = 0.75
+                fig_sec["diagram"]["nodes"][0]["barLabel"] = "75%"
+                fig_sec["diagram"]["nodes"][0]["stepBalloon"] = 1
+                fig_sec["diagram"]["nodes"][0]["cutoverPin"] = "R10"
+                fig_sec["diagram"]["nodes"][0]["issueChips"] = [{"id": "R10", "targetId": "t-arch-ingest"}]
+                fig_sec["diagram"]["nodes"][0]["segments"] = [
+                    {"label": "High", "value": 2, "shade": "ink"},
+                    {"label": "Low", "value": 6, "shade": "light"},
+                ]
+                fig_sec["diagram"]["scenarios"] = [
+                    {
+                        "id": "sc-happy",
+                        "label": "Nominal Flow",
+                        "stepStrip": [
+                            {"num": "1", "title": "Ingest", "guard": "valid?", "branchLabel": "1b Hold Due", "targetId": "t-arch-ingest"}
+                        ],
+                        "steps": [
+                            {
+                                "stepId": "st-1",
+                                "title": "Ingest",
+                                "caption": "Validated batch enters pipeline.",
+                                "activeNodeIds": ["n-ingest"],
+                                "activeEdgeIds": [],
+                            }
+                        ],
+                    }
+                ]
+                fig_sec["diagram"]["legend"] = [{"label": "Data flow", "kind": "data"}]
+
+                gate_sec = design_page["sections"][1]
+                gate_sec["sheetNo"] = "S2"
+                gate_sec["gate"]["options"][0]["previewSvg"] = (
+                    '<svg viewBox="0 0 120 48"><rect x="4" y="4" width="112" height="40" fill="none" stroke="currentColor"/></svg>'
+                )
+                gate_sec["gate"]["options"][0]["optionSvg"] = (
+                    '<svg viewBox="0 0 120 48"><use href="#wb-ico-home"/></svg>'
+                )
+
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            self.assertEqual(findings, [])
+
+    def test_rejects_invalid_v2_sheet_index_chart_kind_and_bar_ratio(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            rev = snap["revisions"][1]
+            rev["pages"][0]["sections"].append(
+                {
+                    "id": "sec-bad-idx",
+                    "title": "Bad Index",
+                    "kind": "sheet-index",
+                    "index": {
+                        "groups": [
+                            {
+                                "label": "DESIGN",
+                                "entries": [
+                                    {"pageId": "nonexistent-page", "pageCode": "D9", "title": "Ghost", "readiness": "shipped"}
+                                ],
+                            }
+                        ]
+                    },
+                }
+            )
+            diag = rev["pages"][1]["sections"][0]["diagram"]
+            diag["chartKind"] = "pie-3d"
+            diag["nodes"][0]["barRatio"] = 1.8
+            rev["pages"][1]["sections"][1]["gate"]["options"][0]["previewSvg"] = (
+                '<svg viewBox="0 0 24 24"><use href="#wb-ico-undeclared"/></svg>'
+            )
+
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings]
+            self.assertTrue(any("unknown pageId 'nonexistent-page'" in m for m in msgs))
+            self.assertTrue(any("invalid readiness 'shipped'" in m for m in msgs))
+            self.assertTrue(any("invalid chartKind 'pie-3d'" in m for m in msgs))
+            self.assertTrue(any("barRatio must be a number in [0, 1]" in m for m in msgs))
+            self.assertTrue(any("#wb-ico-undeclared" in m for m in msgs))
+
+    # ── review-03 Verifier Hardening: Diagram steps, targetId refs, Sheet Index completeness, SVG CSS vars ──
+
+    def test_rejects_broken_diagram_step_node_edge_and_packet_refs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            diag = snap["revisions"][1]["pages"][1]["sections"][0]["diagram"]
+            diag["steps"] = [
+                {
+                    "stepId": "top-1",
+                    "title": "Bad Top Step",
+                    "caption": "References missing node and edge.",
+                    "activeNodeIds": ["n-missing"],
+                    "activeEdgeIds": ["e-missing"],
+                    "packetEdgeId": "e-pkt-missing",
+                }
+            ]
+            diag["scenarios"] = [
+                {
+                    "id": "sc-broken",
+                    "label": "Broken Scenario",
+                    "steps": [
+                        {
+                            "stepId": "sc-1",
+                            "title": "Bad Scenario Step",
+                            "caption": "References te-1.",
+                            "activeNodeIds": ["n-ingest"],
+                            "activeEdgeIds": ["te-1"],
+                            "packetEdgeId": "te-1",
+                        }
+                    ],
+                }
+            ]
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "targets-and-dag"]
+            self.assertTrue(any("unknown activeNodeId 'n-missing'" in m for m in msgs))
+            self.assertTrue(any("unknown activeEdgeId 'e-missing'" in m for m in msgs))
+            self.assertTrue(any("unknown packetEdgeId 'e-pkt-missing'" in m for m in msgs))
+            self.assertTrue(any("unknown activeEdgeId 'te-1'" in m for m in msgs))
+            self.assertTrue(any("unknown packetEdgeId 'te-1'" in m for m in msgs))
+
+    def test_rejects_unregistered_section_sheet_index_decision_and_delta_target_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            rev = snap["revisions"][1]
+            rev["pages"][1]["sections"][0]["targetId"] = "unregistered-sec-target"
+            rev["pages"][1]["sections"][1]["gate"]["options"][0]["targetId"] = "unregistered-opt-target"
+            rev["summary"]["delta"] = [
+                {"title": "Delta", "detail": "Changed.", "targetId": "unregistered-delta-target"}
+            ]
+            rev["pages"][0]["sections"].append(
+                {
+                    "id": "sec-idx-bad-t",
+                    "title": "Sheet Index",
+                    "kind": "sheet-index",
+                    "index": {
+                        "groups": [
+                            {
+                                "label": "DESIGN",
+                                "entries": [
+                                    {
+                                        "pageId": "design-core",
+                                        "pageCode": "D1",
+                                        "title": "Core",
+                                        "sections": [
+                                            {
+                                                "sheetNo": "S1",
+                                                "title": "Arch",
+                                                "targetId": "unregistered-index-target",
+                                            }
+                                        ],
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                }
+            )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "targets-and-dag"]
+            self.assertTrue(any("unregistered-sec-target" in m for m in msgs))
+            self.assertTrue(any("unregistered-opt-target" in m for m in msgs))
+            self.assertTrue(any("unregistered-delta-target" in m for m in msgs))
+            self.assertTrue(any("unregistered-index-target" in m for m in msgs))
+
+    def test_rejects_omitted_numbered_sheet_in_sheet_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            rev = snap["revisions"][1]
+            # Number Verification page sections as V2 and V2b, but index only V2
+            rev["pages"][3]["sections"][0]["sheetNo"] = "V2"
+            rev["pages"][3]["sections"][1]["sheetNo"] = "V2b"
+            rev["pages"][0]["sections"].append(
+                {
+                    "id": "sec-idx-omit",
+                    "sheetNo": "01",
+                    "title": "Sheet Index",
+                    "kind": "sheet-index",
+                    "index": {
+                        "groups": [
+                            {
+                                "label": "DELIVERY",
+                                "entries": [
+                                    {
+                                        "pageId": "verification",
+                                        "pageCode": "V",
+                                        "title": "Verification",
+                                        "sections": [
+                                            {"sheetNo": "V2", "title": "Check Matrix"}
+                                        ],
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                }
+            )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "targets-and-dag"]
+            self.assertTrue(any("omits numbered sheet(s): V2b" in m for m in msgs))
+
+    def test_rejects_undefined_wb_css_custom_property_in_inline_svg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            rev = snap["revisions"][1]
+            rev["pages"][1]["sections"][1]["gate"]["options"][0]["previewSvg"] = (
+                '<svg viewBox="0 0 80 40">'
+                '<rect fill="var(--wb-ink)" stroke="var(--wb-accent)" width="80" height="40"/>'
+                "</svg>"
+            )
+            css = (
+                "@font-face { font-family: 'Inter'; src: url('fonts/inter.woff2') format('woff2'); }\n"
+                ":root { --wb-ink: #111111; --wb-paper: #fbfbf9; }\n"
+            )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap), css_text=css)
+            findings = vw.verify_html_file(html_path)
+            var_msgs = [f.message for f in findings if f.check == "svg-css-vars"]
+            self.assertTrue(any("--wb-accent" in m for m in var_msgs))
+            self.assertFalse(any("--wb-ink" in m for m in var_msgs))
+
+            # Defining --wb-accent in linked CSS makes the check pass cleanly
+            css_fixed = css + ":root { --wb-accent: #111111; }\n"
+            html_path2 = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap), css_text=css_fixed)
+            findings2 = vw.verify_html_file(html_path2)
+            self.assertEqual([f for f in findings2 if f.check == "svg-css-vars"], [])
+
+    # ── review-03 Round 2 (Codex B2, B3): strict step arrays, Sheet Index page completeness, diagram node/edge targets ──
+
+    def test_rejects_null_or_non_string_step_arrays_and_packet_edge(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            diag = snap["revisions"][1]["pages"][1]["sections"][0]["diagram"]
+            diag["steps"] = [
+                {
+                    "stepId": "null-edges",
+                    "title": "Malformed Step",
+                    "caption": "activeEdgeIds is null and activeNodeIds has non-string.",
+                    "activeNodeIds": [123],
+                    "activeEdgeIds": None,
+                    "packetEdgeId": 99,
+                },
+                {
+                    "stepId": "null-packet",
+                    "title": "Explicit Null Packet Edge",
+                    "caption": "packetEdgeId explicitly set to null.",
+                    "activeNodeIds": ["n-ingest"],
+                    "activeEdgeIds": [],
+                    "packetEdgeId": None,
+                },
+            ]
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            schema_msgs = [f.message for f in findings if f.check == "snapshot-schema"]
+            self.assertTrue(any("activeEdgeIds" in m and "must be an array" in m for m in schema_msgs))
+            self.assertTrue(any("activeNodeIds[0]" in m and "non-empty string" in m for m in schema_msgs))
+            self.assertTrue(any("null-edges" in m and "packetEdgeId" in m for m in schema_msgs))
+            self.assertTrue(any("null-packet" in m and "packetEdgeId" in m and "None" in m for m in schema_msgs))
+
+    def test_rejects_omitted_numbered_page_in_sheet_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            rev = snap["revisions"][1]
+            # Number sections on design-core AND verification, but omit verification entirely from Sheet Index
+            rev["pages"][1]["sections"][0]["sheetNo"] = "S1"
+            rev["pages"][1]["sections"][1]["sheetNo"] = "S2"
+            rev["pages"][3]["sections"][0]["sheetNo"] = "V1"
+            rev["pages"][3]["sections"][1]["sheetNo"] = "V2"
+            rev["pages"][0]["sections"].append(
+                {
+                    "id": "sec-idx-missing-page",
+                    "sheetNo": "01",
+                    "title": "Sheet Index",
+                    "kind": "sheet-index",
+                    "index": {
+                        "groups": [
+                            {
+                                "label": "DESIGN",
+                                "entries": [
+                                    {
+                                        "pageId": "design-core",
+                                        "pageCode": "D1",
+                                        "title": "Core",
+                                        "sections": [
+                                            {"sheetNo": "S1", "title": "Topology"},
+                                            {"sheetNo": "S2", "title": "Decision"},
+                                        ],
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                }
+            )
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "targets-and-dag"]
+            self.assertTrue(any("omits page 'verification'" in m and "V1, V2" in m for m in msgs))
+
+    def test_rejects_unregistered_diagram_node_and_edge_target_id(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            diag = snap["revisions"][1]["pages"][1]["sections"][0]["diagram"]
+            diag["nodes"][0]["targetId"] = "missing-node-target"
+            diag["edges"] = [
+                {
+                    "id": "e-1",
+                    "from": "n-ingest",
+                    "to": "n-ingest",
+                    "targetId": "missing-edge-target",
+                }
+            ]
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "targets-and-dag"]
+            self.assertTrue(any("missing-node-target" in m for m in msgs))
+            self.assertTrue(any("missing-edge-target" in m for m in msgs))
+
+    def test_rejects_malformed_non_string_or_blank_target_ids_across_diagram_sites(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = _make_valid_snapshot()
+            diag = snap["revisions"][1]["pages"][1]["sections"][0]["diagram"]
+            diag["targetId"] = 42
+            diag["containers"] = [
+                {"id": "c-1", "label": "Zone", "x": 0, "y": 0, "w": 300, "h": 200, "level": 1, "targetId": " "}
+            ]
+            diag["nodes"][0]["targetId"] = 42
+            diag["nodes"][0]["issueChips"] = [{"id": "R10", "targetId": "   "}]
+            diag["edges"] = [
+                {"id": "e-1", "from": "n-ingest", "to": "n-ingest", "targetId": None}
+            ]
+            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            findings = vw.verify_html_file(html_path)
+            msgs = [f.message for f in findings if f.check == "targets-and-dag"]
+            self.assertTrue(any("diagram 'fig-core' has malformed targetId 42" in m for m in msgs))
+            self.assertTrue(any("container 'c-1' has malformed targetId ' '" in m for m in msgs))
+            self.assertTrue(any("node 'n-ingest' has malformed targetId 42" in m for m in msgs))
+            self.assertTrue(any("issueChip 'R10' has malformed targetId '   '" in m for m in msgs))
+            self.assertTrue(any("edge 'e-1' has malformed targetId None" in m for m in msgs))
+
 
 class WorkbenchEngineSmokeTests(unittest.TestCase):
     """Boot & behavioral contract tests against the compiled dist/workbench-engine.js bundle."""
@@ -1629,6 +2050,508 @@ function assert(cond, msg) {
   instSingleRow.store.navigatePage("overview");
   const srOvCard = host.querySelectorAll(".wb-metric-card").find((c) => c.textContent.includes("AUTOMATED VERIFICATION"));
   assert(srOvCard && srOvCard.classList.contains("wb-status-stop") && !srOvCard.classList.contains("wb-status-ok"), "Single stale tier row must downgrade Overview verification metric card to wb-status-stop");
+
+  // 7. Drafting Sheet v2 primitives: Title Block, TOC, Sheet Index, Summary Strip cross-filter & stale downgrade,
+  //    Ops Console step strip + .wb-tp + SVG barRatio/segments/stepBalloon/issueChips, Decision previewSvg/optionSvg,
+  //    Plan inspector-only detail (zero .wb-task-spec-panel), Register 3-bar severity meters & pinpoint glyphs
+  windowObj.location.hash = "";
+  const v2Snap = {
+    schemaVersion: "2.0",
+    sessionId: "sess-v2",
+    topicId: "topic-v2",
+    projectTitle: "Strata",
+    activeRev: "r1",
+    revisions: [
+      {
+        revId: "r1",
+        label: "r1",
+        commit: "abc1234",
+        generatedAt: "2026-12-03T12:00:00Z",
+        summary: { pinnedGoal: "Deliver `Drafting Sheet` v2 cleanly." },
+        targets: {
+          overview: { targetId: "overview", pageId: "overview", artifactId: "p-ov", kind: "page", label: "Strata" },
+          design: { targetId: "design", pageId: "design", artifactId: "p-des", kind: "page", label: "Platform" },
+          plan: { targetId: "plan", pageId: "plan", artifactId: "p-plan", kind: "page", label: "Plan" },
+          issues: { targetId: "issues", pageId: "issues", artifactId: "p-iss", kind: "page", label: "Issues" },
+          verification: { targetId: "verification", pageId: "verification", artifactId: "p-ver", kind: "page", label: "Verification" },
+          "t-node-1": { targetId: "t-node-1", pageId: "design", artifactId: "a-1", kind: "diagram-node", label: "Lakehouse" },
+          "t-gate-v2": { targetId: "t-gate-v2", pageId: "design", artifactId: "a-2", kind: "decision-gate", label: "Catalog Boundary" },
+          "t-plan-1": { targetId: "t-plan-1", pageId: "plan", artifactId: "a-3", kind: "task", label: "Build Engine" },
+          "t-iss-h": { targetId: "t-iss-h", pageId: "issues", artifactId: "a-4", kind: "issue", label: "R10 High Gap" },
+          "t-iss-m": { targetId: "t-iss-m", pageId: "issues", artifactId: "a-4", kind: "issue", label: "R11 Medium Gap" },
+          "t-iss-l": { targetId: "t-iss-l", pageId: "issues", artifactId: "a-4", kind: "issue", label: "R12 Low Gap" },
+          "t-ver-1": { targetId: "t-ver-1", pageId: "verification", artifactId: "a-5", kind: "check", label: "Unit Tier" },
+        },
+        pages: [
+          {
+            pageId: "overview",
+            kind: "overview",
+            title: "Strata",
+            pageCode: "Index",
+            status: "Ready",
+            domains: ["coding", "design"],
+            summaryStrip: [
+              { id: "c-ver", label: "Verification", value: "576 passed", tone: "ok", pageId: "verification" },
+              { id: "c-iss", label: "Open Issues", value: 3, tone: "wait", pageId: "issues" },
+            ],
+            sections: [
+              {
+                id: "s-idx",
+                sheetNo: "01",
+                title: "Sheet Index",
+                caption: "Snapshot sheet map grouped by area.",
+                kind: "sheet-index",
+                index: {
+                  groups: [
+                    {
+                      label: "DESIGN",
+                      entries: [
+                        {
+                          pageId: "design",
+                          pageCode: "D1",
+                          title: "VizKit",
+                          readiness: "ready",
+                          summary: "3-tier specimens & runtime parity",
+                          sections: [
+                            { sheetNo: "S1", title: "Architecture", sectionId: "s-arch", issueChips: [{ id: "R10", targetId: "t-iss-h", severity: "high" }] },
+                          ],
+                        },
+                      ],
+                    },
+                    {
+                      label: "DELIVERY",
+                      entries: [
+                        { pageId: "plan", pageCode: "P", title: "Plan", readiness: "draft" },
+                        {
+                          pageId: "verification",
+                          pageCode: "V",
+                          title: "Verification",
+                          readiness: "ready",
+                          summary: "7/8 tiers passed (576 checks) · 2 accept",
+                        },
+                      ],
+                    },
+                    {
+                      label: "ISSUES",
+                      entries: [
+                        { pageId: "issues", pageCode: "I", title: "Issues", readiness: "planned" },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "design",
+            kind: "design",
+            title: "Platform",
+            pageCode: "D1",
+            status: "Ready",
+            sections: [
+              {
+                id: "s-arch",
+                sheetNo: "S1",
+                title: "Architecture",
+                caption: "Layered pipeline with scenario playback.",
+                kind: "figure",
+                diagram: {
+                  id: "fig-v2",
+                  title: "Recount Flow",
+                  chartKind: "pipeline",
+                  width: 640,
+                  height: 220,
+                  nodes: [
+                    {
+                      id: "n-a",
+                      label: "Ingest",
+                      x: 20,
+                      y: 40,
+                      w: 220,
+                      h: 92,
+                      targetId: "t-node-1",
+                      barRatio: 0.8,
+                      barLabel: "80%",
+                      stepBalloon: 1,
+                      cutoverPin: "R10",
+                      issueChips: [{ id: "R10", targetId: "t-iss-h", severity: "high" }],
+                    },
+                    {
+                      id: "n-b",
+                      label: "Severity Layer",
+                      x: 320,
+                      y: 40,
+                      w: 240,
+                      h: 92,
+                      segments: [
+                        { label: "High", value: 2, shade: "ink" },
+                        { label: "Medium", value: 4, shade: "mid" },
+                      ],
+                    },
+                  ],
+                  edges: [{ id: "e-ab", from: "n-a", to: "n-b", label: "sync" }],
+                  scenarios: [
+                    {
+                      id: "sc-1",
+                      label: "Nominal",
+                      stepStrip: [
+                        { num: "1", title: "Fetch", guard: "quota ok?", branchLabel: "1b Hold Unit as Due" },
+                        { num: "2", title: "Commit" },
+                      ],
+                      steps: [
+                        { stepId: "st-1", title: "Fetch", caption: "Reads source delta.", activeNodeIds: ["n-a"], activeEdgeIds: ["e-ab"] },
+                        { stepId: "st-2", title: "Commit", caption: "Writes catalog snapshot.", activeNodeIds: ["n-b"], activeEdgeIds: [] },
+                      ],
+                    },
+                    {
+                      id: "sc-2",
+                      label: "Retry Fault",
+                      stepStrip: [{ num: "1", title: "Backoff" }],
+                      steps: [{ stepId: "st-r1", title: "Backoff", caption: "Holds unit due.", activeNodeIds: ["n-a"], activeEdgeIds: [] }],
+                    },
+                  ],
+                  legend: [{ label: "Data wire", kind: "data" }, { label: "Issue R10", kind: "issue" }],
+                },
+              },
+              {
+                id: "s-dec",
+                sheetNo: "S2",
+                title: "Catalog Boundary",
+                kind: "decision-gate",
+                gate: {
+                  gateId: "g-v2",
+                  targetId: "t-gate-v2",
+                  title: "Catalog Boundary",
+                  prompt: "Choose catalog isolation topology.",
+                  disposition: "open",
+                  options: [
+                    {
+                      optionId: "opt-1",
+                      label: "Shared Store",
+                      summary: "Single catalog root.",
+                      previewSvg: '<svg class="wb-test-preview-svg" viewBox="0 0 80 40"><rect width="80" height="40"/></svg>',
+                      pros: ["Simple"],
+                      cons: ["Coupled"],
+                      recommended: true,
+                    },
+                    {
+                      optionId: "opt-2",
+                      label: "Split Store",
+                      summary: "Per-tenant catalog.",
+                      optionSvg: '<svg class="wb-test-option-svg" viewBox="0 0 80 40"><circle cx="40" cy="20" r="16"/></svg>',
+                      pros: ["Isolated"],
+                      cons: ["More ops"],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "plan",
+            kind: "plan",
+            title: "Plan",
+            pageCode: "P",
+            status: "Draft",
+            sections: [
+              {
+                id: "s-plan-v2",
+                sheetNo: "P1",
+                title: "Delivery Graph",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-v2",
+                  title: "Delivery Graph",
+                  asOfCommit: "abc1234",
+                  milestones: [{ milestoneId: "m1", label: "M1", order: 1 }],
+                  tasks: [
+                    {
+                      taskId: "T1",
+                      targetId: "t-plan-1",
+                      milestoneId: "m1",
+                      title: "Build Drafting Sheet Engine Primitives",
+                      status: "done",
+                      dependsOn: [],
+                      receiptCommit: "abc1234",
+                      summary: "Builds v2 primitives.",
+                      specDetails: ["Ruled Title Block"],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "issues",
+            kind: "issues",
+            title: "Issues",
+            pageCode: "I",
+            status: "Draft",
+            summaryStrip: [
+              {
+                id: "iss-sev",
+                label: "By Severity",
+                items: [
+                  { label: "High", value: 1, severityLevel: 3, filterKey: "severity", filterValue: "high" },
+                  { label: "Medium", value: 1, severityLevel: 2, filterKey: "severity", filterValue: "medium" },
+                  { label: "Low", value: 1, severityLevel: 1, filterKey: "severity", filterValue: "low" },
+                ],
+              },
+            ],
+            sections: [
+              {
+                id: "s-iss-reg",
+                sheetNo: "I2",
+                title: "Issue Register",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-iss",
+                  title: "Issues",
+                  variant: "issues",
+                  columns: [
+                    { key: "rowId", label: "ID" },
+                    { key: "title", label: "Issue" },
+                    { key: "severity", label: "Severity" },
+                    { key: "status", label: "Status" },
+                  ],
+                  rows: [
+                    { rowId: "R10", targetId: "t-iss-h", title: "High Issue", severity: "high", status: "open" },
+                    { rowId: "R11", targetId: "t-iss-m", title: "Medium Issue", severity: "medium", status: "deferred" },
+                    { rowId: "R12", targetId: "t-iss-l", title: "Low Issue", severity: "low", status: "resolved" },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "verification",
+            kind: "verification",
+            title: "Verification",
+            pageCode: "V",
+            status: "Draft",
+            summaryStrip: [
+              {
+                id: "vf-filter-unit",
+                label: "Unit Tier",
+                value: 1,
+                filterKey: "category",
+                filterValue: "unit",
+              },
+            ],
+            sections: [
+              {
+                id: "s-ver-pipe",
+                sheetNo: "V1",
+                title: "Coverage Pipeline",
+                caption: "7/8 tiers passed (576 checks) across active suites.",
+                kind: "figure",
+                diagram: {
+                  id: "fig-ver-pipe",
+                  title: "Coverage Pipeline",
+                  chartKind: "pipeline",
+                  width: 640,
+                  height: 200,
+                  nodes: [
+                    { id: "vp-unit", label: "Unit Pass", sublabel: "476 passed ✓ · 0 not run", status: "passed", x: 20, y: 40, w: 180, h: 80, barRatio: 1.0, barLabel: "476" },
+                    { id: "vp-live", label: "Live", sublabel: "◌ not run", status: "not run", x: 240, y: 40, w: 180, h: 80, barRatio: 0.0, barLabel: "0 / 1" },
+                  ],
+                  edges: [],
+                },
+              },
+              {
+                id: "s-ver-v2",
+                sheetNo: "V2",
+                title: "Test Tiers",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-ver-v2",
+                  title: "Checks",
+                  variant: "verification",
+                  subjectCommit: "stale000", // intentional mismatch with rev commit abc1234!
+                  rows: [
+                    { rowId: "V1", targetId: "t-ver-1", title: "Unit Tier", category: "unit", status: "passed", commit: "stale000" },
+                    { rowId: "V2", targetId: "t-ver-1", title: "Static Tier", category: "static", status: "inconclusive", commit: "stale000" },
+                  ],
+                },
+              },
+              {
+                id: "s-ver-v2b",
+                sheetNo: "V2b",
+                title: "Source-to-Test Mirrors",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-ver-v2b",
+                  title: "Source-to-Test Mirrors",
+                  variant: "coverage",
+                  rows: [
+                    { rowId: "M1", targetId: "t-ver-1", title: "Mirror 1", category: "Match Telemetry", status: "passed" },
+                    { rowId: "M2", targetId: "t-ver-1", title: "Mirror 2", category: "Match Telemetry", status: "passed" },
+                    { rowId: "M3", targetId: "t-ver-1", title: "Mirror 3", category: "Platform", status: "passed" },
+                    { rowId: "M4", targetId: "t-ver-1", title: "Mirror 4", category: "Platform", status: "passed" },
+                    { rowId: "M5", targetId: "t-ver-1", title: "Mirror 5", category: "VizKit", status: "passed" },
+                    { rowId: "M6", targetId: "t-ver-1", title: "Mirror 6", category: "VizKit", status: "passed" },
+                    { rowId: "M7", targetId: "t-ver-1", title: "Mirror 7", category: "Core", status: "passed" },
+                    { rowId: "M8", targetId: "t-ver-1", title: "Mirror 8", category: "Core", status: "passed" },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        feedbackDispositions: [],
+      },
+    ],
+  };
+
+  const instV2 = engine.mount(v2Snap, host);
+
+  // Title Block (.wb-tb) cells + NO domain chip stack below H1
+  const tb = host.querySelector(".wb-tb");
+  assert(tb !== null, "Expected ruled architectural Title Block (.wb-tb)");
+  assert(host.querySelector('[data-wb-tb-field="page"]').textContent.includes("Index"), "Title Block PAGE must render pageCode");
+  assert(host.querySelector('[data-wb-tb-field="status"]').textContent.includes("Ready"), "Title Block STATUS must render page.status");
+  assert(host.querySelector('[data-wb-tb-field="date"]').textContent.includes("2026-12-03"), "Title Block DATE must derive YYYY-MM-DD");
+  assert(host.querySelector('[data-wb-tb-field="commit"]').textContent.includes("abc1234"), "Title Block COMMIT must render revision.commit");
+  assert(host.querySelector('[data-wb-tb-field="rev"]').textContent.includes("r1"), "Title Block REV must render revision.revId");
+  assert(host.querySelector(".wb-stage-domains") === null, "Domain chip stack below H1 must be eliminated");
+  assert(host.querySelector(".wb-toc") !== null, "Compact horizontal CONTENTS (.wb-toc) must render");
+  assert(host.querySelector(".wb-goal-row") !== null && host.querySelector(".wb-goal-text").innerHTML.includes("wb-inline-code"), "Overview must render 1-line GOAL row");
+
+  // Summary Strip stale verification downgrade (since V2 ledger subjectCommit stale000 != abc1234)
+  const v2Strip = host.querySelector(".wb-strip");
+  assert(v2Strip !== null, "Summary Strip (.wb-strip) must render");
+  const verCluster = v2Strip.querySelector('[data-cluster-id="c-ver"]');
+  assert(verCluster && verCluster.classList.contains("wb-status-stop") && verCluster.textContent.includes("stale-needs-rerun"), "Stale verification Summary Strip cluster must downgrade to stale-needs-rerun (wb-status-stop)");
+  assert(!verCluster.textContent.includes("576 passed"), "Stale verification Summary Strip cluster must NEVER show passing count");
+
+  // Sheet Index (kind: "sheet-index") with boxed .wb-sno, completeness glyphs ●/◑/◌, clickable .wb-iss-chip,
+  // AND Codex B1 stale downgrade on verification entry (never showing verbatim passing summary!)
+  const idxGrid = host.querySelector(".wb-index-grid");
+  assert(idxGrid !== null, "Sheet Index must render .wb-index-grid");
+  const idxGlyphs = idxGrid.querySelectorAll(".wb-readiness-glyph").map((g) => g.textContent);
+  assert(idxGlyphs.includes("●") && idxGlyphs.includes("◑") && idxGlyphs.includes("◌"), "Sheet Index must render monochrome completeness glyphs ●, ◑, ◌ on non-stale entries");
+  // Codex B1 Round 2: Non-verification entry whose summary mentions '3-tier' MUST NOT be downgraded when verification is stale
+  const designIdxEntry = idxGrid.querySelector('[data-index-page="design"]');
+  assert(designIdxEntry && !designIdxEntry.classList.contains("wb-status-stop") && designIdxEntry.getAttribute("data-wb-stale") === null, "Non-verification Sheet Index entry ('3-tier specimens') must NOT be downgraded to stale");
+  assert(designIdxEntry.textContent.includes("3-tier specimens"), "Non-verification Sheet Index summary must stay intact");
+  const designIdxGlyph = designIdxEntry.querySelector(".wb-readiness-glyph");
+  assert(designIdxGlyph && designIdxGlyph.textContent === "●" && designIdxGlyph.getAttribute("aria-label") === "Ready", "Non-verification Sheet Index readiness glyph must remain Ready");
+  const verIdxEntry = idxGrid.querySelector('[data-index-page="verification"]');
+  assert(verIdxEntry && verIdxEntry.classList.contains("wb-status-stop") && verIdxEntry.getAttribute("data-wb-stale") === "true", "Stale verification Sheet Index entry must downgrade to wb-status-stop with data-wb-stale=true");
+  assert(!verIdxEntry.textContent.includes("7/8 tiers passed") && !verIdxEntry.textContent.includes("576 checks"), "Stale verification Sheet Index entry must NOT display verbatim passing summary");
+  assert(verIdxEntry.textContent.includes("stale-needs-rerun"), "Stale verification Sheet Index entry must display stale-needs-rerun notice");
+  const verIdxGlyph = verIdxEntry.querySelector(".wb-readiness-glyph");
+  assert(verIdxGlyph && verIdxGlyph.textContent === "◇" && (verIdxGlyph.getAttribute("aria-label") || "").includes("stale-needs-rerun"), "Stale verification Sheet Index glyph must expose stale aria-label");
+  const issChip = idxGrid.querySelector(".wb-iss-chip");
+  assert(issChip && issChip.textContent === "R10", "Sheet Index must render clickable inline issue tab .wb-iss-chip");
+
+  // Design page: Operations Console scenarios + stepStrip + .wb-tp + ul.wb-lgd + SVG barRatio/segments/stepBalloon/issueChips + Decision previewSvg & optionSvg
+  instV2.store.navigatePage("design");
+  assert(host.querySelectorAll(".wb-sheet").length === 3, "Design page must render opening Title Sheet + 2 numbered .wb-sheet wrappers");
+  assert(host.querySelectorAll(".wb-scenario-tab").length === 2, "Diagram must render scenario tabs");
+  assert(host.querySelectorAll(".wb-step-box").length === 2, "Diagram must render horizontal step strip boxes");
+  assert(host.querySelector(".wb-step-guard") !== null && host.querySelector(".wb-step-branch") !== null, "Step strip must render guard diamond and dashed fault branch");
+  const tpCount = host.querySelector(".wb-tp-count");
+  assert(tpCount && tpCount.textContent === "– / 2", "Idle monochrome .wb-tp transport must display '– / N' (got: " + (tpCount && tpCount.textContent) + ")");
+  host.querySelector(".wb-step-card").click();
+  assert(tpCount.textContent === "1 / 2", "Clicking step strip card must step transport to '1 / 2'");
+  assert(host.querySelector(".wb-lgd") !== null && host.querySelectorAll(".wb-lgd-item").length === 2, "Diagram must render inline trimmed legend ul.wb-lgd");
+  assert(host.querySelector(".wb-svg-bar-fill") !== null, "Diagram node barRatio must render .wb-svg-bar-fill");
+  assert(host.querySelectorAll(".wb-svg-seg").length === 2, "Diagram node segments must render stacked .wb-svg-seg rects");
+  assert(host.querySelector(".wb-step-balloon") !== null, "Diagram node stepBalloon must render .wb-step-balloon");
+  assert(host.querySelector(".wb-svg-iss-chip") !== null, "Diagram node issueChips must render .wb-svg-iss-chip");
+  assert(host.querySelectorAll(".wb-decision-viewport").length === 2, "Decision options must render both previewSvg and optionSvg alias inside .wb-decision-viewport");
+
+  // Plan page: redundant inline .wb-task-spec-panel removed; duplicate DAG heading suppressed (Reviewer F3); clicking row opens Inspector
+  instV2.store.navigatePage("plan");
+  assert(host.querySelector(".wb-task-spec-panel") === null, "Plan task-graph must NOT render redundant inline .wb-task-spec-panel");
+  assert(host.querySelector(".wb-dag-stage").querySelector(".wb-figure-title") === null, "Embedded DAG toolbar inside renderTaskCoverageGraph must suppress duplicate .wb-figure-title");
+  assert(host.querySelector(".wb-dag-stage").querySelector(".wb-card-title") === null, "When graph.title matches section title, renderTaskCoverageGraph must suppress duplicate h3");
+  const matrixRow = host.querySelector(".wb-matrix-row");
+  assert(matrixRow !== null, "Plan delivery matrix row must render");
+  matrixRow.click();
+  assert(instV2.store.getState().inspectorOpen === true, "Clicking Plan matrix row must open docked Inspector");
+  assert(host.querySelector(".wb-inspector-task") !== null, "Inspector must render task receipt & spec details when task target selected");
+
+  // Issues page: 3-bar monochrome severity meters + pinpoint glyphs + Codex L2 ('deferred' -> neutral) + Summary Strip click-to-filter Register
+  instV2.store.navigatePage("issues");
+  const deferredBadge = host.querySelectorAll(".wb-badge").find((b) => b.textContent === "deferred");
+  assert(deferredBadge && deferredBadge.classList.contains("wb-status-neutral") && !deferredBadge.classList.contains("wb-status-wait"), "'deferred' must map to wb-status-neutral (schema.md §10)");
+  const sevMeters = host.querySelectorAll(".wb-sev-bars");
+  assert(sevMeters.some((m) => m.getAttribute("data-level") === "3") && sevMeters.some((m) => m.getAttribute("data-level") === "2") && sevMeters.some((m) => m.getAttribute("data-level") === "1"), "Register & Summary Strip must render 1/2/3-bar monochrome severity meters");
+  assert(host.querySelectorAll(".wb-glyph").length >= 3, "Register must render pinpoint semantic glyphs (.wb-glyph) beside plain labels");
+  assert(host.querySelectorAll(".wb-ledger-row").length === 3, "Issues Register must start with all 3 rows");
+  const highFilterBtn = host.querySelector('[data-filter-key="severity"]');
+  assert(highFilterBtn !== null, "Summary Strip must expose clickable filter button");
+  highFilterBtn.click();
+  assert(host.querySelectorAll(".wb-ledger-row").length === 1, "Clicking Summary Strip severity cluster must filter Register to 1 matching row");
+  assert(highFilterBtn.classList.contains("is-active"), "Active Summary Strip filter button must reflect .is-active");
+  highFilterBtn.click();
+  assert(host.querySelectorAll(".wb-ledger-row").length === 3, "Clicking active Summary Strip filter again must clear filter");
+
+  // Verification page: Codex B1 Coverage Pipeline stale downgrade + Codex B6 per-register filter isolation (V2 vs V2b) + Codex L2 ('inconclusive' -> neutral)
+  instV2.store.navigatePage("verification");
+  const pipeStage = host.querySelector(".wb-figure-stage");
+  assert(pipeStage && pipeStage.getAttribute("data-wb-stale") === "true", "Stale Coverage Pipeline V1 stage must carry data-wb-stale=true");
+  const pipeSvg = pipeStage.querySelector(".wb-diagram-svg");
+  assert(pipeSvg && (pipeSvg.getAttribute("aria-label") || "").includes("stale-needs-rerun"), "Stale Coverage Pipeline SVG aria-label must reflect stale-needs-rerun");
+  const pipeCap = host.querySelector('[data-wb-section="s-ver-pipe"]').querySelector(".wb-cap");
+  assert(pipeCap && pipeCap.textContent.includes("stale-needs-rerun") && !pipeCap.textContent.includes("576 checks"), "Stale Coverage Pipeline caption must downgrade to stale-needs-rerun");
+  const unitNode = pipeStage.querySelector('[data-node-id="vp-unit"]');
+  assert(unitNode && unitNode.classList.contains("wb-status-stop") && unitNode.getAttribute("data-wb-stale") === "true", "Stale Coverage Pipeline tier node must downgrade to wb-status-stop");
+  assert(!unitNode.textContent.includes("476 passed") && !/\bpass(?:ed)?\b|✓/i.test(unitNode.textContent) && unitNode.textContent.includes("stale — rerun required"), "Stale Coverage Pipeline tier node visible text must strip 'Pass'/'passed'/'✓' (got: " + unitNode.textContent + ")");
+  const unitAria = unitNode.getAttribute("aria-label") || "";
+  assert(!/\bpass(?:ed)?\b|✓/i.test(unitAria) && unitAria.includes("stale — rerun required"), "Stale Coverage Pipeline tier node aria-label must strip 'Pass'/'passed'/'✓' (got: " + unitAria + ")");
+  assert(unitNode.querySelector(".wb-svg-bar-fill") === null, "Stale Coverage Pipeline tier node must reset passing barRatio to 0");
+  const liveNode = pipeStage.querySelector('[data-node-id="vp-live"]');
+  assert(liveNode && liveNode.textContent.includes("not run") && !liveNode.classList.contains("wb-status-stop"), "Honest 'not run' tier node must stay neutral");
+
+  // Codex B6: clicking 'unit (1)' in V2 filters V2 -> 1 row while leaving V2b at all 8 rows
+  const v2Ledger = host.querySelector('[data-ledger-id="l-ver-v2"]');
+  const v2bLedger = host.querySelector('[data-ledger-id="l-ver-v2b"]');
+  assert(v2Ledger && v2Ledger.querySelectorAll(".wb-ledger-row").length === 2, "V2 must start with 2 rows");
+  assert(v2bLedger && v2bLedger.querySelectorAll(".wb-ledger-row").length === 8, "V2b must start with 8 rows");
+  const unitChip = v2Ledger.querySelectorAll(".wb-chip").find((c) => c.textContent === "unit (1)");
+  assert(unitChip !== null, "V2 must expose 'unit (1)' category facet chip");
+  unitChip.click();
+  assert(v2Ledger.querySelectorAll(".wb-ledger-row").length === 1, "Clicking 'unit (1)' in V2 must filter V2 to 1 row");
+  assert(v2bLedger.querySelectorAll(".wb-ledger-row").length === 8, "Clicking 'unit (1)' in V2 must NEVER empty sibling V2b register (must stay at 8 rows)");
+  // Reset V2 via its live re-rendered chip, then test Summary Strip filter routing -> V2 only (never V2b)
+  v2Ledger.querySelectorAll(".wb-chip").find((c) => c.textContent === "unit (1)").click();
+  assert(v2Ledger.querySelectorAll(".wb-ledger-row").length === 2, "Toggling active 'unit (1)' chip must restore V2 to 2 rows");
+  const vfStripBtn = host.querySelector('[data-filter-key="category"]');
+  assert(vfStripBtn !== null, "Verification Summary Strip filter button must exist");
+  vfStripBtn.click();
+  assert(v2Ledger.querySelectorAll(".wb-ledger-row").length === 1, "Summary Strip filter must route to V2 verification register");
+  assert(v2bLedger.querySelectorAll(".wb-ledger-row").length === 8, "Summary Strip filter on Verification must leave V2b untouched at 8 rows");
+
+  // Codex L2: 'inconclusive' status must map to wb-status-neutral (check via non-stale revision)
+  windowObj.location.hash = "";
+  const neutralToneSnap = makeSnap("topic-l2-tone", "rev1head");
+  neutralToneSnap.revisions[0].pages.find((p) => p.pageId === "verification").sections[0].ledger.rows.push({
+    rowId: "c-inc",
+    targetId: "t-chk-pass",
+    title: "Flaky Probe",
+    status: "inconclusive",
+    commit: "rev1head",
+  });
+  const instL2 = engine.mount(neutralToneSnap, host);
+  instL2.store.navigatePage("verification");
+  const incBadge = host.querySelectorAll(".wb-badge").find((b) => b.textContent === "inconclusive");
+  assert(incBadge && incBadge.classList.contains("wb-status-neutral") && !incBadge.classList.contains("wb-status-wait"), "'inconclusive' must map to wb-status-neutral (schema.md §10)");
+
+  // Codex B2 Round 2: Defensive playback guard against malformed null activeEdgeIds / activeNodeIds
+  windowObj.location.hash = "";
+  const malformedStepSnap = makeSnap("topic-b2-guard", "rev1head");
+  malformedStepSnap.revisions[0].pages.find((p) => p.pageId === "design").sections[0].diagram.steps = [
+    { stepId: "mal-1", title: "Malformed", caption: "Null arrays.", activeNodeIds: null, activeEdgeIds: null },
+  ];
+  const instB2 = engine.mount(malformedStepSnap, host);
+  instB2.store.navigatePage("design");
+  const nextBtnB2 = host.querySelectorAll(".wb-tp-btn").find((b) => b.textContent === "Next");
+  assert(nextBtnB2 !== null, "Expected Next button on diagram transport");
+  nextBtnB2.click(); // Must NOT throw TypeError!
+  assert(host.querySelector(".wb-tp-count").textContent === "1 / 1", "Playback Next with null step arrays must degrade safely to 1 / 1");
 
   console.log("ALL_ENGINE_CONTRACT_PROBES_PASSED");
 })().catch((err) => {

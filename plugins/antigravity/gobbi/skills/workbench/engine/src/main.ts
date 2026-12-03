@@ -7,7 +7,11 @@
  */
 
 import {
+  createStageFilterBus,
   el,
+  elRich,
+  isRevisionVerificationStale,
+  referencesVerificationData,
   renderAssetSpecimenGrid,
   renderDecisionGateCard,
   renderEvidenceLedgerTable,
@@ -18,8 +22,12 @@ import {
   renderProseSection,
   renderProvenanceStamp,
   renderReviewVerdicts,
+  renderSheetIndex,
   renderSpecCodeParityPanel,
+  renderStatusBadge,
+  renderSummaryStrip,
   renderTaskCoverageGraph,
+  sanitizeDiagramForStaleVerification,
   type TaskGraphHandle,
 } from "./components";
 import {
@@ -178,25 +186,13 @@ export function mountWorkbench(
     const crumb = el("div", "wb-breadcrumb");
     crumb.appendChild(el("span", "wb-breadcrumb-project", snapshot.projectTitle));
     crumb.appendChild(el("span", "wb-breadcrumb-sep", "/"));
-    crumb.appendChild(el("strong", "wb-breadcrumb-page", page.title));
-    if (page.productArea) {
-      crumb.appendChild(el("span", "wb-chip", page.productArea));
+    if (page.pageCode) {
+      crumb.appendChild(el("span", "wb-sno wb-breadcrumb-code wb-tabular", page.pageCode));
     }
+    crumb.appendChild(el("strong", "wb-breadcrumb-page", page.title));
     left.appendChild(crumb);
 
     const center = el("div", "wb-topbar-center");
-    center.appendChild(
-      renderProvenanceStamp(
-        rev.provenance ?? {
-          label: "as-of",
-          rev: rev.revId,
-          commit: rev.commit,
-          date: rev.generatedAt,
-          verified: false,
-        }
-      )
-    );
-
     if (snapshot.revisions.length > 1) {
       const revSwitcher = el("div", "wb-rev-switcher");
       revSwitcher.setAttribute("role", "group");
@@ -205,7 +201,7 @@ export function mountWorkbench(
         const active = r.revId === rev.revId;
         const btn = el(
           "button",
-          `wb-btn ${active ? "wb-btn-primary" : "wb-btn-ghost"}`,
+          `wb-btn wb-rev-btn${active ? " is-active wb-btn-primary" : " wb-btn-ghost"}`,
           r.revId
         );
         btn.type = "button";
@@ -325,6 +321,9 @@ export function mountWorkbench(
       btn.title = page.title;
 
       btn.appendChild(renderIcon(pageIconName(page), "ui", 16));
+      if (page.pageCode) {
+        btn.appendChild(el("span", "wb-rail-code wb-tabular", page.pageCode));
+      }
       btn.appendChild(
         el("span", "wb-rail-item-label", page.navLabel ?? page.productArea ?? page.title)
       );
@@ -345,14 +344,16 @@ export function mountWorkbench(
       // Live scroll-spy section list under the active page
       if (isActive && !state.railCollapsed && page.sections.length > 1) {
         const subList = el("div", "wb-rail-sections");
-        for (const sec of page.sections) {
+        page.sections.forEach((sec, secIdx) => {
           const secBtn = el(
             "button",
-            `wb-rail-section-link${state.activeSectionId === sec.id ? " is-active" : ""}`,
-            sec.title
+            `wb-rail-section-link${state.activeSectionId === sec.id ? " is-active" : ""}`
           );
           secBtn.type = "button";
           secBtn.setAttribute("data-wb-section-link", sec.id);
+          const sno = sec.sheetNo ?? String(secIdx + 1).padStart(2, "0");
+          secBtn.appendChild(el("span", "wb-rail-sno wb-tabular", sno));
+          secBtn.appendChild(el("span", "wb-rail-sec-title", sec.title));
           secBtn.addEventListener("click", () => {
             const targetEl = stage.querySelector(`[data-wb-section="${CSS.escape(sec.id)}"]`);
             if (targetEl) {
@@ -362,7 +363,7 @@ export function mountWorkbench(
             store.setMobileRailOpen(false);
           });
           subList.appendChild(secBtn);
-        }
+        });
         itemWrap.appendChild(subList);
       }
 
@@ -448,40 +449,170 @@ export function mountWorkbench(
       stage.appendChild(buildMissingTargetBanner(state.missingTargetId));
     }
 
-    // Page Header
-    const head = el("div", "wb-stage-header");
-    const hLeft = el("div", "wb-stage-header-left");
-    hLeft.appendChild(el("h1", "wb-stage-title", page.title));
-    if (page.domains && page.domains.length > 0) {
-      const chips = el("div", "wb-stage-domains");
-      for (const d of page.domains) chips.appendChild(el("span", "wb-chip", d));
-      hLeft.appendChild(chips);
-    }
-    head.appendChild(hLeft);
+    // Page-scoped filter bus routing Summary Strip clicks -> intended Register (never clobbering sibling registers)
+    const pageFilterBus = createStageFilterBus(page.kind);
+    const verificationStale = isRevisionVerificationStale(rev);
 
-    const hRight = el("div", "wb-stage-header-right");
-    const pageFbBtn = el("button", "wb-btn wb-btn-ghost", "Comment on Page");
+    // Opening Drafting Sheet: Ruled Architectural Title Block (.wb-tb) + CONTENTS (.wb-toc) + GOAL + Summary Strip + Provenance
+    const headSheet = el("section", "wb-sheet wb-sheet-head");
+    headSheet.setAttribute("data-wb-title-sheet", page.pageId);
+
+    const tb = el("div", "wb-tb");
+    tb.setAttribute("role", "region");
+    tb.setAttribute("aria-label", `${page.title} title block`);
+
+    const addTbCell = (
+      field: string,
+      keyLabel: string,
+      valNode: HTMLElement | string,
+      extraClass = ""
+    ): HTMLElement => {
+      const cell = el("div", `wb-tb-cell${extraClass ? ` ${extraClass}` : ""}`);
+      cell.setAttribute("data-wb-tb-field", field);
+      cell.appendChild(el("span", "wb-tb-k", keyLabel));
+      if (typeof valNode === "string") {
+        cell.appendChild(el("span", "wb-tb-v wb-tabular", valNode));
+      } else {
+        cell.appendChild(valNode);
+      }
+      tb.appendChild(cell);
+      return cell;
+    };
+
+    const h1 = el("h1", "wb-tb-title", page.title);
+    addTbCell("title", "TITLE", h1, "wb-tb-title-cell");
+    addTbCell("page", "PAGE", page.pageCode || page.kind, "wb-tb-meta-cell");
+    addTbCell("status", "STATUS", page.status || "Draft", "wb-tb-meta-cell");
+    addTbCell("date", "DATE", (rev.generatedAt || "").slice(0, 10) || "—", "wb-tb-meta-cell");
+    addTbCell("commit", "COMMIT", rev.commit || "—", "wb-tb-meta-cell wb-tb-mono");
+    addTbCell("rev", "REV", rev.revId, "wb-tb-meta-cell wb-tb-mono");
+    headSheet.appendChild(tb);
+
+    // Compact horizontal CONTENTS list (.wb-toc)
+    if (page.sections.length > 0) {
+      const tocNav = el("nav", "wb-toc");
+      tocNav.setAttribute("aria-label", "Page contents");
+      tocNav.appendChild(el("span", "wb-toc-label", "CONTENTS"));
+      const tocList = el("ol", "wb-toc-list");
+      page.sections.forEach((sec, secIdx) => {
+        const li = el("li", "wb-toc-item");
+        const link = el("button", "wb-toc-link");
+        link.type = "button";
+        link.setAttribute("data-wb-toc-target", sec.id);
+        const sno = sec.sheetNo ?? String(secIdx + 1).padStart(2, "0");
+        link.appendChild(el("span", "wb-sno wb-tabular", sno));
+        link.appendChild(el("span", "wb-toc-title", sec.title));
+        link.addEventListener("click", () => {
+          const targetEl = stage.querySelector(`[data-wb-section="${CSS.escape(sec.id)}"]`);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+          store.setActiveSection(sec.id);
+        });
+        li.appendChild(link);
+        tocList.appendChild(li);
+      });
+      tocNav.appendChild(tocList);
+      headSheet.appendChild(tocNav);
+    }
+
+    // Optional 1-line GOAL row on overview page
+    if (page.kind === "overview") {
+      const goalRow = el("div", "wb-goal-row");
+      goalRow.appendChild(el("span", "wb-tb-k wb-goal-k", "GOAL"));
+      if (rev.summary.pinnedGoal && rev.summary.pinnedGoal.trim().length > 0) {
+        goalRow.appendChild(elRich("span", "wb-goal-text", rev.summary.pinnedGoal));
+        if (rev.summary.goalStatus) {
+          goalRow.appendChild(renderStatusBadge(rev.summary.goalStatus, rev.summary.goalStatus));
+        }
+      } else {
+        goalRow.appendChild(renderStatusBadge("goal-unrecorded", "wait"));
+        goalRow.appendChild(
+          el(
+            "span",
+            "wb-goal-warning",
+            "Original Goal was not supplied in this snapshot."
+          )
+        );
+      }
+      headSheet.appendChild(goalRow);
+    }
+
+    // Optional 4-cluster monochrome Summary Strip (.wb-strip) inside opening sheet
+    if (page.summaryStrip && page.summaryStrip.length > 0) {
+      headSheet.appendChild(renderSummaryStrip(page.summaryStrip, rev, store, pageFilterBus));
+    }
+
+    // Attribution line (honest provenance) + subtle monochrome "Comment on Page" button
+    const tbFoot = el("div", "wb-tb-foot");
+    tbFoot.appendChild(
+      renderProvenanceStamp(
+        rev.provenance ?? {
+          label: "as-of",
+          rev: rev.revId,
+          commit: rev.commit,
+          date: rev.generatedAt,
+          verified: false,
+        }
+      )
+    );
+    const pageFbBtn = el("button", "wb-btn wb-btn-ghost wb-page-comment-btn", "Comment on Page");
     pageFbBtn.type = "button";
     pageFbBtn.addEventListener("click", () => {
       rememberFocus();
       store.openFeedbackForTarget(page.pageId, "change", page.title);
     });
-    hRight.appendChild(pageFbBtn);
-    head.appendChild(hRight);
-    stage.appendChild(head);
+    tbFoot.appendChild(pageFbBtn);
+    headSheet.appendChild(tbFoot);
 
-    // Render Sections
+    stage.appendChild(headSheet);
+
+    // Render Un-nested Numbered Drafting Sheets (.wb-sheet)
     const sectionEls: HTMLElement[] = [];
-    for (const sec of page.sections) {
-      const secWrap = el("section", "wb-stage-section");
+    page.sections.forEach((sec, secIdx) => {
+      const sheetNo = sec.sheetNo ?? String(secIdx + 1).padStart(2, "0");
+      const secWrap = el("section", "wb-sheet");
       secWrap.setAttribute("data-wb-section", sec.id);
+      secWrap.setAttribute("data-sheet-no", sheetNo);
       if (sec.targetId) secWrap.setAttribute("data-wb-target", sec.targetId);
 
-      if (sec.kind !== "overview-summary" && sec.title) {
-        const sh = el("div", "wb-section-header");
-        sh.appendChild(el("h2", "wb-section-title", sec.title));
+      if (sec.title || sec.sheetNo || sec.caption) {
+        const sh = el("div", "wb-sheet-h");
+        const shMain = el("div", "wb-sheet-h-main");
+        const shRow = el("div", "wb-sheet-h-row");
+        shRow.appendChild(el("span", "wb-sno wb-tabular", sheetNo));
+        if (sec.title) {
+          shRow.appendChild(el("h2", "wb-sheet-title", sec.title));
+        }
+        shMain.appendChild(shRow);
+        if (sec.caption) {
+          const staleVerificationFigCap =
+            verificationStale &&
+            sec.kind === "figure" &&
+            (page.kind === "verification" ||
+              referencesVerificationData(rev, {
+                id: sec.id,
+                label: sec.title,
+                summary: sec.caption,
+                pageId: page.pageId,
+                targetId: sec.targetId,
+              }));
+          if (staleVerificationFigCap) {
+            const capEl = el(
+              "p",
+              "wb-cap wb-status-stop",
+              "stale-needs-rerun — verification receipts do not match active commit; rerun required."
+            );
+            capEl.setAttribute("data-wb-stale", "true");
+            shMain.appendChild(capEl);
+          } else {
+            shMain.appendChild(elRich("p", "wb-cap", sec.caption));
+          }
+        }
+        sh.appendChild(shMain);
+
         if (sec.targetId) {
-          const btn = el("button", "wb-btn wb-btn-ghost", "Inspect");
+          const btn = el("button", "wb-btn wb-btn-ghost wb-sheet-inspect", "Inspect");
           btn.type = "button";
           btn.addEventListener("click", () => store.selectTarget(sec.targetId!));
           sh.appendChild(btn);
@@ -489,12 +620,21 @@ export function mountWorkbench(
         secWrap.appendChild(sh);
       }
 
+      if (sec.summaryStrip && sec.summaryStrip.length > 0) {
+        secWrap.appendChild(renderSummaryStrip(sec.summaryStrip, rev, store, pageFilterBus));
+      }
+
+      const sheetBody = el("div", "wb-sheet-body");
       switch (sec.kind) {
         case "overview-summary":
-          secWrap.appendChild(renderOverviewSummary(rev, store));
+          sheetBody.appendChild(renderOverviewSummary(rev, store));
+          break;
+        case "sheet-index":
+          sheetBody.appendChild(renderSheetIndex(sec.index, sec.groups, rev, store));
           break;
         case "figure": {
-          const handle = createInteractiveFigureStage(sec.diagram, {
+          const effectiveDiagram = sanitizeDiagramForStaleVerification(sec.diagram, page, rev);
+          const handle = createInteractiveFigureStage(effectiveDiagram, {
             selectedTargetId: state.selectedTargetId,
             onSelectTarget: (tid) => {
               rememberFocus();
@@ -502,42 +642,55 @@ export function mountWorkbench(
             },
           });
           stageHandles.push(handle);
-          secWrap.appendChild(handle.element);
+          sheetBody.appendChild(handle.element);
           break;
         }
         case "decision-gate":
-          secWrap.appendChild(renderDecisionGateCard(sec.gate, store));
+          sheetBody.appendChild(renderDecisionGateCard(sec.gate, store));
           break;
         case "parity":
-          secWrap.appendChild(renderSpecCodeParityPanel(sec.parity, store));
+          sheetBody.appendChild(renderSpecCodeParityPanel(sec.parity, store));
           break;
         case "specimen-grid":
-          secWrap.appendChild(renderAssetSpecimenGrid(sec.grid, store));
+          sheetBody.appendChild(renderAssetSpecimenGrid(sec.grid, store));
           break;
         case "task-graph": {
-          const handle = renderTaskCoverageGraph(sec.graph, page, store);
+          const handle = renderTaskCoverageGraph(sec.graph, page, store, sec.title);
           stageHandles.push(handle);
-          secWrap.appendChild(handle.element);
+          sheetBody.appendChild(handle.element);
           break;
         }
         case "ledger":
-          secWrap.appendChild(renderEvidenceLedgerTable(sec.ledger, rev, store));
+          sheetBody.appendChild(
+            renderEvidenceLedgerTable(sec.ledger, rev, store, pageFilterBus, sec.id)
+          );
           break;
         case "ontology-table":
-          secWrap.appendChild(renderOntologyTable(sec.rows, store));
+          sheetBody.appendChild(renderOntologyTable(sec.rows, store));
           break;
         case "review-verdicts":
-          secWrap.appendChild(
+          sheetBody.appendChild(
             renderReviewVerdicts(sec.verdicts, rev, store, sec.subjectCommit)
           );
           break;
         case "prose":
-          secWrap.appendChild(renderProseSection(sec.blocks, store));
+          sheetBody.appendChild(renderProseSection(sec.blocks, store));
           break;
       }
 
+      secWrap.appendChild(sheetBody);
       stage.appendChild(secWrap);
       sectionEls.push(secWrap);
+    });
+
+    // Scroll cleanly to requested section when navigated from Sheet Index
+    if (state.activeSectionId) {
+      const targetSec = stage.querySelector<HTMLElement>(
+        `[data-wb-section="${CSS.escape(state.activeSectionId)}"]`
+      );
+      if (targetSec) {
+        targetSec.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
 
     // Live scroll-spy via IntersectionObserver
