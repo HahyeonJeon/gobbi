@@ -1,0 +1,16 @@
+/* Self-hosted hinted Inter 4.1 & JetBrains Mono 2.304 font declarations for Strata Showcase */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/inter/Inter[opsz,wght].ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("fonts/jetbrains-mono/JetBrainsMono[wght].ttf") format("truetype");
+}

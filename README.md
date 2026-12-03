@@ -331,6 +331,25 @@ cleanse an Ontology unit of work, as Principle 8 requires. It defines an Ontolog
 boundary, relations, dependencies, and properties. It keeps one term, one shape, and one home for each concept.
 Each domain adds its own fields in its own skill.
 
+## Workbench
+
+Use [Workbench](.gobbi/projects/gobbi/skills/workbench/SKILL.md) (`gobbi:workbench`, Codex: `$workbench`) when a
+Coding, Authoring, or Design session under Cowork or Workflow needs interactive visual review. This cross-domain
+`operation` skill compiles a session's authoritative records into a self-contained, revision-scoped HTML, CSS,
+and TypeScript workspace with a `file://`-safe classic bundle and zero external network dependencies. It
+organizes work into five product-oriented pages (`overview`, `design`, `plan`, `verification`, `issues`) and
+fifteen Ontology-defined components under a 10-factor Design Craft Contract: monochrome `oklch` chrome with one
+focal accent, always-fixed navigation across desktop and narrow viewports, build-validated `24x24` official SVG
+icon sprites, and explicit provenance and execution states. Feedback Drawer drafts bind to stable `targetId`
+anchors, route direction choices to Discussion and edits to their owning domain workflows, and reconcile each
+returned `commentId` as `received`, `resolved`, or `deferred` in the next revision.
+
+See the multi-domain [Strata showcase](examples/workbench/strata/README.md) (`examples/workbench/strata/`) for a
+complete reference workspace covering all five pages, 11 official open-source icons, 8 verification tiers, an
+82-row client-side filterable Gap Ledger, and an end-to-end `r1 → c3-e-recount → r2` feedback round-trip proof.
+Open `examples/workbench/strata/index.html` directly from disk via `file://`, or serve it locally with
+`python3 -m http.server 8765 --bind 0.0.0.0 --directory examples/workbench/strata`.
+
 ## Develop Gobbi
 
 Edit skills and roles in the canonical tree under `.gobbi/projects/gobbi/`, never in `plugins/gobbi/` or

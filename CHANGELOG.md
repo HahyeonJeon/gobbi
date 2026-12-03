@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- Cross-domain `workbench` `operation` skill (`.gobbi/projects/gobbi/skills/workbench/`) that compiles Coding,
+  Authoring, and Design session records under Cowork or Workflow into self-contained, revision-scoped HTML, CSS,
+  and TypeScript workspaces (`file://`-safe classic bundle at `engine/dist/workbench-engine.js`, zero-dependency
+  `assets/workbench.css`, and build-validated `24x24` `assets/ui-icons-sprite.svg`). Defines five
+  product-organized pages (`overview`, `design`, `plan`, `verification`, `issues`) and fifteen Ontology-defined
+  components (`schema.md`), a 10-factor Design Craft Contract (`craft-contract.md`) with always-fixed desktop
+  and narrow navigation, target-addressed Feedback Drawer round-trip reconciliation (`received`, `resolved`,
+  `deferred`), and an automated standard-library verifier (`scripts/verify_workbench.py`) with unit tests under
+  `tests/workbench/`.
+- Multi-domain `Strata` reference workbench showcase at `examples/workbench/strata/` demonstrating all five
+  pages (including platform architecture, match telemetry, and UI component studio views), 11 official open-source
+  icons, 8 verification tiers (`576` executed checks plus `1` explicitly marked `not run`), an 82-row filterable
+  Gap Ledger, and an end-to-end `r1 → c3-e-recount → r2` feedback round-trip proof, opening directly from disk
+  via `file://` or over `python3 -m http.server --bind 0.0.0.0`.
+
 ## 1.4.4 - 2026-11-22
 
 Install the Antigravity plugin from `plugins/antigravity/gobbi` and refresh `plugins/gobbi` on other runtimes to
