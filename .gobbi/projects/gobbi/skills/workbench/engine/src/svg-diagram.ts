@@ -760,16 +760,37 @@ export function createInteractiveFigureStage(
       anchor: FigurePoint;
     }> = [];
 
+    const isLiveNodeStatus = (status?: string): boolean => {
+      const s = (status ?? "").trim().toLowerCase();
+      return s === "in-progress" || s === "in progress" || s === "open";
+    };
+    const nodeStatusById = new Map<string, string | undefined>(
+      activeSpec.nodes.map((n) => [n.id, n.status])
+    );
+    const incidentEdgeIds = new Map<string, string[]>();
+
     activeSpec.edges.forEach((edge, idx) => {
+      const fromList = incidentEdgeIds.get(edge.from) ?? [];
+      fromList.push(edge.id);
+      incidentEdgeIds.set(edge.from, fromList);
+      if (edge.to !== edge.from) {
+        const toList = incidentEdgeIds.get(edge.to) ?? [];
+        toList.push(edge.id);
+        incidentEdgeIds.set(edge.to, toList);
+      }
+
       const pts = polylines[idx] ?? [];
       if (pts.length < 2) return;
       const d = buildFilletedOrthogonalPath(pts, idx, verticalSegments, FILLET_RADIUS);
       const strokeCls: EdgeStrokeClass = edge.strokeClass ?? "wb-edge-data";
+      const fromLive = isLiveNodeStatus(nodeStatusById.get(edge.from));
+      const toLive = isLiveNodeStatus(nodeStatusById.get(edge.to));
+      const isLiveFlow = fromLive || toLive;
 
       const path = svgEl("path", {
         d,
         fill: "none",
-        class: `wb-edge-path ${strokeCls}${edge.dashed ? " is-dashed" : ""}`,
+        class: `wb-edge-path ${strokeCls}${edge.dashed ? " is-dashed" : ""}${isLiveFlow ? " is-live-flow" : ""}`,
         "marker-end": `url(#${markerId})`,
         "marker-start": edge.bidirectional ? `url(#${markerId})` : undefined,
         "data-edge-id": edge.id,
@@ -843,6 +864,8 @@ export function createInteractiveFigureStage(
             : undefined,
       });
 
+      const hasNodeStatus = Boolean(node.status && node.status.trim());
+      const nodeIsLive = isLiveNodeStatus(node.status);
       g.appendChild(
         svgEl("rect", {
           x: node.x,
@@ -850,19 +873,29 @@ export function createInteractiveFigureStage(
           width: node.w,
           height: node.h,
           rx: 2,
-          class: `wb-node-rect wb-el-${level}${node.kind ? ` wb-node-${node.kind}` : ""}`,
+          class: `wb-node-rect wb-el-${level}${hasNodeStatus ? ` wb-status-${nodeTone}` : ""}${node.kind ? ` wb-node-${node.kind}` : ""}`,
         })
       );
 
-      if (node.status && node.status.trim()) {
+      if (nodeIsLive) {
+        const px = node.x + node.w - 10;
+        const py = node.y + 10;
         g.appendChild(
-          svgEl("rect", {
-            x: node.x,
-            y: node.y,
-            width: 3.5,
-            height: node.h,
-            rx: 1.5,
-            class: `wb-node-status-bar wb-status-${nodeTone}`,
+          svgEl("circle", {
+            cx: px,
+            cy: py,
+            r: 3,
+            class: "wb-live-pulse-ring wb-status-wait",
+            "aria-hidden": "true",
+          })
+        );
+        g.appendChild(
+          svgEl("circle", {
+            cx: px,
+            cy: py,
+            r: 3,
+            class: "wb-live-pulse-dot wb-status-wait",
+            "aria-hidden": "true",
           })
         );
       }
@@ -895,7 +928,9 @@ export function createInteractiveFigureStage(
       const issueChipsReserveW =
         node.issueChips && node.issueChips.length > 0
           ? node.issueChips.reduce((acc, ic) => acc + Math.max(26, ic.id.length * 6.5 + 10) + 4, 4)
-          : 0;
+          : nodeIsLive
+            ? 14
+            : 0;
       const maxLabelW = Math.max(40, node.x + node.w - textStartX - 12 - issueChipsReserveW);
       const allowWrap = node.h >= 84 && !hasVisualMetric;
       const approxCharsPerLine = Math.max(12, Math.floor(maxLabelW / 7.1));
@@ -1199,6 +1234,19 @@ export function createInteractiveFigureStage(
           rightEdge = cx - 4;
         }
       }
+
+      const connectedIds = incidentEdgeIds.get(node.id) ?? [];
+      const setHoverHighlight = (active: boolean): void => {
+        g.classList.toggle("is-hover-source", active);
+        for (const eid of connectedIds) {
+          const ep = edgePathMap.get(eid);
+          if (ep) ep.classList.toggle("is-hover-connected", active);
+        }
+      };
+      g.addEventListener("mouseenter", () => setHoverHighlight(true));
+      g.addEventListener("mouseleave", () => setHoverHighlight(false));
+      g.addEventListener("focusin", () => setHoverHighlight(true));
+      g.addEventListener("focusout", () => setHoverHighlight(false));
 
       if (node.targetId) {
         g.style.cursor = "pointer";

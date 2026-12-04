@@ -2921,7 +2921,7 @@ function assert(cond, msg) {
 
   // 10) Workbench v3 Behavioral Contracts:
   //     - Unstroked SVG text root-cause fix (NO wb-el-* on <g>, ONLY on <rect>; NO inline paint-order on .wb-wire-label)
-  //     - Point-color SVG status bars (.wb-node-status-bar) & .wb-svg-bar-fill.is-*
+  //     - Full-perimeter SVG node status strokes (.wb-node-rect.wb-status-*, zero .wb-node-status-bar), .wb-svg-bar-fill.is-*, live pulse dots on active nodes, and .is-hover-connected / .is-live-flow edges
   //     - Plan semantics (queued -> neutral ○, in-progress -> wait ◐, partial badge ◐, segmented .wb-progress-seg-*)
   //     - Purified Design decisionRefs chip -> Discussion jump
   //     - Exemplary Discussion locked decision (.wb-decision-outcome-banner.is-locked, .is-chosen, .wb-decision-criteria-table, .wb-decision-meta-split, affectedRefs)
@@ -3127,8 +3127,11 @@ function assert(cond, msg) {
                   height: 140,
                   nodes: [
                     { id: "dm-c2", label: "C2 Lock Mode", x: 30, y: 30, w: 180, h: 64, level: 3, status: "locked", targetId: "t-gate-lock" },
+                    { id: "dm-open", label: "C5 Open Choice", x: 260, y: 30, w: 180, h: 64, level: 3, status: "open" },
                   ],
-                  edges: [],
+                  edges: [
+                    { id: "e-dm-open", from: "dm-c2", to: "dm-open", label: "informs", strokeClass: "wb-edge-meta", dashed: true },
+                  ],
                 },
               },
               {
@@ -3299,8 +3302,9 @@ function assert(cond, msg) {
   const ovDesEntry = host.querySelector('[data-index-page="design-core"]');
   assert(ovDesEntry && ovDesEntry.querySelector(".wb-brand-icon-inline") !== null, "Sheet Index must render inline brandIcons");
 
-  // Design page: unstroked SVG <g> fix + .wb-node-status-bar + .wb-svg-bar-fill.is-ok + decisionRefs chip -> Discussion jump
+  // Design page: unstroked SVG <g> fix + full-stroke status on .wb-node-rect (ZERO .wb-node-status-bar) + hover connected-edge spotlight + decisionRefs chip -> Discussion jump
   instV3.store.navigatePage("design-core");
+  assert(host.querySelectorAll(".wb-node-status-bar").length === 0, "Design SVG must emit ZERO .wb-node-status-bar left accent bars");
   const gContainer = host.querySelector(".wb-container");
   assert(gContainer && !gContainer.className.includes("wb-el-"), "<g class='wb-container'> must NEVER carry wb-el-* (prevents SVG text stroke inheritance)");
   const rContainer = host.querySelector(".wb-container-rect");
@@ -3308,14 +3312,25 @@ function assert(cond, msg) {
   const gNode = host.querySelector('[data-node-id="n-a"]');
   assert(gNode && !gNode.className.includes("wb-el-"), "<g class='wb-diagram-node'> must NEVER carry wb-el-*");
   const rNode = gNode.querySelector(".wb-node-rect");
-  assert(rNode && rNode.classList.contains("wb-el-3"), "Child <rect class='wb-node-rect'> must carry wb-el-3");
-  const statusBarOk = gNode.querySelector(".wb-node-status-bar");
-  assert(statusBarOk && statusBarOk.classList.contains("wb-status-ok"), "SVG node with status='done' must render .wb-node-status-bar.wb-status-ok");
+  assert(rNode && rNode.classList.contains("wb-el-3") && rNode.classList.contains("wb-status-ok"), "Child <rect class='wb-node-rect'> with status='done' must carry wb-el-3 AND wb-status-ok for full-perimeter stroke");
+  assert(gNode.querySelector(".wb-live-pulse-dot") === null && gNode.querySelector(".wb-live-pulse-ring") === null, "Settled 'done' node must NOT emit live pulse indicators");
   const barFillOk = gNode.querySelector(".wb-svg-bar-fill");
   assert(barFillOk && barFillOk.classList.contains("is-ok"), "SVG node barRatio fill must carry semantic tone class .is-ok");
   const gNodeQueued = host.querySelector('[data-node-id="n-b"]');
-  const statusBarNeutral = gNodeQueued.querySelector(".wb-node-status-bar");
-  assert(statusBarNeutral && statusBarNeutral.classList.contains("wb-status-neutral"), "SVG node with status='queued' must render .wb-node-status-bar.wb-status-neutral");
+  const rNodeQueued = gNodeQueued.querySelector(".wb-node-rect");
+  assert(rNodeQueued && rNodeQueued.classList.contains("wb-status-neutral"), "Child <rect class='wb-node-rect'> with status='queued' must carry wb-status-neutral");
+  assert(gNodeQueued.querySelector(".wb-live-pulse-dot") === null, "Planned 'queued' node must NOT emit live pulse dot");
+  // Connected-edge hover/focus spotlight on Design SVG
+  const designEdge = host.querySelector('[data-edge-id="e-ab"]');
+  assert(designEdge && !designEdge.classList.contains("is-hover-connected") && !designEdge.classList.contains("is-live-flow"), "Idle edge between settled nodes must have neither .is-hover-connected nor .is-live-flow");
+  gNode.dispatchEvent({ type: "mouseenter" });
+  assert(gNode.classList.contains("is-hover-source") && designEdge.classList.contains("is-hover-connected"), "Hovering node (mouseenter) must set .is-hover-source and .is-hover-connected on incident edges");
+  gNode.dispatchEvent({ type: "mouseleave" });
+  assert(!gNode.classList.contains("is-hover-source") && !designEdge.classList.contains("is-hover-connected"), "Leaving node (mouseleave) must clear .is-hover-source and .is-hover-connected");
+  gNode.dispatchEvent({ type: "focusin" });
+  assert(gNode.classList.contains("is-hover-source") && designEdge.classList.contains("is-hover-connected"), "Keyboard focusin on node must spotlight incident edges");
+  gNode.dispatchEvent({ type: "focusout" });
+  assert(!gNode.classList.contains("is-hover-source") && !designEdge.classList.contains("is-hover-connected"), "Keyboard focusout on node must clear edge spotlight");
   const wireLabel = host.querySelector(".wb-wire-label");
   assert(wireLabel && !wireLabel.getAttribute("style"), ".wb-wire-label must NOT set inline paint-order: stroke style");
   const decRefChip = host.querySelector('[data-wb-decision-ref="t-gate-lock"]');
@@ -3333,6 +3348,14 @@ function assert(cond, msg) {
       ")"
   );
 
+  // Discussion page: ZERO .wb-node-status-bar, full-stroke .wb-node-rect, live pulse dot ONLY on 'open' node, .is-live-flow on edge into 'open' node
+  assert(host.querySelectorAll(".wb-node-status-bar").length === 0, "Discussion SVG must emit ZERO .wb-node-status-bar left accent bars");
+  const dmLockedNode = host.querySelector('[data-node-id="dm-c2"]');
+  const dmOpenNode = host.querySelector('[data-node-id="dm-open"]');
+  assert(dmLockedNode && dmLockedNode.querySelector(".wb-node-rect").classList.contains("wb-status-ok") && dmLockedNode.querySelector(".wb-live-pulse-dot") === null, "Locked decision map node must carry full-stroke wb-status-ok and ZERO pulse dot");
+  assert(dmOpenNode && dmOpenNode.querySelector(".wb-node-rect").classList.contains("wb-status-wait") && dmOpenNode.querySelector(".wb-live-pulse-dot") !== null && dmOpenNode.querySelector(".wb-live-pulse-ring") !== null, "Open decision map node must carry full-stroke wb-status-wait AND live pulse dot + ring");
+  const dmEdge = host.querySelector('[data-edge-id="e-dm-open"]');
+  assert(dmEdge && dmEdge.classList.contains("is-live-flow"), "Edge connecting an 'open' decision node must carry .is-live-flow");
   // Discussion page: locked decision outcome banner, chosen card, criteria table (incl. B4 guard), no duplicate Rationale (#5), incomplete locked banner (B3), affectedRefs chip
   const c2Sec = host.querySelector('[data-wb-section="s-disc-lock"]');
   const outcomeBanner = c2Sec && c2Sec.querySelector(".wb-decision-outcome-banner");
@@ -3376,10 +3399,19 @@ function assert(cond, msg) {
   const affChip = host.querySelector('[data-wb-ref-target="t-d-node"]');
   assert(affChip !== null, "Decision gate must render clickable affectedRefs chip");
 
-  // Plan page: partial badge ◐, segmented progress bar (.wb-progress-seg-ok / -wait), queued -> ○ Planned in matrix AND 'Planned' chip in DAG (Codex L1/F4)
+  // Plan page: ZERO .wb-node-status-bar, full-stroke .wb-node-rect, live pulse ONLY on in-progress T2 + .is-live-flow on incident edges, partial badge ◐, segmented progress bar
   instV3.store.navigatePage("plan");
-  assert(host.querySelector(".wb-progress-seg-ok") !== null && host.querySelector(".wb-progress-seg-wait") !== null, "Plan progress bar must render semantic .wb-progress-seg-ok and .wb-progress-seg-wait segments");
+  assert(host.querySelectorAll(".wb-node-status-bar").length === 0, "Plan DAG SVG must emit ZERO .wb-node-status-bar left accent bars");
+  const planDagDoneNode = host.querySelector('[data-node-id="T1"]');
+  const planDagActiveNode = host.querySelector('[data-node-id="T2"]');
   const planDagQueuedNode = host.querySelector('[data-node-id="T3"]');
+  assert(planDagDoneNode && planDagDoneNode.querySelector(".wb-node-rect").classList.contains("wb-status-ok") && planDagDoneNode.querySelector(".wb-live-pulse-dot") === null, "Plan T1 (done) must carry full-stroke wb-status-ok and ZERO pulse dot");
+  assert(planDagActiveNode && planDagActiveNode.querySelector(".wb-node-rect").classList.contains("wb-status-wait") && planDagActiveNode.querySelector(".wb-live-pulse-dot") !== null && planDagActiveNode.querySelector(".wb-live-pulse-ring") !== null, "Plan T2 (in-progress) must carry full-stroke wb-status-wait AND live pulse dot + ring");
+  assert(planDagQueuedNode && planDagQueuedNode.querySelector(".wb-node-rect").classList.contains("wb-status-neutral") && planDagQueuedNode.querySelector(".wb-live-pulse-dot") === null, "Plan T3 (queued) must carry full-stroke wb-status-neutral and ZERO pulse dot");
+  const dagEdgeT1T2 = host.querySelector('[data-edge-id="dag-T1-to-T2"]');
+  const dagEdgeT2T3 = host.querySelector('[data-edge-id="dag-T2-to-T3"]');
+  assert(dagEdgeT1T2 && dagEdgeT1T2.classList.contains("is-live-flow") && dagEdgeT2T3 && dagEdgeT2T3.classList.contains("is-live-flow"), "Edges incident to in-progress task T2 must carry .is-live-flow");
+  assert(host.querySelector(".wb-progress-seg-ok") !== null && host.querySelector(".wb-progress-seg-wait") !== null, "Plan progress bar must render semantic .wb-progress-seg-ok and .wb-progress-seg-wait segments");
   assert(planDagQueuedNode && planDagQueuedNode.textContent.includes("Planned") && !planDagQueuedNode.textContent.includes("queued"), "Plan DAG queued node chip must render 'Planned' instead of raw 'queued' (Codex L1/F4)");
   const planRows = host.querySelectorAll(".wb-matrix-row");
   assert(planRows.length === 3, "Plan matrix must render all 3 tasks");
@@ -3389,8 +3421,11 @@ function assert(cond, msg) {
   const activeStatus = planRows[1].querySelector(".wb-status-inline");
   assert(activeStatus && activeStatus.classList.contains("wb-status-wait") && activeStatus.textContent.includes("◐") && activeStatus.textContent.includes("In progress"), "Plan 'in-progress' task must map to wb-status-wait with ◐ In progress (got: " + (activeStatus && activeStatus.textContent) + ")");
 
-  // Results page: Stale Isolation (Codex B1) + L2 not-run track + B5 ReviewVerdict brandIcon
+  // Results page: ZERO .wb-node-status-bar, Stale Isolation (Codex B1) + L2 not-run track + B5 ReviewVerdict brandIcon
   instV3.store.navigatePage("results");
+  assert(host.querySelectorAll(".wb-node-status-bar").length === 0, "Results SVG must emit ZERO .wb-node-status-bar left accent bars");
+  const livePipeRect = host.querySelector('[data-node-id="rn-live"]').querySelector(".wb-node-rect");
+  assert(livePipeRect && livePipeRect.classList.contains("wb-status-neutral"), "Results not-run pipeline node rect must carry wb-status-neutral");
   const notRunTrack = host.querySelector(".wb-svg-bar-track");
   assert(notRunTrack && notRunTrack.classList.contains("is-neutral") && notRunTrack.classList.contains("is-not-run"), "Not-run pipeline bar track must carry both .is-neutral and .is-not-run (Codex L2)");
   const outCluster = host.querySelector('[data-cluster-id="rs-out"]');

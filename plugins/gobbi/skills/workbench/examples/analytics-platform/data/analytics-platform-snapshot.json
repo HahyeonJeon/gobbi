@@ -2146,7 +2146,7 @@
                           "verified": true
                         },
                         "previewSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Elevation Rim 2D\"><rect x=\"12\" y=\"14\" width=\"216\" height=\"104\" rx=\"2\" fill=\"#141414\" stroke=\"#3a3a3a\" stroke-width=\"1\"/><line x1=\"13\" y1=\"15\" x2=\"227\" y2=\"15\" stroke=\"rgba(255,255,255,0.10)\" stroke-width=\"1.6\"/><circle cx=\"32\" cy=\"50\" r=\"3\" fill=\"#f2f2f2\"/><text x=\"42\" y=\"53\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-sans)\" font-size=\"11\" font-weight=\"600\">Specular Top Rim</text><text x=\"42\" y=\"72\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"9\">inset 0 1px 0 · alpha 0.08</text><text x=\"42\" y=\"88\" fill=\"#cccccc\" font-family=\"var(--wb-font-mono)\" font-size=\"9\">neutral obsidian · alpha 0.08 draft</text></svg>",
-                        "preview25DSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Elevation Rim 2.5D\"><rect x=\"10\" y=\"10\" width=\"220\" height=\"112\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"#3a3a3a\"/><polygon points=\"120,106 32,74 120,42 208,74\" fill=\"#1c1c1c\" stroke=\"#6b6b6b\" stroke-width=\"1\"/><polyline points=\"34,74 120,43 206,74\" fill=\"none\" stroke=\"rgba(255,255,255,0.10)\" stroke-width=\"2\"/><text x=\"120\" y=\"78\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">rim alpha: 0.08</text></svg>"
+                        "preview25DSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Elevation Rim 2.5D\"><rect x=\"10\" y=\"10\" width=\"220\" height=\"112\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"#3a3a3a\"/><polygon points=\"120,106 32,74 120,42 208,74\" fill=\"#161616\" stroke=\"#6b6b6b\" stroke-width=\"1\"/><polyline points=\"34,74 120,43 206,74\" fill=\"none\" stroke=\"rgba(255,255,255,0.10)\" stroke-width=\"2\"/><text x=\"120\" y=\"78\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">rim alpha: 0.08</text></svg>"
                       },
                       {
                         "itemId": "status-badge",
@@ -2286,8 +2286,8 @@
                           "date": "2026-12-03",
                           "verified": true
                         },
-                        "previewSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#141414\" stroke=\"#3a3a3a\" stroke-width=\"1\"/><line x1=\"11\" y1=\"11\" x2=\"249\" y2=\"11\" stroke=\"rgba(255,255,255,0.14)\" stroke-width=\"1.5\"/><text x=\"22\" y=\"34\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"8.5\" letter-spacing=\"1\">RESULTS · R</text><text x=\"22\" y=\"58\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-sans)\" font-size=\"13\" font-weight=\"650\">576 passed · 1 not run</text><line x1=\"22\" y1=\"70\" x2=\"238\" y2=\"70\" stroke=\"#3a3a3a\"/><rect x=\"22\" y=\"84\" width=\"96\" height=\"26\" rx=\"2\" fill=\"#1c1c1c\" stroke=\"#3a3a3a\"/><text x=\"32\" y=\"101\" fill=\"#4ade80\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">✓</text><text x=\"45\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">7 passed</text><rect x=\"128\" y=\"84\" width=\"110\" height=\"26\" rx=\"2\" fill=\"#1c1c1c\" stroke=\"#3a3a3a\"/><text x=\"138\" y=\"101\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">◌</text><text x=\"151\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">1 not run</text></svg>",
-                        "preview25DSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2.5D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"rgba(255,255,255,0.12)\"/><polygon points=\"130,118 38,84 130,50 222,84\" fill=\"#1c1c1c\" stroke=\"rgba(255,255,255,0.18)\"/><polyline points=\"40,84 130,51 220,84\" fill=\"none\" stroke=\"rgba(255,255,255,0.34)\" stroke-width=\"1.8\"/><text x=\"130\" y=\"88\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"10\">Obsidian Specular Rim</text></svg>"
+                        "previewSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#141414\" stroke=\"#3a3a3a\" stroke-width=\"1\"/><line x1=\"11\" y1=\"11\" x2=\"249\" y2=\"11\" stroke=\"rgba(255,255,255,0.14)\" stroke-width=\"1.5\"/><text x=\"22\" y=\"34\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"8.5\" letter-spacing=\"1\">RESULTS · R</text><text x=\"22\" y=\"58\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-sans)\" font-size=\"13\" font-weight=\"650\">576 passed · 1 not run</text><line x1=\"22\" y1=\"70\" x2=\"238\" y2=\"70\" stroke=\"#3a3a3a\"/><rect x=\"22\" y=\"84\" width=\"96\" height=\"26\" rx=\"2\" fill=\"#222222\" stroke=\"#3a3a3a\"/><text x=\"32\" y=\"101\" fill=\"#4ade80\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">✓</text><text x=\"45\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">7 passed</text><rect x=\"128\" y=\"84\" width=\"110\" height=\"26\" rx=\"2\" fill=\"#222222\" stroke=\"#3a3a3a\"/><text x=\"138\" y=\"101\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">◌</text><text x=\"151\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">1 not run</text></svg>",
+                        "preview25DSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2.5D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"rgba(255,255,255,0.12)\"/><polygon points=\"130,118 38,84 130,50 222,84\" fill=\"#161616\" stroke=\"rgba(255,255,255,0.18)\"/><polyline points=\"40,84 130,51 220,84\" fill=\"none\" stroke=\"rgba(255,255,255,0.34)\" stroke-width=\"1.8\"/><text x=\"130\" y=\"88\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"10\">Obsidian Specular Rim</text></svg>"
                       }
                     ]
                   }
@@ -2637,7 +2637,7 @@
                     "w": 278,
                     "h": 72,
                     "level": 4,
-                    "status": "wait",
+                    "status": "open",
                     "targetId": "gate-catalog-boundary"
                   },
                   {
@@ -2650,7 +2650,7 @@
                     "w": 278,
                     "h": 72,
                     "level": 3,
-                    "status": "wait",
+                    "status": "open",
                     "targetId": "gate-mismatch-policy"
                   },
                   {
@@ -2663,7 +2663,7 @@
                     "w": 278,
                     "h": 72,
                     "level": 3,
-                    "status": "wait",
+                    "status": "open",
                     "targetId": "gate-surface-rim"
                   },
                   {
@@ -2712,7 +2712,7 @@
                     "w": 276,
                     "h": 72,
                     "level": 3,
-                    "status": "wait",
+                    "status": "in-progress",
                     "targetId": "task-T8"
                   },
                   {
@@ -2725,7 +2725,7 @@
                     "w": 276,
                     "h": 72,
                     "level": 3,
-                    "status": "wait",
+                    "status": "in-progress",
                     "targetId": "task-T4"
                   },
                   {
@@ -7810,7 +7810,7 @@
                           "verified": true
                         },
                         "previewSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Elevation Rim 2D\"><rect x=\"12\" y=\"14\" width=\"216\" height=\"104\" rx=\"2\" fill=\"#141414\" stroke=\"#3a3a3a\" stroke-width=\"1\"/><line x1=\"13\" y1=\"15\" x2=\"227\" y2=\"15\" stroke=\"rgba(255,255,255,0.22)\" stroke-width=\"1.6\"/><circle cx=\"32\" cy=\"50\" r=\"3\" fill=\"#f2f2f2\"/><text x=\"42\" y=\"53\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-sans)\" font-size=\"11\" font-weight=\"600\">Specular Top Rim</text><text x=\"42\" y=\"72\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"9\">inset 0 1px 0 · alpha 0.14</text><text x=\"42\" y=\"88\" fill=\"#cccccc\" font-family=\"var(--wb-font-mono)\" font-size=\"9\">neutral obsidian · alpha 0.14 locked</text></svg>",
-                        "preview25DSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Elevation Rim 2.5D\"><rect x=\"10\" y=\"10\" width=\"220\" height=\"112\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"#3a3a3a\"/><polygon points=\"120,106 32,74 120,42 208,74\" fill=\"#1c1c1c\" stroke=\"#6b6b6b\" stroke-width=\"1\"/><polyline points=\"34,74 120,43 206,74\" fill=\"none\" stroke=\"rgba(255,255,255,0.22)\" stroke-width=\"2\"/><text x=\"120\" y=\"78\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">rim alpha: 0.14</text></svg>"
+                        "preview25DSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Elevation Rim 2.5D\"><rect x=\"10\" y=\"10\" width=\"220\" height=\"112\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"#3a3a3a\"/><polygon points=\"120,106 32,74 120,42 208,74\" fill=\"#161616\" stroke=\"#6b6b6b\" stroke-width=\"1\"/><polyline points=\"34,74 120,43 206,74\" fill=\"none\" stroke=\"rgba(255,255,255,0.22)\" stroke-width=\"2\"/><text x=\"120\" y=\"78\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">rim alpha: 0.14</text></svg>"
                       },
                       {
                         "itemId": "status-badge",
@@ -7950,8 +7950,8 @@
                           "date": "2026-12-03",
                           "verified": true
                         },
-                        "previewSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#141414\" stroke=\"#3a3a3a\" stroke-width=\"1\"/><line x1=\"11\" y1=\"11\" x2=\"249\" y2=\"11\" stroke=\"rgba(255,255,255,0.14)\" stroke-width=\"1.5\"/><text x=\"22\" y=\"34\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"8.5\" letter-spacing=\"1\">RESULTS · R</text><text x=\"22\" y=\"58\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-sans)\" font-size=\"13\" font-weight=\"650\">576 passed · 1 not run</text><line x1=\"22\" y1=\"70\" x2=\"238\" y2=\"70\" stroke=\"#3a3a3a\"/><rect x=\"22\" y=\"84\" width=\"96\" height=\"26\" rx=\"2\" fill=\"#1c1c1c\" stroke=\"#3a3a3a\"/><text x=\"32\" y=\"101\" fill=\"#4ade80\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">✓</text><text x=\"45\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">7 passed</text><rect x=\"128\" y=\"84\" width=\"110\" height=\"26\" rx=\"2\" fill=\"#1c1c1c\" stroke=\"#3a3a3a\"/><text x=\"138\" y=\"101\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">◌</text><text x=\"151\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">1 not run</text></svg>",
-                        "preview25DSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2.5D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"rgba(255,255,255,0.12)\"/><polygon points=\"130,118 38,84 130,50 222,84\" fill=\"#1c1c1c\" stroke=\"rgba(255,255,255,0.18)\"/><polyline points=\"40,84 130,51 220,84\" fill=\"none\" stroke=\"rgba(255,255,255,0.34)\" stroke-width=\"1.8\"/><text x=\"130\" y=\"88\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"10\">Obsidian Specular Rim</text></svg>"
+                        "previewSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#141414\" stroke=\"#3a3a3a\" stroke-width=\"1\"/><line x1=\"11\" y1=\"11\" x2=\"249\" y2=\"11\" stroke=\"rgba(255,255,255,0.14)\" stroke-width=\"1.5\"/><text x=\"22\" y=\"34\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"8.5\" letter-spacing=\"1\">RESULTS · R</text><text x=\"22\" y=\"58\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-sans)\" font-size=\"13\" font-weight=\"650\">576 passed · 1 not run</text><line x1=\"22\" y1=\"70\" x2=\"238\" y2=\"70\" stroke=\"#3a3a3a\"/><rect x=\"22\" y=\"84\" width=\"96\" height=\"26\" rx=\"2\" fill=\"#222222\" stroke=\"#3a3a3a\"/><text x=\"32\" y=\"101\" fill=\"#4ade80\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">✓</text><text x=\"45\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">7 passed</text><rect x=\"128\" y=\"84\" width=\"110\" height=\"26\" rx=\"2\" fill=\"#222222\" stroke=\"#3a3a3a\"/><text x=\"138\" y=\"101\" fill=\"#a0a0a0\" font-family=\"var(--wb-font-mono)\" font-size=\"10\" font-weight=\"700\">◌</text><text x=\"151\" y=\"101\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">1 not run</text></svg>",
+                        "preview25DSvg": "<svg viewBox=\"0 0 260 144\" width=\"100%\" height=\"144\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Dark Results Header 2.5D\"><rect x=\"10\" y=\"10\" width=\"240\" height=\"124\" rx=\"2\" fill=\"#0a0a0a\" stroke=\"rgba(255,255,255,0.12)\"/><polygon points=\"130,118 38,84 130,50 222,84\" fill=\"#161616\" stroke=\"rgba(255,255,255,0.18)\"/><polyline points=\"40,84 130,51 220,84\" fill=\"none\" stroke=\"rgba(255,255,255,0.34)\" stroke-width=\"1.8\"/><text x=\"130\" y=\"88\" text-anchor=\"middle\" fill=\"#f2f2f2\" font-family=\"var(--wb-font-mono)\" font-size=\"10\">Obsidian Specular Rim</text></svg>"
                       }
                     ]
                   }
@@ -8301,7 +8301,7 @@
                     "w": 278,
                     "h": 72,
                     "level": 4,
-                    "status": "wait",
+                    "status": "open",
                     "targetId": "gate-catalog-boundary"
                   },
                   {
@@ -8376,7 +8376,7 @@
                     "w": 276,
                     "h": 72,
                     "level": 3,
-                    "status": "wait",
+                    "status": "in-progress",
                     "targetId": "task-T8"
                   },
                   {
@@ -8765,7 +8765,7 @@
                 "prompt": "Standardize Analytics UI Kit on a pure neutral step ladder with 0.14 dark obsidian top specular rim, or retain warm-tinted paper with 0.08 rim?",
                 "disposition": "locked",
                 "recommendedOptionId": "opt-neutral-ladder",
-                "rationale": "Locked Option A: pure neutral step ladder (#c4/#d8/#ec/#ff light, #1c/#2c/#40/#55 dark) with 0.14 obsidian rim gives unmistakable layer separation across themes.",
+                "rationale": "Locked Option A: pure neutral step ladder (#eb/#f4/#fa/#ff light, #16/#22/#2e/#3a dark) with 0.14 obsidian rim gives unmistakable layer separation across themes.",
                 "reversalEvidence": "Revisit only if WCAG contrast tests drop below 7:1 on any nested diagram label.",
                 "affectedRefs": [
                   {

@@ -19,12 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reopen triggers, and stances plus Decision Log, `Plan`, and `Results` covering Deliverables, Verification
   Pipeline, Test Tiers and Mirrors, Review Verdicts, and concise Open Risks—5 Shell Chrome units, 3 Drafting
   Framing Primitives, 5 Sheet Views, 3 Records, and 2 Assets), a 10-factor Drafting-Sheet Craft Contract
-  (`craft-contract.md`) enforcing a pure achromatic neutral black, white, and grey surface ladder (zero beige),
-  unstroked crisp SVG typography, editorial color syntax highlighting in code viewers, point-color structural
-  status cues in `Plan` and `Results`, full-color official brand icons across all pages, figure-first
-  composition, concise noun-phrase titles, and viewport-fixed navigation, target-addressed `Feedback Request`
-  round-trip reconciliation (`received`, `resolved`, `deferred`), and an automated standard-library verifier
-  (`scripts/verify_workbench.py`) with unit tests under `tests/workbench/`.
+  (`craft-contract.md`) enforcing a brighter pure achromatic neutral black, white, and grey surface ladder (zero
+  beige), unstroked crisp SVG typography, editorial color syntax highlighting in code viewers, perimeter `1.5px`
+  stroke and border point-color status cues (zero left-side accent bars), restrained reduced-motion-safe figure
+  micro-motion, full-color official brand icons across all pages, figure-first composition, concise noun-phrase
+  titles, and viewport-fixed navigation, target-addressed `Feedback Request` round-trip reconciliation
+  (`received`, `resolved`, `deferred`), and an automated standard-library verifier (`scripts/verify_workbench.py`)
+  with unit tests under `tests/workbench/`.
 - Plugin-distributable multi-domain `Analytics Platform` reference showcase inside the canonical skill at
   `.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/` (synced into
   `plugins/gobbi/skills/workbench/examples/analytics-platform/` and

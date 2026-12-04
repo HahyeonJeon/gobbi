@@ -343,12 +343,12 @@ rationale, criterion matrices, reopen triggers, and stances plus a Decision Log,
 structural status cues and official brand icons, and `Results` consolidating Deliverables, Verification Pipeline,
 Test Tiers and Mirrors, Review Verdicts, and concise Open Risks), 5 Shell Chrome units, 3 Drafting Framing
 Primitives (`Title Block`, `Sheet`, `Summary Strip`), 5 Sheet Views (`Diagram`, `Decision`, `Comparison`,
-`Specimen Sheet`, `Register`), 3 Records, and 2 Assets. A 10-factor Drafting-Sheet Craft Contract enforces a pure
-achromatic neutral black, white, and grey surface ladder (zero beige), unstroked crisp SVG typography, editorial
-color syntax highlighting in code viewers, point-color structural status cues in `Plan` and `Results`, full-color
-official brand icons across all pages, figure-first composition, concise noun-phrase page and sheet titles,
-viewport-fixed desktop and narrow navigation, build-validated `24x24` SVG sprites, and explicit provenance and
-execution states. Target-addressed `Feedback Request` drafts bind to stable `targetId` anchors, route direction
+`Specimen Sheet`, `Register`), 3 Records, and 2 Assets. A 10-factor Drafting-Sheet Craft Contract enforces a
+brighter pure achromatic neutral black, white, and grey surface ladder (zero beige), unstroked crisp SVG
+typography, editorial color syntax highlighting in code viewers, perimeter `1.5px` stroke and border point-color
+status cues (zero left-side accent bars), restrained reduced-motion-safe figure micro-motion, full-color official
+brand icons across all pages, figure-first composition, concise noun-phrase page and sheet titles, viewport-fixed
+desktop and narrow navigation, build-validated `24x24` SVG sprites, and explicit provenance and execution states. Target-addressed `Feedback Request` drafts bind to stable `targetId` anchors, route direction
 choices to Discussion and edits to their owning domain workflows, and reconcile each returned `commentId` as
 `received`, `resolved`, or `deferred` in the next revision.
 

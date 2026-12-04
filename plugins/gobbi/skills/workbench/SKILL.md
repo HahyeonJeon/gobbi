@@ -110,10 +110,10 @@ navigation and target inspection.
 - Embed the validated snapshot payload in `<script id="wb-snapshot-data" type="application/json">` and set root
   state attributes (`data-theme`, `data-rail-collapsed`, `data-inspector-open`, `data-feedback-open`, `data-rev`)
   as defined in [Workbench Schema](schema.md).
-- Enforce all ten factors in [Workbench Craft Contract](craft-contract.md), including the neutral black/white/grey
-  surface ladder, four disciplined color scopes, unstroked SVG typography, optional one-sentence `.wb-cap`
-  captions, filleted `5px` quadratic orthogonal SVG routing, opt-in playback, and paired
-  [Asset Licenses](assets/LICENSES.md) provenance.
+- Enforce all ten factors in [Workbench Craft Contract](craft-contract.md), including the brighter pure neutral
+  black/white/grey surface ladder, four disciplined color scopes with perimeter `1.5px` `stroke`/`border` status
+  cues (zero left-side bars), unstroked SVG typography, restrained reduced-motion-safe figure micro-motion,
+  filleted `5px` quadratic orthogonal routing, and paired [Asset Licenses](assets/LICENSES.md) provenance.
 
 #### 2.2 Verify structure, assets, and viewports
 
@@ -167,14 +167,14 @@ units, three Drafting Framing Primitives, five Sheet Views, three Records, and t
 | **Overview** (`overview`) | `Title Block`, `Summary Strip`, `Sheet Index` readiness map, `r1 -> r2` delta `Diagram` | `Title Block`, `Summary Strip`, section readiness `Sheet Index`, amendment delta `Diagram` | `Title Block`, `Summary Strip`, component readiness `Sheet Index`, visual diff delta `Diagram` |
 | **Design** (`design-*`) | Current architecture or operations `Diagram`, ontology table, source `Comparison`, `decisionRefs` chips | Information architecture `Diagram`, prose `Comparison`, ontology table, `decisionRefs` chips | Three-tier `Specimen Sheet`, multi-runtime variants with `Provenance`, live `Comparison`, `decisionRefs` chips |
 | **Discussion** (`discussion`) | `C1 Decision Map`, open then locked architecture `Decision` sheets (`criteriaMatrix`, `affectedRefs`), `Decision Log` | `C1 Decision Map`, open then locked wording or structure `Decision` sheets, `Decision Log` | `C1 Decision Map`, open then locked visual direction `Decision` sheets, `Decision Log` |
-| **Plan** (`plan`) | Acyclic milestone dependency `Diagram` with point-color status stripes, keyboard delivery matrix, receipts | Coverage matrix, milestone dependency `Diagram`, planned vs. completed batch status | Component stage matrix (reference, concept, native build, in-content), dependency `Diagram` |
+| **Plan** (`plan`) | Acyclic milestone dependency `Diagram` with perimeter point-color status borders, keyboard delivery matrix, receipts | Coverage matrix, milestone dependency `Diagram`, planned vs. completed batch status | Component stage matrix (reference, concept, native build, in-content), dependency `Diagram` |
 | **Results** (`results`) | `Summary Strip`, deliverables `Register`, coverage pipeline `Diagram`, test tiers, mirrors, Coding verdicts, open risks | `Summary Strip`, delivered docs `Register`, before/after prose `Comparison`, checks, Authoring verdicts, open risks | `Summary Strip`, delivered assets `Register`, light/dark render `Comparison`, asset checks, Design verdicts, open risks |
 
 ## References
 
 | Name | Description |
 |---|---|
-| [Workbench Craft Contract](craft-contract.md) | Ten-factor drafting-sheet visual craft standard, pure neutral black/white/grey surface ladder, four disciplined color scopes, unstroked SVG typography, concise title rules, and fixed-navigation geometry. |
+| [Workbench Craft Contract](craft-contract.md) | Ten-factor drafting-sheet visual craft standard, brighter pure neutral black/white/grey surface ladder, four disciplined color scopes with perimeter `stroke`/`border` status cues, restrained figure micro-motion, unstroked SVG typography, concise title rules, and fixed-navigation geometry. |
 | [Workbench Schema](schema.md) | Normalized 24-unit six-field Ontology for System, Pages (`overview`, `design`, `discussion`, `plan`, `results`), Shell Chrome, Drafting Primitives, Sheet Views, Records, and Assets, plus snapshot JSON, `Target`, and `Feedback Request` contracts. |
 | [Analytics Platform Example](examples/analytics-platform/README.md) | In-skill plugin-distributable reference snapshot linking canonical `../../assets/workbench.css` and `../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono` fallbacks (zero font binaries inside the plugin), whereas generated session snapshots copy CSS and JavaScript locally and optionally add `fonts.css`. |
 | [Style System](assets/workbench.css) | Zero-dependency drafting-sheet stylesheet implementing the pure neutral black/white/grey surface ladder, four disciplined color scopes, depth stack, system font fallbacks, and fixed navigation geometry. |
