@@ -2727,6 +2727,14 @@ a.wb-strip-cell:hover,
   line-height: 1.3;
 }
 
+.wb-provenance.is-unverified {
+  border: none;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: var(--wb-ink-muted);
+}
+
 .wb-provenance-sep {
   color: var(--wb-rule);
 }
@@ -3084,6 +3092,31 @@ a.wb-strip-cell:hover,
 }
 
 :root[data-theme="dark"] .wb-ground-checker {
+  --wb-paper: #141414;
+  --wb-band: #1b1b1b;
+  --wb-ink: #f2f2f2;
+  --wb-ink-secondary: #cccccc;
+  --wb-mid: #a0a0a0;
+  --wb-rule: #383838;
+  --wb-rule-ink: #dcdcdc;
+  --wb-el-1: #161616;
+  --wb-el-2: #222222;
+  --wb-el-3: #2e2e2e;
+  --wb-el-4: #3a3a3a;
+  --wb-el-well: #1f1f1f;
+  --wb-eg-1: #6b6b6b;
+  --wb-eg-2: #888888;
+  --wb-eg-3: #a8a8a8;
+  --wb-eg-4: #e0e0e0;
+  --wb-eg-well: #787878;
+  --wb-ok: #4ade80;
+  --wb-ok-text: #4ade80;
+  --wb-wait: #fbbf24;
+  --wb-wait-text: #fbbf24;
+  --wb-stop: #f87171;
+  --wb-stop-text: #f87171;
+  --wb-neutral: #a3a3a3;
+  --wb-neutral-text: #b5b5b5;
   background-color: #1c1c1c;
   background-image:
     linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
@@ -3095,6 +3128,31 @@ a.wb-strip-cell:hover,
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .wb-ground-checker {
+    --wb-paper: #141414;
+    --wb-band: #1b1b1b;
+    --wb-ink: #f2f2f2;
+    --wb-ink-secondary: #cccccc;
+    --wb-mid: #a0a0a0;
+    --wb-rule: #383838;
+    --wb-rule-ink: #dcdcdc;
+    --wb-el-1: #161616;
+    --wb-el-2: #222222;
+    --wb-el-3: #2e2e2e;
+    --wb-el-4: #3a3a3a;
+    --wb-el-well: #1f1f1f;
+    --wb-eg-1: #6b6b6b;
+    --wb-eg-2: #888888;
+    --wb-eg-3: #a8a8a8;
+    --wb-eg-4: #e0e0e0;
+    --wb-eg-well: #787878;
+    --wb-ok: #4ade80;
+    --wb-ok-text: #4ade80;
+    --wb-wait: #fbbf24;
+    --wb-wait-text: #fbbf24;
+    --wb-stop: #f87171;
+    --wb-stop-text: #f87171;
+    --wb-neutral: #a3a3a3;
+    --wb-neutral-text: #b5b5b5;
     background-color: #1c1c1c;
     background-image:
       linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
@@ -4425,12 +4483,20 @@ path.wb-el-x {
   }
 }
 
+.wb-parity-split.is-single-pane {
+  grid-template-columns: 1fr;
+}
+
 .wb-parity-visual,
 .wb-parity-code-slot {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+
+.wb-parity-code-slot[hidden] {
+  display: none;
 }
 
 .wb-parity-preview-box {
@@ -5499,6 +5565,7 @@ tr.wb-ontology-row {
   white-space: nowrap;
 }
 
+.wb-tb-toc,
 .wb-sheet-head > .wb-toc {
   max-width: none;
   display: flex;
@@ -5508,6 +5575,15 @@ tr.wb-ontology-row {
   padding: 9px 16px;
   border-bottom: 1px solid var(--wb-rule);
   background: var(--wb-paper);
+}
+
+/* On desktop (>= 768px), the always-fixed left rail already expands active page sections */
+@media (min-width: 768px) {
+  .wb-tb-toc,
+  .wb-sheet-head > .wb-toc,
+  .wb-toc {
+    display: none;
+  }
 }
 
 .wb-toc-label {
@@ -6867,6 +6943,231 @@ table.wb-decision-criteria-table {
   white-space: nowrap;
 }
 
+/* ---- 12e. Request 5 Minimalist Polish: Collapsible Decided Options, Quiet Meta & Plan Focus ---- */
+
+/* Collapsible Decided Options Disclosure (<details class="wb-decision-details">) */
+.wb-decision-details {
+  border-top: 1px solid var(--wb-rule);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+.wb-decision-details > summary,
+.wb-decision-details-summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 2px;
+  font-family: var(--wb-font-mono);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.3;
+  color: var(--wb-mid);
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-decision-details > summary::-webkit-details-marker,
+.wb-decision-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.wb-decision-details > summary::before,
+.wb-decision-details-summary::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-1px) rotate(-45deg);
+  transition: transform var(--wb-dur-fast) var(--wb-ease-out);
+  flex: none;
+}
+
+.wb-decision-details[open] > summary::before,
+.wb-decision-details[open] > .wb-decision-details-summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.wb-decision-details > summary:hover,
+.wb-decision-details-summary:hover,
+.wb-decision-details[open] > summary,
+.wb-decision-details[open] > .wb-decision-details-summary {
+  color: var(--wb-ink);
+}
+
+.wb-decision-details > summary:focus-visible,
+.wb-decision-details-summary:focus-visible {
+  outline: 2px solid var(--wb-ink);
+  outline-offset: 2px;
+}
+
+.wb-decision-details[open] > summary,
+.wb-decision-details[open] > .wb-decision-details-summary {
+  margin-bottom: 12px;
+}
+
+.wb-decision-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: wb-fade-in var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+/* Quiet Inline Row Metadata, Agent Attribution & Unverified Provenance */
+.wb-row-meta {
+  display: inline;
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--wb-mid);
+  font-variant-numeric: tabular-nums;
+  margin-left: 8px;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+.wb-agent-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wb-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--wb-mid);
+  font-variant-ligatures: none;
+  white-space: nowrap;
+}
+
+.wb-provenance-muted {
+  font-family: var(--wb-font-mono);
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--wb-ink-faint);
+  font-variant-ligatures: none;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+/* Quiet Inline Text/Underline Filter Controls for variant: "reviews" (no bordered chip chrome) */
+.wb-review-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid transparent;
+  border-radius: 0;
+  padding: 2px 4px;
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-text-xs);
+  font-weight: 500;
+  line-height: 1.3;
+  font-variant-ligatures: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--wb-ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--wb-dur-fast) var(--wb-ease-out),
+    border-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-review-filter-btn:hover {
+  color: var(--wb-ink);
+}
+
+.wb-review-filter-btn.is-active,
+.wb-review-filter-btn[aria-pressed="true"] {
+  color: var(--wb-ink);
+  border-bottom-color: var(--wb-ink);
+  font-weight: 600;
+}
+
+.wb-review-filter-btn:focus-visible {
+  outline: 2px solid var(--wb-ink);
+  outline-offset: 2px;
+}
+
+/* Clean Minimal Small Tables (no search/filter toolbar chrome) */
+.wb-table-wrap.is-compact,
+.wb-table-scroll.is-compact {
+  border: 1px solid var(--wb-rule);
+  border-radius: 0;
+  background: var(--wb-paper);
+  margin-top: 0;
+}
+
+.wb-table-wrap.is-compact > .wb-facet-bar,
+.wb-table-scroll.is-compact > .wb-facet-bar {
+  display: none;
+}
+
+.wb-table-wrap.is-compact .wb-ledger-table tbody td,
+.wb-table-scroll.is-compact .wb-data-table td {
+  padding: 9px 12px;
+}
+
+/* 3-Line SVG Task DAG Node Agent Sublabel (Line 3) */
+.wb-node-agent-label {
+  font-family: var(--wb-font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  fill: var(--wb-mid);
+  stroke: none;
+  stroke-width: 0;
+  font-variant-ligatures: none;
+}
+
+/* Single-Line Plan Focus Bar Above Plan DAG */
+.wb-plan-focus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--wb-rule);
+  border-radius: 0;
+  background: var(--wb-band);
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--wb-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-plan-focus-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--wb-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wb-ink);
+}
+
+.wb-plan-focus-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--wb-ink-secondary);
+  min-width: 0;
+}
+
+.wb-plan-focus-label {
+  font-family: var(--wb-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--wb-mid);
+}
+
 /* ---- 13. Keyframes & Reduced Motion Degradation ---- */
 @keyframes wb-flow {
   from {
@@ -6950,12 +7251,15 @@ table.wb-decision-criteria-table {
 
   .wb-live-pulse-ring,
   .wb-svg-bar-fill,
+  .wb-decision-details-body,
   .wb-packet {
     animation: none !important;
   }
 
   .wb-node-rect,
-  .wb-diagram-node .wb-node-rect {
+  .wb-diagram-node .wb-node-rect,
+  .wb-decision-details > summary::before,
+  .wb-decision-details-summary::before {
     transition: none !important;
   }
 }

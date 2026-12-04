@@ -74,6 +74,8 @@ function pageIconName(page: PageData): string {
   switch (page.kind) {
     case "overview":
       return "overview";
+    case "topic":
+      return "layers";
     case "design":
       return "layers";
     case "discussion":
@@ -315,22 +317,44 @@ export function mountWorkbench(
 
     const kindRank = (p: PageData): number => {
       if (p.kind === "overview") return 0;
-      if (p.kind === "design" || p.group === "Design") return 1;
-      if (p.kind === "discussion") return 2;
-      if (p.kind === "plan") return 3;
-      if (p.kind === "results") return 4;
-      if (p.kind === "verification") return 5;
-      return 6;
+      if (p.kind === "topic") return 1;
+      if (p.kind === "design" || p.group === "Design") return 2;
+      if (p.kind === "discussion") return 3;
+      if (p.kind === "plan") return 4;
+      if (p.kind === "results") return 5;
+      if (p.kind === "verification") return 6;
+      return 7;
     };
     const orderedPages = rev.pages
       .map((p, idx) => ({ p, idx, rank: kindRank(p) }))
       .sort((a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.idx - b.idx))
       .map((item) => item.p);
 
-    const designPages = orderedPages.filter((p) => p.kind === "design" || p.group === "Design");
+    const topicGroups = new Map<string, PageData[]>();
+    for (const p of orderedPages) {
+      if (p.topicTitle && p.topicTitle.trim()) {
+        const key = p.topicTitle.trim();
+        const grp = topicGroups.get(key) ?? [];
+        grp.push(p);
+        topicGroups.set(key, grp);
+      }
+    }
+    const topicGroupedPageIds = new Set<string>();
+    for (const grp of topicGroups.values()) {
+      if (grp.length > 1) {
+        for (const tp of grp) topicGroupedPageIds.add(tp.pageId);
+      }
+    }
+    const designPages = orderedPages.filter(
+      (p) => !topicGroupedPageIds.has(p.pageId) && (p.kind === "design" || p.group === "Design")
+    );
     const renderedDesignGroup = { done: false };
+    const renderedTopicGroups = new Set<string>();
+    const emittedPageIds = new Set<string>();
 
     const appendPageItem = (page: PageData, isSubItem = false): void => {
+      if (emittedPageIds.has(page.pageId)) return;
+      emittedPageIds.add(page.pageId);
       const isActive = page.pageId === activePage.pageId;
       const itemWrap = el("div", `wb-rail-item-wrap${isSubItem ? " is-subitem" : ""}`);
       const btn = el("button", `wb-rail-item${isActive ? " is-active" : ""}`);
@@ -390,6 +414,17 @@ export function mountWorkbench(
     };
 
     for (const page of orderedPages) {
+      const topicKey = page.topicTitle?.trim();
+      if (topicKey && (topicGroups.get(topicKey)?.length ?? 0) > 1) {
+        if (!renderedTopicGroups.has(topicKey)) {
+          renderedTopicGroups.add(topicKey);
+          list.appendChild(el("div", "wb-rail-group-label", topicKey));
+          for (const tp of topicGroups.get(topicKey) ?? []) {
+            appendPageItem(tp, true);
+          }
+        }
+        continue;
+      }
       if ((page.kind === "design" || page.group === "Design") && designPages.length > 1) {
         if (!renderedDesignGroup.done) {
           renderedDesignGroup.done = true;
@@ -405,12 +440,6 @@ export function mountWorkbench(
     }
 
     rail.appendChild(list);
-
-    const railFoot = el("div", "wb-rail-footer");
-    railFoot.appendChild(
-      el("span", "wb-rail-meta", `${Object.keys(rev.targets).length} addressable targets`)
-    );
-    rail.appendChild(railFoot);
   };
 
   const updateScrollSpyHighlight = (): void => {
@@ -427,6 +456,16 @@ export function mountWorkbench(
     stage.querySelectorAll<HTMLElement>("[data-wb-target]").forEach((node) => {
       const match = Boolean(selectedId && node.getAttribute("data-wb-target") === selectedId);
       node.classList.toggle("is-selected", match);
+      if (match) {
+        let cur: Node | null = node.parentNode;
+        while (cur && cur !== stage) {
+          const maybeDetails = cur as Partial<HTMLDetailsElement>;
+          if (maybeDetails.tagName?.toUpperCase() === "DETAILS") {
+            maybeDetails.open = true;
+          }
+          cur = cur.parentNode;
+        }
+      }
     });
     for (const h of stageHandles) {
       h.setSelectedTarget(selectedId);
@@ -700,10 +739,14 @@ export function mountWorkbench(
         secWrap.appendChild(renderSummaryStrip(sec.summaryStrip, rev, store, pageFilterBus));
       }
 
+      const sheetHasHeaderTitle = Boolean(sec.title && sec.title.trim().length > 0);
+      const sheetHasInspect = Boolean(sec.targetId);
       const sheetBody = el("div", "wb-sheet-body");
       switch (sec.kind) {
         case "overview-summary":
-          sheetBody.appendChild(renderOverviewSummary(rev, store));
+          sheetBody.appendChild(
+            renderOverviewSummary(rev, store, { sectionTitle: sec.title })
+          );
           break;
         case "sheet-index":
           sheetBody.appendChild(renderSheetIndex(sec.index, sec.groups, rev, store));
@@ -712,6 +755,7 @@ export function mountWorkbench(
           const effectiveDiagram = sanitizeDiagramForStaleVerification(sec.diagram, page, rev);
           const handle = createInteractiveFigureStage(effectiveDiagram, {
             selectedTargetId: state.selectedTargetId,
+            hideTitle: sheetHasHeaderTitle,
             onSelectTarget: (tid) => {
               rememberFocus();
               store.selectTarget(tid);
@@ -722,13 +766,22 @@ export function mountWorkbench(
           break;
         }
         case "decision-gate":
-          sheetBody.appendChild(renderDecisionGateCard(sec.gate, store));
+          sheetBody.appendChild(
+            renderDecisionGateCard(sec.gate, store, { hasSheetInspect: sheetHasInspect })
+          );
           break;
         case "parity":
-          sheetBody.appendChild(renderSpecCodeParityPanel(sec.parity, store));
+          sheetBody.appendChild(
+            renderSpecCodeParityPanel(sec.parity, store, {
+              hideTitle: sheetHasHeaderTitle,
+              hasSheetInspect: sheetHasInspect,
+            })
+          );
           break;
         case "specimen-grid":
-          sheetBody.appendChild(renderAssetSpecimenGrid(sec.grid, store));
+          sheetBody.appendChild(
+            renderAssetSpecimenGrid(sec.grid, store, { hideTitle: sheetHasHeaderTitle })
+          );
           break;
         case "task-graph": {
           const handle = renderTaskCoverageGraph(sec.graph, page, store, sec.title);
@@ -738,7 +791,9 @@ export function mountWorkbench(
         }
         case "ledger":
           sheetBody.appendChild(
-            renderEvidenceLedgerTable(sec.ledger, rev, store, pageFilterBus, sec.id)
+            renderEvidenceLedgerTable(sec.ledger, rev, store, pageFilterBus, sec.id, {
+              hideTitle: sheetHasHeaderTitle,
+            })
           );
           break;
         case "ontology-table":
@@ -805,11 +860,11 @@ export function mountWorkbench(
     msg.appendChild(el("strong", "", `Target "${missingId}" not found in ${store.getState().activeRevId}. `));
     msg.appendChild(
       document.createTextNode(
-        "It may have been renamed or removed across revisions. Check Reconciled Dispositions for preserved comments."
+        "It may have been renamed or removed across revisions. Check Feedback history for preserved comments."
       )
     );
     const acts = el("div", "wb-missing-target-actions");
-    const openDispBtn = el("button", "wb-btn wb-btn-primary", "Open Dispositions");
+    const openDispBtn = el("button", "wb-btn wb-btn-primary", "Open feedback history");
     openDispBtn.type = "button";
     openDispBtn.addEventListener("click", () => {
       store.openFeedback(undefined, "dispositions");

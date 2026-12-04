@@ -3,6 +3,7 @@
  */
 
 import type {
+  AgentAttribution,
   FeedbackDisposition,
   FeedbackDraft,
   FeedbackIntent,
@@ -183,6 +184,27 @@ export function statusClass(status?: string): string {
   return `wb-status-${statusToTone(status)}`;
 }
 
+export function formatAgentAttribution(
+  agent?: AgentAttribution,
+  fallbackOwner?: string
+): string {
+  if (!agent) {
+    return fallbackOwner?.trim() ?? "";
+  }
+  const typeLabel = agent.type?.trim() ?? "";
+  const rawModel = agent.model?.trim() ?? "";
+  const rawEffort = agent.effort?.trim() ?? "";
+  const modelAttested = Boolean(rawModel && rawModel.toLowerCase() !== "unverified");
+  const effortAttested = Boolean(rawEffort && rawEffort.toLowerCase() !== "unverified");
+  if (modelAttested && effortAttested) {
+    return `${typeLabel} · ${rawModel} · ${rawEffort}`;
+  }
+  if (modelAttested) {
+    return `${typeLabel} · ${rawModel}`;
+  }
+  return typeLabel ? `${typeLabel} · unverified` : (fallbackOwner?.trim() ?? "unverified");
+}
+
 export function buildSearchIndex(revision: RevisionData): SearchEntry[] {
   const entries: SearchEntry[] = [];
   const seen = new Set<string>();
@@ -224,16 +246,17 @@ export function buildSearchIndex(revision: RevisionData): SearchEntry[] {
           const key = `task:${task.targetId}`;
           if (!seen.has(key)) {
             seen.add(key);
+            const agentText = formatAgentAttribution(task.agent, task.owner);
             entries.push({
               id: key,
               kind: "task",
               title: `${task.taskId} · ${task.title}`,
-              subtitle: `Task · ${task.status}${task.owner ? ` · ${task.owner}` : ""}`,
+              subtitle: `Task · ${task.status}${agentText ? ` · ${agentText}` : ""}`,
               pageId: page.pageId,
               targetId: task.targetId,
               sectionId: section.id,
               status: task.status,
-              keywords: `${task.taskId} ${task.title} ${task.targetId} ${task.summary ?? ""} ${task.owner ?? ""}`.toLowerCase(),
+              keywords: `${task.taskId} ${task.title} ${task.targetId} ${task.summary ?? ""} ${agentText} ${task.owner ?? ""}`.toLowerCase(),
             });
           }
         }

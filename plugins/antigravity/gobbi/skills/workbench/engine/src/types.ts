@@ -5,9 +5,27 @@
  * and the automated Python snapshot verifier.
  */
 
-export type CanonicalPageKind = "overview" | "design" | "discussion" | "plan" | "results";
+export type CanonicalPageKind = "overview" | "topic" | "design" | "discussion" | "plan" | "results";
 export type LegacyPageKind = "verification" | "issues";
 export type PageKind = CanonicalPageKind | LegacyPageKind;
+export type GobbiAgentType =
+  | "manager"
+  | "leader"
+  | "developer"
+  | "designer"
+  | "author"
+  | "reviewer"
+  | "assistant"
+  | "partner";
+
+export interface AgentAttribution {
+  type: GobbiAgentType;
+  runtime?: string;
+  model: string;
+  effort: string;
+  source?: string;
+  verified?: boolean;
+}
 export type DomainKind = "coding" | "authoring" | "design";
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -79,6 +97,7 @@ export interface TargetRecord {
   relations?: TargetRelation[];
   status?: string;
   io?: TargetIO;
+  agent?: AgentAttribution;
   provenance?: ProvenanceInfo;
   notes?: string;
 }
@@ -274,6 +293,7 @@ export interface FigureNode {
   id: string;
   label: string;
   sublabel?: string;
+  agentLabel?: string;
   x: number;
   y: number;
   w: number;
@@ -411,6 +431,7 @@ export interface DecisionOption {
 export interface ParticipantStance {
   participant: string;
   role?: string;
+  agent?: AgentAttribution;
   prefersOptionId?: string;
   note: string;
   provenance?: ProvenanceInfo;
@@ -548,9 +569,10 @@ export interface MilestoneSpec {
 export interface TaskNodeSpec {
   taskId: string;
   targetId: string;
-  milestoneId: string;
+  milestoneId?: string;
   title: string;
   owner?: string;
+  agent?: AgentAttribution;
   domain?: DomainKind;
   brandIcon?: string;
   status: TaskStatus;
@@ -583,7 +605,7 @@ export interface TaskGraphSpec {
   planningMode?: "planned" | "skipped-cowork";
   topicContract?: TopicContractSpec;
   goalProgress?: { completed: number; total: number; label?: string };
-  milestones: MilestoneSpec[];
+  milestones?: MilestoneSpec[];
   tasks: TaskNodeSpec[];
   asOfCommit?: string;
   asOfAt?: string;
@@ -631,6 +653,7 @@ export interface LedgerRow {
   evidence?: string;
   command?: string;
   reviewer?: string;
+  agent?: AgentAttribution;
   provenance?: ProvenanceInfo;
   tags?: string[];
   fields?: Record<string, string | number>;
@@ -640,7 +663,7 @@ export interface LedgerTableSpec {
   ledgerId: string;
   targetId?: string;
   title: string;
-  variant: "verification" | "decisions" | "risks" | "outputs" | "coverage" | "issues";
+  variant: "verification" | "decisions" | "risks" | "outputs" | "coverage" | "reviews" | "issues";
   subjectCommit?: string;
   stale?: boolean;
   summaryCards?: LedgerSummaryCard[];
@@ -671,6 +694,7 @@ export interface ReviewVerdictSpec {
   verdictId: string;
   targetId: string;
   reviewer: string;
+  agent?: AgentAttribution;
   scope: string;
   brandIcon?: string;
   verdict: ReviewVerdictValue;
@@ -726,6 +750,7 @@ export interface PageData {
   summaryStrip?: SummaryStripCluster[];
   navLabel?: string;
   group?: string;
+  topicTitle?: string;
   productArea?: string;
   domains?: DomainKind[];
   attentionCount?: number;

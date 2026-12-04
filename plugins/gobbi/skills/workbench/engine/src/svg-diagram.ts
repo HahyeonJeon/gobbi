@@ -11,7 +11,7 @@
  * - Opt-in causal step playback (Prev / Play / Next, keyboard shortcuts, reduced-motion safe)
  */
 
-import { statusClass, statusToTone } from "./state";
+import { formatAgentAttribution, statusClass, statusToTone } from "./state";
 import type {
   EdgeStrokeClass,
   FigureContainer,
@@ -697,6 +697,12 @@ export function createInteractiveFigureStage(
     viewportGroup = vp;
     svg.appendChild(vp);
 
+    const nodeLabelsToRefine: Array<{
+      text: SVGTextContentElement;
+      maxW: number;
+      fullText: string;
+    }> = [];
+
     // 1. Multi-level surface containers (.wb-el-1..4 on <rect> ONLY so <text> never inherits rect stroke)
     const containersLayer = svgEl("g", { class: "wb-layer-containers" });
     for (const c of activeSpec.containers ?? []) {
@@ -714,13 +720,24 @@ export function createInteractiveFigureStage(
           class: `wb-container-rect wb-el-${c.level}`,
         })
       );
+      const badgeReserve = c.badge ? Math.max(36, c.badge.length * 6.5 + 14) : 0;
+      const maxContainerLabelW = Math.max(40, c.w - 28 - badgeReserve);
+      const maxChars = Math.max(8, Math.floor(maxContainerLabelW / 7.0));
+      const boundedLabel =
+        c.label.length > maxChars ? `${c.label.slice(0, Math.max(4, maxChars - 1))}…` : c.label;
       const label = svgEl("text", {
         x: c.x + 14,
         y: c.y + 20,
         class: "wb-container-label",
       });
-      label.textContent = c.label;
+      label.textContent = boundedLabel;
+      if (boundedLabel !== c.label) {
+        const titleEl = svgEl("title");
+        titleEl.textContent = c.label;
+        cg.appendChild(titleEl);
+      }
       cg.appendChild(label);
+      nodeLabelsToRefine.push({ text: label, maxW: maxContainerLabelW, fullText: boundedLabel });
       if (c.badge) {
         const badge = svgEl("text", {
           x: c.x + c.w - 14,
@@ -829,11 +846,6 @@ export function createInteractiveFigureStage(
 
     // 3. Nodes with official icons, chips, and status tones
     const nodesLayer = svgEl("g", { class: "wb-layer-nodes" });
-    const nodeLabelsToRefine: Array<{
-      text: SVGTextContentElement;
-      maxW: number;
-      fullText: string;
-    }> = [];
 
     const wrapTitleTwoLines = (text: string, maxChars: number): string[] => {
       const clean = text.trim();
@@ -923,7 +935,10 @@ export function createInteractiveFigureStage(
 
       const hasBar = typeof node.barRatio === "number";
       const hasSegments = Boolean(node.segments && node.segments.length > 0);
-      const hasChips = Boolean(node.chips && node.chips.length > 0 && node.h >= 68 && !hasBar && !hasSegments);
+      const hasAgentLabel = Boolean(node.agentLabel && node.agentLabel.trim().length > 0);
+      const hasChips = Boolean(
+        node.chips && node.chips.length > 0 && node.h >= 68 && !hasBar && !hasSegments && !hasAgentLabel
+      );
       const hasVisualMetric = hasBar || hasSegments;
       const issueChipsReserveW =
         node.issueChips && node.issueChips.length > 0
@@ -932,20 +947,22 @@ export function createInteractiveFigureStage(
             ? 14
             : 0;
       const maxLabelW = Math.max(40, node.x + node.w - textStartX - 12 - issueChipsReserveW);
-      const allowWrap = node.h >= 84 && !hasVisualMetric;
+      const allowWrap = node.h >= 84 && !hasVisualMetric && !hasAgentLabel;
       const approxCharsPerLine = Math.max(12, Math.floor(maxLabelW / 7.1));
       const titleLines = allowWrap
         ? wrapTitleTwoLines(node.label, approxCharsPerLine)
         : [node.label];
       const isTwoLine = titleLines.length > 1;
 
-      const labelY = isTwoLine
-        ? node.y + 22
-        : hasVisualMetric
-          ? node.y + 20
-          : node.sublabel
-            ? node.y + (hasChips && node.h < 84 ? 22 : 26)
-            : node.y + node.h / 2 + 4;
+      const labelY = hasAgentLabel
+        ? node.y + 24
+        : isTwoLine
+          ? node.y + 22
+          : hasVisualMetric
+            ? node.y + 20
+            : node.sublabel
+              ? node.y + (hasChips && node.h < 84 ? 22 : 26)
+              : node.y + node.h / 2 + 4;
 
       const labelEl = svgEl("text", {
         x: textStartX,
@@ -970,11 +987,13 @@ export function createInteractiveFigureStage(
       g.appendChild(labelEl);
 
       if (node.sublabel) {
-        const subY = isTwoLine
-          ? node.y + 54
-          : hasVisualMetric
-            ? node.y + 36
-            : node.y + (hasChips && node.h < 84 ? 38 : 44);
+        const subY = hasAgentLabel
+          ? node.y + 44
+          : isTwoLine
+            ? node.y + 54
+            : hasVisualMetric
+              ? node.y + 36
+              : node.y + (hasChips && node.h < 84 ? 38 : 44);
         const subEl = svgEl("text", {
           x: textStartX,
           y: subY,
@@ -983,6 +1002,17 @@ export function createInteractiveFigureStage(
         subEl.textContent = node.sublabel;
         g.appendChild(subEl);
         nodeLabelsToRefine.push({ text: subEl, maxW: maxLabelW, fullText: node.sublabel });
+      }
+
+      if (hasAgentLabel && node.agentLabel) {
+        const agentEl = svgEl("text", {
+          x: textStartX,
+          y: node.y + node.h - 14,
+          class: "wb-node-agent-label",
+        });
+        agentEl.textContent = node.agentLabel;
+        g.appendChild(agentEl);
+        nodeLabelsToRefine.push({ text: agentEl, maxW: maxLabelW, fullText: node.agentLabel });
       }
 
       // Proportional volume bar / rate-limit gauge (V1 Coverage Pipeline, T2 Source Scope)
@@ -1644,86 +1674,92 @@ export function createInteractiveFigureStage(
  * Generates a milestone-grouped FigureDiagramSpec for a Task & Coverage Graph DAG.
  */
 export function buildTaskDagSpec(graph: TaskGraphSpec): FigureDiagramSpec {
-  const milestones = [...graph.milestones].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const byMilestone = new Map<string, typeof graph.tasks>();
-  for (const m of milestones) {
-    byMilestone.set(m.milestoneId, []);
-  }
-  for (const task of graph.tasks) {
-    const list = byMilestone.get(task.milestoneId);
-    if (list) {
-      list.push(task);
-    } else {
-      byMilestone.set(task.milestoneId, [task]);
+  const taskById = new Map(graph.tasks.map((t) => [t.taskId, t]));
+  const depthMemo = new Map<string, number>();
+
+  const computeDepth = (taskId: string, visiting: Set<string>): number => {
+    const cached = depthMemo.get(taskId);
+    if (cached !== undefined) return cached;
+    if (visiting.has(taskId)) return 0;
+    const task = taskById.get(taskId);
+    if (!task) return 0;
+    visiting.add(taskId);
+    let maxDepDepth = -1;
+    for (const dep of task.dependsOn ?? []) {
+      if (!taskById.has(dep) || dep === taskId) continue;
+      const d = computeDepth(dep, visiting);
+      if (d > maxDepDepth) maxDepDepth = d;
     }
+    visiting.delete(taskId);
+    const depth = maxDepDepth + 1;
+    depthMemo.set(taskId, depth);
+    return depth;
+  };
+
+  const waves = new Map<number, typeof graph.tasks>();
+  let maxWave = 0;
+  for (const task of graph.tasks) {
+    const wave = computeDepth(task.taskId, new Set<string>());
+    if (wave > maxWave) maxWave = wave;
+    const list = waves.get(wave) ?? [];
+    list.push(task);
+    waves.set(wave, list);
   }
 
-  const colW = 286;
-  const colGap = 44;
-  const nodeW = 252;
-  const nodeH = 92;
-  const rowGap = 24;
+  const nodeW = 244;
+  const nodeH = 84;
+  const colGap = 56;
+  const rowGap = 20;
   const padX = 24;
   const padY = 24;
-  const headerOffset = 42;
+
+  const taskStatusGlyph = (status: string): string => {
+    const s = status.trim().toLowerCase();
+    if (s === "done" || s === "complete") return "✓";
+    if (s === "in-progress" || s === "in progress") return "◐";
+    if (s === "blocked" || s === "failed") return "×";
+    return "○";
+  };
 
   const containers: FigureContainer[] = [];
   const nodes: FigureNode[] = [];
-  let maxH = 260;
+  let maxH = 180;
+  const waveCount = graph.tasks.length > 0 ? maxWave + 1 : 1;
 
-  milestones.forEach((m, colIdx) => {
-    const tasks = byMilestone.get(m.milestoneId) ?? [];
-    const cx = padX + colIdx * (colW + colGap);
-    const containerH = Math.max(150, headerOffset + tasks.length * (nodeH + rowGap) + 8);
-    maxH = Math.max(maxH, containerH + padY * 2);
+  for (let waveIdx = 0; waveIdx < waveCount; waveIdx++) {
+    const waveTasks = waves.get(waveIdx) ?? [];
+    const cx = padX + waveIdx * (nodeW + colGap);
+    const colH =
+      waveTasks.length > 0
+        ? padY * 2 + waveTasks.length * nodeH + Math.max(0, waveTasks.length - 1) * rowGap
+        : 180;
+    if (colH > maxH) maxH = colH;
 
-    const doneCount = tasks.filter((t) => t.status === "done").length;
-    containers.push({
-      id: `ms-${m.milestoneId}`,
-      label: m.label,
-      badge: `${doneCount}/${tasks.length}`,
-      x: cx,
-      y: padY,
-      w: colW,
-      h: containerH,
-      level: 1,
-      targetId: m.targetId,
-    });
-
-    tasks.forEach((task, rowIdx) => {
-      const taskChipLabel =
-        task.status === "done"
-          ? "Complete"
-          : task.status === "in-progress"
-            ? "In progress"
-            : task.status === "queued"
-              ? "Planned"
-              : task.status === "blocked"
-                ? "Blocked"
-                : task.status;
+    waveTasks.forEach((task, rowIdx) => {
+      const commitTag = task.receiptCommit ? ` · ${task.receiptCommit.slice(0, 8)}` : "";
+      const agentText = formatAgentAttribution(task.agent, task.owner);
       nodes.push({
         id: task.taskId,
-        label: task.title,
-        sublabel: `${task.taskId}${task.owner ? ` · ${task.owner}` : ""}`,
-        x: cx + (colW - nodeW) / 2,
-        y: padY + headerOffset + rowIdx * (nodeH + rowGap),
+        label: `${taskStatusGlyph(task.status)} ${task.title}`,
+        sublabel: `${task.taskId}${commitTag}`,
+        agentLabel: agentText || undefined,
+        x: cx,
+        y: padY + rowIdx * (nodeH + rowGap),
         w: nodeW,
         h: nodeH,
         targetId: task.targetId,
-        brandIcon: task.brandIcon,
         status: task.status,
         level: 2,
-        chips: [taskChipLabel, ...(task.domain ? [task.domain] : [])],
-        stageIndex: colIdx,
+        chips: [],
+        stageIndex: waveIdx,
       });
     });
-  });
+  }
 
-  const taskIds = new Set(graph.tasks.map((t) => t.taskId));
   const edges: FigureEdge[] = [];
   for (const task of graph.tasks) {
-    for (const dep of task.dependsOn) {
-      if (!taskIds.has(dep)) continue;
+    for (const dep of task.dependsOn ?? []) {
+      if (!taskById.has(dep) || dep === task.taskId) continue;
       edges.push({
         id: `dag-${dep}-to-${task.taskId}`,
         from: dep,
@@ -1733,7 +1769,10 @@ export function buildTaskDagSpec(graph: TaskGraphSpec): FigureDiagramSpec {
     }
   }
 
-  const totalW = Math.max(620, padX * 2 + milestones.length * colW + Math.max(0, milestones.length - 1) * colGap);
+  const totalW = Math.max(
+    560,
+    padX * 2 + waveCount * nodeW + Math.max(0, waveCount - 1) * colGap
+  );
   return {
     id: `dag-${graph.graphId}`,
     title: graph.title,

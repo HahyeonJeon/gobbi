@@ -9,7 +9,7 @@
  * Ontology Table, Review Verdicts, Prose Blocks, and Docked Inspector Drawer.
  */
 
-import { statusClass, statusToTone, type WorkbenchStore } from "./state";
+import { formatAgentAttribution, statusClass, statusToTone, type WorkbenchStore } from "./state";
 import {
   buildTaskDagSpec,
   createInteractiveFigureStage,
@@ -75,10 +75,11 @@ export function elRich<K extends keyof HTMLElementTagNameMap>(
   text: string
 ): HTMLElementTagNameMap[K] {
   const node = el(tag, className);
-  if (text.includes("`")) {
-    node.innerHTML = renderInlineCode(text);
+  const safe = typeof text === "string" ? text : text == null ? "" : String(text);
+  if (safe.includes("`")) {
+    node.innerHTML = renderInlineCode(safe);
   } else {
-    node.textContent = text;
+    node.textContent = safe;
   }
   return node;
 }
@@ -275,11 +276,8 @@ export function renderProvenanceStamp(
     wrap.setAttribute("data-provenance-verified", "false");
     wrap.title = unverifiedTooltip;
     wrap.appendChild(el("span", "wb-provenance-dot"));
-    const labelText = fallbackLabel ?? "provenance: unverified";
-    wrap.appendChild(el("span", "wb-provenance-text", labelText));
-    if (labelText !== "provenance: unverified") {
-      wrap.appendChild(el("span", "wb-provenance-flag", "provenance: unverified"));
-    }
+    const labelText = fallbackLabel ?? "unverified";
+    wrap.appendChild(el("span", "wb-provenance-text wb-provenance-muted", labelText));
     return wrap;
   }
 
@@ -302,12 +300,18 @@ export function renderProvenanceStamp(
   const summaryText =
     parts.length > 0
       ? parts.join(" · ")
-      : (fallbackLabel ?? (verified ? "provenance: verified" : "provenance: unverified"));
+      : (fallbackLabel ?? (verified ? "verified" : "unverified"));
 
   wrap.appendChild(el("span", "wb-provenance-dot"));
-  wrap.appendChild(el("span", "wb-provenance-text", summaryText));
-  if (!verified && summaryText !== "provenance: unverified") {
-    wrap.appendChild(el("span", "wb-provenance-flag", "provenance: unverified"));
+  wrap.appendChild(
+    el(
+      "span",
+      verified ? "wb-provenance-text" : "wb-provenance-text wb-provenance-muted",
+      summaryText
+    )
+  );
+  if (!verified && summaryText !== "unverified" && !summaryText.toLowerCase().includes("unverified")) {
+    wrap.appendChild(el("span", "wb-provenance-muted", "· unverified"));
   }
   return wrap;
 }
@@ -973,7 +977,22 @@ export function renderSheetIndex(
                 targetId: s.targetId,
               })),
             }));
+          const topicEntries = revision.pages
+            .filter((p) => p.kind === "topic")
+            .map((p, idx) => ({
+              pageId: p.pageId,
+              pageCode: p.pageCode ?? `T${idx + 1}`,
+              title: p.title,
+              readiness: (p.status?.toLowerCase() === "ready" ? "ready" : "draft") as SheetReadiness,
+              sections: p.sections.map((s, si) => ({
+                sheetNo: s.sheetNo ?? String(si + 1).padStart(2, "0"),
+                title: s.title,
+                sectionId: s.id,
+                targetId: s.targetId,
+              })),
+            }));
           const derived: SheetIndexGroup[] = [];
+          if (topicEntries.length > 0) derived.push({ label: "TOPICS", entries: topicEntries });
           if (designEntries.length > 0) derived.push({ label: "DESIGN", entries: designEntries });
           if (discussionEntries.length > 0) derived.push({ label: "DISCUSSION", entries: discussionEntries });
           if (deliveryEntries.length > 0) derived.push({ label: "DELIVERY", entries: deliveryEntries });
@@ -1015,14 +1034,6 @@ export function renderSheetIndex(
       }
       pageLink.addEventListener("click", () => store.navigatePage(entry.pageId));
       head.appendChild(pageLink);
-
-      if (entry.brandIcons && entry.brandIcons.length > 0) {
-        const iconStrip = el("span", "wb-index-brand-icons");
-        for (const bi of entry.brandIcons) {
-          iconStrip.appendChild(renderInlineBrandIcon(bi, 14));
-        }
-        head.appendChild(iconStrip);
-      }
 
       if (entryStale) {
         const staleLabel = "stale-needs-rerun (rerun required)";
@@ -1102,7 +1113,8 @@ export function renderSheetIndex(
 
 export function renderOverviewSummary(
   revision: RevisionData,
-  store: WorkbenchStore
+  store: WorkbenchStore,
+  options?: { hideDeltaTitle?: boolean; sectionTitle?: string }
 ): HTMLElement {
   const wrap = el("div", "wb-overview-grid");
   const summary = revision.summary;
@@ -1157,14 +1169,23 @@ export function renderOverviewSummary(
   // 2. Delta since previous revision
   if (summary.delta && summary.delta.length > 0) {
     const deltaCard = el("div", "wb-delta-block");
-    const dh = el("div", "wb-card-header");
-    dh.appendChild(
-      el(
-        "h3",
-        "wb-card-title",
-        summary.deltaSinceRev ? `Delta Since ${summary.deltaSinceRev}` : "Revision Delta"
-      )
+    const deltaTitle = summary.deltaSinceRev ? `Changes since ${summary.deltaSinceRev}` : "Recent changes";
+    const hasOtherSummaryBlocks = Boolean(
+      (summary.highlights && summary.highlights.length > 0) ||
+        (summary.readiness && summary.readiness.length > 0)
     );
+    const normSecTitle = (options?.sectionTitle ?? "").trim().toLowerCase();
+    const suppressDeltaTitle =
+      Boolean(options?.hideDeltaTitle) ||
+      (normSecTitle.length > 0 &&
+        (!hasOtherSummaryBlocks ||
+          normSecTitle === deltaTitle.toLowerCase() ||
+          normSecTitle.startsWith("changes since ") ||
+          normSecTitle === "recent changes"));
+    const dh = el("div", "wb-card-header");
+    if (!suppressDeltaTitle) {
+      dh.appendChild(el("h3", "wb-card-title", deltaTitle));
+    }
     dh.appendChild(el("span", "wb-badge wb-status-neutral wb-tabular", `${summary.delta.length} changes`));
     deltaCard.appendChild(dh);
 
@@ -1310,7 +1331,8 @@ export function renderOverviewSummary(
 
 export function renderDecisionGateCard(
   gate: DecisionGateSpec,
-  store: WorkbenchStore
+  store: WorkbenchStore,
+  options?: { hasSheetInspect?: boolean }
 ): HTMLElement {
   const card = el("div", "wb-view wb-decision-card");
   card.setAttribute("data-wb-target", gate.targetId);
@@ -1386,11 +1408,12 @@ export function renderDecisionGateCard(
   }
   bannerMain.appendChild(bannerHead);
 
+  const isSettledLocked = isLocked && !isIncompleteLocked;
   if (isLocked && hasRationale && gate.rationale) {
     bannerMain.appendChild(
       elRich("p", "wb-decision-outcome-rationale wb-decision-rationale-lead", gate.rationale)
     );
-    if (questionText) {
+    if (!isSettledLocked && questionText) {
       bannerMain.appendChild(elRich("p", "wb-decision-prompt", questionText));
     }
   } else if (questionText) {
@@ -1418,19 +1441,38 @@ export function renderDecisionGateCard(
     bannerActions.appendChild(refsWrap);
   }
 
-  const inspectBtn = el("button", "wb-btn wb-btn-ghost", "Inspect Decision");
-  inspectBtn.type = "button";
-  inspectBtn.addEventListener("click", () => store.selectTarget(gate.targetId));
-  bannerActions.appendChild(inspectBtn);
-  banner.appendChild(bannerActions);
+  if (!options?.hasSheetInspect) {
+    const inspectBtn = el("button", "wb-btn wb-btn-ghost", "Inspect Decision");
+    inspectBtn.type = "button";
+    inspectBtn.addEventListener("click", () => store.selectTarget(gate.targetId));
+    bannerActions.appendChild(inspectBtn);
+  }
+  if (bannerActions.children.length > 0) {
+    banner.appendChild(bannerActions);
+  }
   card.appendChild(banner);
 
-  const note = el(
-    "p",
-    "wb-decision-disclaimer",
-    "Exploratory review view: selecting or commenting on an option drafts feedback and is not binding approval."
-  );
-  card.appendChild(note);
+  // For settled (locked/accepted) decisions, collapse compared options & historical detail inside <details>
+  let detailHost: HTMLElement = card;
+  if (isSettledLocked) {
+    const details = document.createElement("details");
+    details.className = "wb-decision-details";
+    const selectedTid = store.getState().selectedTargetId;
+    if (
+      selectedTid &&
+      gate.options.some((o) => o.targetId && o.targetId === selectedTid)
+    ) {
+      details.open = true;
+    }
+    const summary = document.createElement("summary");
+    summary.className = "wb-decision-details-summary";
+    summary.textContent = "View compared options";
+    details.appendChild(summary);
+    const detailsBody = el("div", "wb-decision-details-body");
+    details.appendChild(detailsBody);
+    card.appendChild(details);
+    detailHost = detailsBody;
+  }
 
   // 2. Equal-Width Option Cards (.wb-option-card)
   const optionsGrid = el("div", "wb-decision-options");
@@ -1517,7 +1559,7 @@ export function renderDecisionGateCard(
     col.appendChild(actions);
     optionsGrid.appendChild(col);
   }
-  card.appendChild(optionsGrid);
+  detailHost.appendChild(optionsGrid);
 
   // 3. Criterion Comparison Matrix (.wb-decision-criteria-wrap / .wb-decision-criteria-table)
   if (gate.criteriaMatrix && gate.criteriaMatrix.length > 0) {
@@ -1549,13 +1591,15 @@ export function renderDecisionGateCard(
     }
     cTable.appendChild(tbody);
     cWrap.appendChild(cTable);
-    card.appendChild(cWrap);
+    detailHost.appendChild(cWrap);
   }
 
-  // 4. Rationale & Reopen Trigger Meta Split (.wb-decision-meta-split)
+  // 4. Rationale & Revisit-If Meta Split (.wb-decision-meta-split)
   // For locked decisions where rationale is already led in the outcome banner, omit duplicate bottom Rationale cell.
+  const hasReversal =
+    typeof gate.reversalEvidence === "string" && gate.reversalEvidence.trim().length > 0;
   const showBottomRationale = hasRationale && !isLocked;
-  if (showBottomRationale || gate.reversalEvidence) {
+  if (showBottomRationale || hasReversal) {
     const split = el("div", "wb-decision-meta-split");
     if (showBottomRationale && gate.rationale) {
       const ratCol = el("div", "wb-decision-meta-cell wb-decision-rationale");
@@ -1563,13 +1607,13 @@ export function renderDecisionGateCard(
       ratCol.appendChild(elRich("p", "wb-decision-meta-body", gate.rationale));
       split.appendChild(ratCol);
     }
-    if (gate.reversalEvidence) {
+    if (hasReversal && gate.reversalEvidence) {
       const revCol = el("div", "wb-decision-meta-cell wb-decision-reversal");
-      revCol.appendChild(el("strong", "wb-decision-meta-label", "Reopen Trigger"));
+      revCol.appendChild(el("strong", "wb-decision-meta-label", "Revisit if"));
       revCol.appendChild(elRich("p", "wb-decision-meta-body", gate.reversalEvidence));
       split.appendChild(revCol);
     }
-    card.appendChild(split);
+    detailHost.appendChild(split);
   }
 
   // 5. Participant Stances Strip
@@ -1581,7 +1625,12 @@ export function renderDecisionGateCard(
       const row = el("div", "wb-stance-row");
       const head = el("div", "wb-stance-head");
       head.appendChild(el("strong", "", st.participant));
-      if (st.role) head.appendChild(el("span", "wb-chip", st.role));
+      const stanceAgent = formatAgentAttribution(st.agent);
+      if (stanceAgent) {
+        head.appendChild(el("span", "wb-row-meta", stanceAgent));
+      } else if (st.role) {
+        head.appendChild(el("span", "wb-row-meta", st.role));
+      }
       if (st.prefersOptionId) {
         const matched = gate.options.find((o) => optIdOf(o) === st.prefersOptionId);
         head.appendChild(
@@ -1593,7 +1642,7 @@ export function renderDecisionGateCard(
       list.appendChild(row);
     }
     stancesBox.appendChild(list);
-    card.appendChild(stancesBox);
+    detailHost.appendChild(stancesBox);
   }
 
   return card;
@@ -1762,13 +1811,16 @@ function interpolateTemplate(
 
 export function renderSpecCodeParityPanel(
   parity: ParityPanelSpec,
-  store: WorkbenchStore
+  store: WorkbenchStore,
+  options?: { hideTitle?: boolean; hasSheetInspect?: boolean }
 ): HTMLElement {
   const panel = el("div", "wb-view wb-parity-panel");
   if (parity.targetId) panel.setAttribute("data-wb-target", parity.targetId);
 
   const header = el("div", "wb-view-header");
-  header.appendChild(el("h3", "wb-card-title", parity.title));
+  if (!options?.hideTitle) {
+    header.appendChild(el("h3", "wb-card-title", parity.title));
+  }
 
   const controlsRight = el("div", "wb-parity-mode-bar");
   const hasBeforeAfter = Boolean(parity.beforeCode && parity.afterCode);
@@ -1882,25 +1934,52 @@ export function renderSpecCodeParityPanel(
           ? interpolateTemplate(parity.codeTemplate, paramState)
           : activeView === "after" && parity.afterCode
             ? parity.afterCode
-            : (parity.code ?? "");
+            : activeView === "prose"
+              ? (parity.afterCode ?? parity.code ?? "")
+              : (parity.code ?? parity.afterCode ?? "");
 
-    codeSlot.appendChild(
-      renderCodePane(rawCode, parity.language, {
-        sourcePath: parity.sourcePath,
-        sourceLine: parity.sourceLine,
-      })
-    );
+    if (rawCode.trim().length > 0) {
+      codeSlot.hidden = false;
+      split.classList.remove("is-single-pane");
+      codeSlot.appendChild(
+        renderCodePane(rawCode, parity.language, {
+          sourcePath: parity.sourcePath,
+          sourceLine: parity.sourceLine,
+        })
+      );
+    } else {
+      codeSlot.hidden = true;
+      split.classList.add("is-single-pane");
+    }
+  };
+
+  let btnBefore: HTMLButtonElement | null = null;
+  let btnAfter: HTMLButtonElement | null = null;
+  let btnProse: HTMLButtonElement | null = null;
+
+  const syncButtons = (): void => {
+    if (btnBefore) {
+      const isBefore = activeView === "before";
+      btnBefore.className = isBefore ? "wb-btn wb-btn-primary" : "wb-btn wb-btn-ghost";
+      btnBefore.setAttribute("aria-pressed", String(isBefore));
+    }
+    if (btnAfter) {
+      const isAfter = activeView === "after";
+      btnAfter.className = isAfter ? "wb-btn wb-btn-primary" : "wb-btn wb-btn-ghost";
+      btnAfter.setAttribute("aria-pressed", String(isAfter));
+    }
+    if (btnProse) {
+      const isProse = activeView === "prose";
+      btnProse.className = isProse ? "wb-btn wb-btn-primary" : "wb-btn wb-btn-ghost";
+      btnProse.setAttribute("aria-pressed", String(isProse));
+    }
   };
 
   if (hasBeforeAfter) {
-    const btnBefore = el("button", "wb-btn wb-btn-ghost", parity.beforeLabel ?? "Before");
+    btnBefore = el("button", "wb-btn wb-btn-ghost", parity.beforeLabel ?? "Before");
     btnBefore.type = "button";
-    const btnAfter = el("button", "wb-btn wb-btn-primary", parity.afterLabel ?? "After");
+    btnAfter = el("button", "wb-btn wb-btn-ghost", parity.afterLabel ?? "After");
     btnAfter.type = "button";
-    const syncButtons = (): void => {
-      btnBefore.className = activeView === "before" ? "wb-btn wb-btn-primary" : "wb-btn wb-btn-ghost";
-      btnAfter.className = activeView === "after" ? "wb-btn wb-btn-primary" : "wb-btn wb-btn-ghost";
-    };
     btnBefore.addEventListener("click", () => {
       activeView = "before";
       syncButtons();
@@ -1915,25 +1994,32 @@ export function renderSpecCodeParityPanel(
   }
 
   if (hasProseDiff) {
-    const btnProse = el("button", "wb-btn wb-btn-ghost", "Prose Diff");
+    btnProse = el("button", "wb-btn wb-btn-ghost", "Prose Diff");
     btnProse.type = "button";
     btnProse.addEventListener("click", () => {
       activeView = activeView === "prose" ? "after" : "prose";
-      btnProse.className = activeView === "prose" ? "wb-btn wb-btn-primary" : "wb-btn wb-btn-ghost";
+      syncButtons();
       renderParityContents();
     });
     controlsRight.appendChild(btnProse);
   }
 
-  if (parity.targetId) {
+  syncButtons();
+
+  if (parity.targetId && !options?.hasSheetInspect) {
     const inspectBtn = el("button", "wb-btn wb-btn-ghost", "Inspect");
     inspectBtn.type = "button";
     inspectBtn.addEventListener("click", () => store.selectTarget(parity.targetId!));
     controlsRight.appendChild(inspectBtn);
   }
 
-  header.appendChild(controlsRight);
-  panel.append(header, split);
+  if (controlsRight.children.length > 0) {
+    header.appendChild(controlsRight);
+  }
+  if (header.children.length > 0) {
+    panel.appendChild(header);
+  }
+  panel.appendChild(split);
   renderParityContents();
   return panel;
 }
@@ -1942,7 +2028,8 @@ export function renderSpecCodeParityPanel(
 
 export function renderAssetSpecimenGrid(
   grid: SpecimenGridSpec,
-  store: WorkbenchStore
+  store: WorkbenchStore,
+  options?: { hideTitle?: boolean }
 ): HTMLElement {
   const root = el("div", "wb-view wb-specimen-grid");
   if (grid.targetId) root.setAttribute("data-wb-target", grid.targetId);
@@ -1952,7 +2039,9 @@ export function renderAssetSpecimenGrid(
   let activeTab: string = grid.tiers[0]?.tierId ?? "runtime";
 
   const header = el("div", "wb-view-header");
-  header.appendChild(el("h3", "wb-card-title", grid.title));
+  if (!options?.hideTitle) {
+    header.appendChild(el("h3", "wb-card-title", grid.title));
+  }
 
   const controls = el("div", "wb-specimen-controls");
 
@@ -2070,7 +2159,7 @@ export function renderAssetSpecimenGrid(
           if (variant.notes) card.appendChild(elRich("p", "wb-specimen-note", variant.notes));
 
           const foot = el("div", "wb-specimen-foot");
-          const harvestBtn = el("button", "wb-btn wb-btn-ghost", "Harvest Gap");
+          const harvestBtn = el("button", "wb-btn wb-btn-ghost", "Report a difference");
           harvestBtn.type = "button";
           harvestBtn.addEventListener("click", () => {
             store.openFeedbackForTarget(
@@ -2148,7 +2237,7 @@ export function renderAssetSpecimenGrid(
       inspectBtn.type = "button";
       inspectBtn.addEventListener("click", () => store.selectTarget(item.targetId));
 
-      const harvestBtn = el("button", "wb-btn wb-btn-ghost", "Harvest Gap");
+      const harvestBtn = el("button", "wb-btn wb-btn-ghost", "Report a difference");
       harvestBtn.type = "button";
       harvestBtn.addEventListener("click", () => {
         store.openFeedbackForTarget(
@@ -2189,17 +2278,19 @@ export function renderTaskCoverageGraph(
   if (graph.targetId) root.setAttribute("data-wb-target", graph.targetId);
 
   const planningMode = graph.planningMode ?? page.planningMode ?? "planned";
-  const duplicatesSectionTitle = Boolean(
-    sectionTitle && graph.title.trim().toLowerCase() === sectionTitle.trim().toLowerCase()
+  const suppressInnerTitle = Boolean(
+    sectionTitle &&
+      (sectionTitle.trim().length > 0 ||
+        graph.title.trim().toLowerCase() === sectionTitle.trim().toLowerCase())
   );
 
-  // Graceful skipped-cowork mode: never fabricate tasks!
-  if (planningMode === "skipped-cowork") {
+  // Graceful skipped-cowork mode: never fabricate tasks; if tasks exist, render them under Direct Execution!
+  if (planningMode === "skipped-cowork" && graph.tasks.length === 0) {
     const header = el("div", "wb-view-header");
-    if (!duplicatesSectionTitle) {
+    if (!suppressInnerTitle) {
       header.appendChild(el("h3", "wb-card-title", graph.title));
     }
-    header.appendChild(renderStatusBadge("planningMode: skipped-cowork", "neutral"));
+    header.appendChild(renderStatusBadge("Direct Execution", "neutral"));
     root.appendChild(header);
 
     const contract = graph.topicContract ?? page.topicContract;
@@ -2208,7 +2299,7 @@ export function renderTaskCoverageGraph(
       el(
         "p",
         "wb-contract-banner",
-        "Formal Planning was skipped for this direct Cowork request. Showing the recorded Topic Contract without fabricating tasks."
+        "Direct execution without a separate planning phase. Showing the recorded topic contract."
       )
     );
     if (contract) {
@@ -2236,7 +2327,7 @@ export function renderTaskCoverageGraph(
     };
   }
 
-  // Segmented semantic progress bar + partial/complete status badge + as-of provenance banner
+  // Segmented semantic progress bar + single concise .wb-plan-focus-bar
   const doneCount =
     graph.goalProgress?.completed ?? graph.tasks.filter((t) => t.status === "done").length;
   const inProgressCount = graph.tasks.filter((t) => t.status === "in-progress").length;
@@ -2245,32 +2336,82 @@ export function renderTaskCoverageGraph(
   const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
   const allDone = totalCount > 0 && doneCount >= totalCount;
 
-  const header = el("div", "wb-view-header");
-  const titleSide = el("div", "wb-dag-header-left");
-  if (!duplicatesSectionTitle) {
-    titleSide.appendChild(el("h3", "wb-card-title", graph.title));
+  // Compute topological wave depth (same dependsOn wave order as buildTaskDagSpec)
+  const taskById = new Map<string, TaskNodeSpec>(graph.tasks.map((t) => [t.taskId, t]));
+  const waveMemo = new Map<string, number>();
+  const visitingWave = new Set<string>();
+  const getWaveDepth = (taskId: string): number => {
+    const cached = waveMemo.get(taskId);
+    if (cached !== undefined) return cached;
+    if (visitingWave.has(taskId)) return 0;
+    visitingWave.add(taskId);
+    const t = taskById.get(taskId);
+    let depth = 0;
+    if (t && t.dependsOn.length > 0) {
+      for (const depId of t.dependsOn) {
+        if (taskById.has(depId)) {
+          depth = Math.max(depth, getWaveDepth(depId) + 1);
+        }
+      }
+    }
+    visitingWave.delete(taskId);
+    waveMemo.set(taskId, depth);
+    return depth;
+  };
+  const topoTasks = graph.tasks
+    .map((task, idx) => ({ task, idx, wave: getWaveDepth(task.taskId) }))
+    .sort((a, b) => (a.wave !== b.wave ? a.wave - b.wave : a.idx - b.idx))
+    .map((entry) => entry.task);
+
+  const activeTask = topoTasks.find((t) => t.status === "in-progress");
+  const blockedTask = topoTasks.find((t) => t.status === "blocked");
+  const queuedTasks = topoTasks.filter((t) => t.status === "queued");
+  const readyNextTask = queuedTasks.find((t) =>
+    t.dependsOn.every((depId) => {
+      const dep = taskById.get(depId);
+      return dep !== undefined && dep.status === "done";
+    })
+  );
+  const focusSuffix = activeTask
+    ? `Active: ${activeTask.taskId} ${activeTask.title}`
+    : blockedTask
+      ? `Blocked: ${blockedTask.taskId} ${blockedTask.title}`
+      : readyNextTask
+        ? `Next: ${readyNextTask.taskId} ${readyNextTask.title}`
+        : queuedTasks.length > 0
+          ? `Waiting: ${queuedTasks.length} queued ${queuedTasks.length === 1 ? "task awaits" : "tasks await"} unfinished prerequisites`
+          : allDone
+            ? "All tasks complete"
+            : "";
+
+  const focusBar = el("div", "wb-plan-focus-bar");
+  const focusLeft = el("div", "wb-dag-header-left");
+  if (!suppressInnerTitle) {
+    focusLeft.appendChild(el("h3", "wb-card-title", graph.title));
   }
-  titleSide.appendChild(
+  if (planningMode === "skipped-cowork") {
+    focusLeft.appendChild(renderStatusBadge("Direct Execution", "neutral"));
+  }
+  focusLeft.appendChild(
     renderStatusBadge(
       `${doneCount} / ${totalCount} done (${pct}%)`,
-      allDone ? "done" : "in-progress",
+      allDone ? "done" : blockedCount > 0 ? "blocked" : "in-progress",
       "wb-tabular"
     )
   );
-  header.appendChild(titleSide);
-  if (graph.asOfCommit || graph.asOfAt || graph.provenance) {
-    header.appendChild(
-      renderProvenanceStamp(
-        graph.provenance ?? {
-          label: "as-of",
-          commit: graph.asOfCommit,
-          date: graph.asOfAt,
-          verified: false,
-        }
-      )
-    );
+  if (focusSuffix) {
+    focusLeft.appendChild(el("span", "wb-plan-focus-text", `· ${focusSuffix}`));
   }
-  root.appendChild(header);
+  focusBar.appendChild(focusLeft);
+  if (graph.asOfCommit) {
+    const commitNote = el(
+      "span",
+      "wb-row-meta wb-tabular",
+      `as of @${graph.asOfCommit.slice(0, 8)}${graph.asOfAt ? ` · ${graph.asOfAt.slice(0, 10)}` : ""}`
+    );
+    focusBar.appendChild(commitNote);
+  }
+  root.appendChild(focusBar);
 
   const track = el("div", "wb-progress-track wb-dag-progress");
   const segOkW = totalCount > 0 ? Math.min(100, (doneCount / totalCount) * 100) : 0;
@@ -2303,7 +2444,7 @@ export function renderTaskCoverageGraph(
     }
   };
 
-  // 1. Interactive SVG DAG via svg-diagram.ts (hideTitle suppresses duplicate title below progress bar)
+  // 1. Interactive SVG DAG via svg-diagram.ts (pure task-first topological layout)
   const dagSpec = buildTaskDagSpec(graph);
   const dagHandle: FigureStageHandle = createInteractiveFigureStage(dagSpec, {
     selectedTargetId: store.getState().selectedTargetId,
@@ -2319,19 +2460,28 @@ export function renderTaskCoverageGraph(
   });
   root.appendChild(dagHandle.element);
 
-  // 2. Full-width keyboard-accessible delivery matrix (redundant inline detail box removed; Inspector owns detail)
+  // 2. Full-width keyboard-accessible delivery matrix (Inspector owns full provenance & spec detail)
+  const hasMilestones = Boolean(
+    graph.milestones &&
+      graph.milestones.length > 0 &&
+      graph.tasks.some((t) => Boolean(t.milestoneId))
+  );
   const tableWrap = el("div", "wb-table-scroll wb-dag-matrix-wrap");
   const table = el("table", "wb-data-table wb-delivery-matrix");
+  table.setAttribute("aria-label", graph.title);
   const thead = document.createElement("thead");
   const hrow = document.createElement("tr");
-  for (const col of ["Task", "Milestone", "Status", "Depends On", "Owner", "Receipt"]) {
+  const headers = hasMilestones
+    ? ["Task", "Milestone", "Status", "Depends On", "Agent", "Commit"]
+    : ["Task", "Status", "Depends On", "Agent", "Commit"];
+  for (const col of headers) {
     hrow.appendChild(el("th", "", col));
   }
   thead.appendChild(hrow);
   table.appendChild(thead);
 
   const tbody = document.createElement("tbody");
-  const msLabels = new Map(graph.milestones.map((m) => [m.milestoneId, m.label]));
+  const msLabels = new Map((graph.milestones ?? []).map((m) => [m.milestoneId, m.label]));
 
   const selectTaskRow = (task: TaskNodeSpec, alsoInspect: boolean): void => {
     selectedTaskId = task.taskId;
@@ -2347,12 +2497,12 @@ export function renderTaskCoverageGraph(
     tr.tabIndex = 0;
     tr.setAttribute("data-wb-target", task.targetId);
     const titleTd = el("td", "wb-matrix-title");
-    if (task.brandIcon) {
-      titleTd.appendChild(renderInlineBrandIcon(task.brandIcon, 16));
-    }
     titleTd.appendChild(document.createTextNode(`${task.taskId} · ${task.title}`));
     tr.appendChild(titleTd);
-    tr.appendChild(el("td", "", msLabels.get(task.milestoneId) ?? task.milestoneId));
+    if (hasMilestones) {
+      const msId = task.milestoneId ?? "";
+      tr.appendChild(el("td", "", (msId ? msLabels.get(msId) ?? msId : "—")));
+    }
 
     const statusTd = el("td");
     const taskStatusLabel =
@@ -2371,24 +2521,20 @@ export function renderTaskCoverageGraph(
     tr.appendChild(
       el("td", "wb-mono-cell", task.dependsOn.length > 0 ? task.dependsOn.join(", ") : "—")
     );
-    tr.appendChild(el("td", "", task.owner ?? "—"));
+    const agentText = formatAgentAttribution(task.agent, task.owner);
+    tr.appendChild(el("td", "wb-row-meta-cell", agentText || "—"));
 
-    const receiptTd = el("td", "wb-mono-cell");
-    if (task.receiptCommit || task.provenance) {
-      receiptTd.appendChild(
-        renderProvenanceStamp(
-          task.provenance ?? {
-            label: "receipt",
-            commit: task.receiptCommit,
-            date: task.receiptAt,
-            verified: false,
-          }
-        )
-      );
+    const commitTd = el("td", "wb-mono-cell wb-tabular");
+    if (task.receiptCommit) {
+      const shortHash = task.receiptCommit.slice(0, 8);
+      const shortDate = task.receiptAt ? ` · ${task.receiptAt.slice(0, 10)}` : "";
+      commitTd.textContent = `${shortHash}${shortDate}`;
+    } else if (task.receiptAt) {
+      commitTd.textContent = task.receiptAt.slice(0, 10);
     } else {
-      receiptTd.textContent = "pending";
+      commitTd.textContent = "—";
     }
-    tr.appendChild(receiptTd);
+    tr.appendChild(commitTd);
 
     tr.addEventListener("click", () => selectTaskRow(task, true));
     tr.addEventListener("keydown", (ev) => {
@@ -2448,26 +2594,25 @@ export function renderEvidenceLedgerTable(
   revision: RevisionData,
   store: WorkbenchStore,
   filterBus?: StageFilterBus,
-  sectionId?: string
+  sectionId?: string,
+  options?: { hideTitle?: boolean }
 ): HTMLElement {
-  const root = el("div", "wb-view wb-ledger-table");
+  const root = el("div", "wb-view wb-ledger-table wb-table-wrap");
   root.setAttribute("data-ledger-id", ledger.ledgerId);
   if (ledger.targetId) root.setAttribute("data-wb-target", ledger.targetId);
 
   const revCommit = revision.commit?.trim() ?? "";
   const ledgerCommit = ledger.subjectCommit?.trim() ?? "";
+  // CRITICAL STALENESS ISOLATION: ONLY variant === "verification" auto-downgrades on commit mismatch!
+  // Historical "reviews" and "coverage" mirrors preserve their recorded historical state cleanly.
   const isVerificationLedger = ledger.variant === "verification";
-  const isCoverageLedger = ledger.variant === "coverage";
-  const isVerificationBoundLedger = isVerificationLedger || isCoverageLedger;
-  const revVerificationStale = isCoverageLedger ? isRevisionVerificationStale(revision) : false;
   const ledgerStale =
     ledger.stale === true ||
-    (isVerificationBoundLedger &&
-      (revVerificationStale || !revCommit || Boolean(ledgerCommit && ledgerCommit !== revCommit)));
+    (isVerificationLedger && (!revCommit || Boolean(ledgerCommit && ledgerCommit !== revCommit)));
   const isStale = (row: LedgerRow): boolean => {
     if (ledgerStale) return true;
     if (row.stale === true || row.status === "stale-needs-rerun") return true;
-    if (!isVerificationBoundLedger) return false;
+    if (!isVerificationLedger) return false;
     const rowCommit = row.commit?.trim() ?? "";
     if (rowCommit && rowCommit !== revCommit) return true;
     return false;
@@ -2475,7 +2620,7 @@ export function renderEvidenceLedgerTable(
 
   const anyRowStale = ledger.rows.some((row) => isStale(row));
   const verificationSummaryStale =
-    isVerificationBoundLedger && (ledgerStale || anyRowStale);
+    isVerificationLedger && (ledgerStale || anyRowStale);
 
   const activeFilters = new Map<string, string>();
   let searchQuery = "";
@@ -2483,15 +2628,55 @@ export function renderEvidenceLedgerTable(
   let sortDir: 1 | -1 = 1;
   const expandedRows = new Set<string>();
 
+  const facetDefs = ledger.facets ?? [
+    { key: "bucket", label: "Bucket" },
+    { key: "category", label: "Category" },
+    { key: "severity", label: "Severity" },
+    { key: "status", label: "Status" },
+  ];
+
+  const getRowFacetValue = (row: LedgerRow, key: string): string | undefined => {
+    if (key === "category") return row.category;
+    if (key === "severity") return row.severity;
+    if (key === "bucket") return row.bucket;
+    if (key === "status") return isStale(row) ? "stale-needs-rerun" : row.status;
+    const f = row.fields?.[key];
+    return f !== undefined ? String(f) : undefined;
+  };
+
+  const hasMultiValueFacet = facetDefs.some((def) => {
+    const vals =
+      def.values && def.values.length > 0
+        ? def.values
+        : Array.from(
+            new Set(
+              ledger.rows
+                .map((r) => getRowFacetValue(r, def.key))
+                .filter((v): v is string => Boolean(v))
+            )
+          );
+    return vals.length >= 2;
+  });
+  const isCompactLedger = ledger.rows.length <= 5 && !hasMultiValueFacet;
+  if (isCompactLedger) {
+    root.classList.add("is-compact");
+  }
+
   const header = el("div", "wb-view-header");
   const hLeft = el("div", "wb-ledger-header-left");
-  hLeft.appendChild(el("h3", "wb-card-title", ledger.title));
+  if (!options?.hideTitle) {
+    hLeft.appendChild(el("h3", "wb-card-title", ledger.title));
+  }
   const countBadge = el("span", "wb-badge wb-status-neutral wb-tabular");
-  hLeft.appendChild(countBadge);
+  if (!isCompactLedger) {
+    hLeft.appendChild(countBadge);
+  }
   if (ledgerStale || verificationSummaryStale) {
     hLeft.appendChild(renderStatusBadge("stale-needs-rerun", "stale-needs-rerun"));
   }
-  header.appendChild(hLeft);
+  if (hLeft.children.length > 0) {
+    header.appendChild(hLeft);
+  }
 
   const searchInput = document.createElement("input");
   searchInput.type = "search";
@@ -2502,8 +2687,12 @@ export function renderEvidenceLedgerTable(
     searchQuery = searchInput.value.trim().toLowerCase();
     renderTable();
   });
-  header.appendChild(searchInput);
-  root.appendChild(header);
+  if (!isCompactLedger) {
+    header.appendChild(searchInput);
+  }
+  if (header.children.length > 0) {
+    root.appendChild(header);
+  }
 
   // Optional summary cards (v1 backward compatibility + strict stale downgrade)
   if (ledger.summaryCards && ledger.summaryCards.length > 0) {
@@ -2526,23 +2715,8 @@ export function renderEvidenceLedgerTable(
     root.appendChild(strip);
   }
 
-  // Facet chip bar
+  // Facet chip bar (omitted cleanly on compact ledgers with <=5 rows and no multi-value facets)
   const facetBar = el("div", "wb-facet-bar");
-  const facetDefs = ledger.facets ?? [
-    { key: "bucket", label: "Bucket" },
-    { key: "category", label: "Category" },
-    { key: "severity", label: "Severity" },
-    { key: "status", label: "Status" },
-  ];
-
-  const getRowFacetValue = (row: LedgerRow, key: string): string | undefined => {
-    if (key === "category") return row.category;
-    if (key === "severity") return row.severity;
-    if (key === "bucket") return row.bucket;
-    if (key === "status") return isStale(row) ? "stale-needs-rerun" : row.status;
-    const f = row.fields?.[key];
-    return f !== undefined ? String(f) : undefined;
-  };
 
   const syncSummaryFromLocal = (): void => {
     if (filterBus) {
@@ -2552,6 +2726,11 @@ export function renderEvidenceLedgerTable(
 
   const renderFacets = (): void => {
     facetBar.innerHTML = "";
+    if (isCompactLedger && activeFilters.size === 0) {
+      facetBar.hidden = true;
+      return;
+    }
+    facetBar.hidden = false;
     for (const def of facetDefs) {
       const vals =
         def.values && def.values.length > 0
@@ -2564,13 +2743,18 @@ export function renderEvidenceLedgerTable(
               )
             );
       if (vals.length === 0) continue;
+      if (vals.length === 1 && !activeFilters.has(def.key) && !(def.values && def.values.length > 0)) {
+        continue;
+      }
 
+      const isReviewsLedger = ledger.variant === "reviews";
       const group = el("div", "wb-facet-group");
       group.appendChild(el("span", "wb-facet-group-label", `${def.label}:`));
       for (const val of vals) {
         const active = activeFilters.get(def.key) === val;
         const count = ledger.rows.filter((r) => getRowFacetValue(r, def.key) === val).length;
-        const chip = el("button", `wb-chip${active ? " is-active" : ""}`);
+        const filterCls = isReviewsLedger ? "wb-review-filter-btn" : "wb-chip";
+        const chip = el("button", `${filterCls}${active ? " is-active" : ""}`);
         chip.type = "button";
         chip.setAttribute("aria-pressed", String(active));
         chip.textContent = `${val} (${count})`;
@@ -2600,7 +2784,9 @@ export function renderEvidenceLedgerTable(
       facetBar.appendChild(reset);
     }
   };
-  root.appendChild(facetBar);
+  if (!isCompactLedger) {
+    root.appendChild(facetBar);
+  }
 
   const tableWrap = el("div", "wb-table-scroll");
   root.appendChild(tableWrap);
@@ -2619,6 +2805,12 @@ export function renderEvidenceLedgerTable(
         return isStale(row) ? "stale-needs-rerun" : row.status;
       case "durationMs":
         return row.durationMs ?? -1;
+      case "commit":
+        return String(row.commit ?? row.fields?.["subject"] ?? row.fields?.["commit"] ?? "");
+      case "reviewer":
+        return formatAgentAttribution(row.agent, row.reviewer);
+      case "iterations":
+        return row.fields?.["iterations"] ?? row.metric ?? "";
       case "sourcePath":
         return formatSourceAnchor(row.sourcePath, row.sourceLine);
       default:
@@ -2632,6 +2824,8 @@ export function renderEvidenceLedgerTable(
         if (getRowFacetValue(row, k) !== v) return false;
       }
       if (searchQuery) {
+        const extraFields = row.fields ? Object.values(row.fields).map((v) => String(v)) : [];
+        const loose = row as unknown as Record<string, unknown>;
         const hay = [
           row.rowId,
           row.title,
@@ -2641,7 +2835,19 @@ export function renderEvidenceLedgerTable(
           row.status,
           row.sourcePath ?? "",
           row.evidence ?? "",
+          row.metric ?? "",
+          row.commit ?? "",
           row.reviewer ?? "",
+          formatAgentAttribution(row.agent, row.reviewer),
+          row.agent?.type ?? "",
+          row.agent?.runtime ?? "",
+          row.agent?.model ?? "",
+          row.agent?.effort ?? "",
+          typeof loose["subject"] === "string" ? loose["subject"] : "",
+          loose["iterations"] !== undefined ? String(loose["iterations"]) : "",
+          typeof loose["disposition"] === "string" ? loose["disposition"] : "",
+          typeof loose["outcome"] === "string" ? loose["outcome"] : "",
+          ...extraFields,
           ...(row.tags ?? []),
         ]
           .join(" ")
@@ -2663,15 +2869,31 @@ export function renderEvidenceLedgerTable(
     countBadge.textContent = `${filtered.length} / ${ledger.rows.length}`;
     tableWrap.innerHTML = "";
 
-    const cols = ledger.columns ?? [
-      { key: "rowId", label: "ID", sortable: true },
-      { key: "title", label: ledger.variant === "verification" ? "Check" : "Item", sortable: true },
-      { key: "category", label: "Category", sortable: true },
-      { key: "status", label: "Status", sortable: true },
-      { key: "sourcePath", label: "Source", sortable: true },
-    ];
+    const cols =
+      ledger.columns ??
+      (ledger.variant === "reviews"
+        ? [
+            { key: "title", label: "Review", sortable: true },
+            { key: "category", label: "Scope", sortable: true },
+            { key: "status", label: "Verdict", sortable: true },
+            { key: "commit", label: "Reviewed subject", sortable: true },
+            { key: "iterations", label: "Iterations", sortable: true },
+            { key: "reviewer", label: "Reviewer", sortable: true },
+          ]
+        : [
+            { key: "rowId", label: "ID", sortable: true },
+            {
+              key: "title",
+              label: ledger.variant === "verification" ? "Check" : "Item",
+              sortable: true,
+            },
+            { key: "category", label: "Category", sortable: true },
+            { key: "status", label: "Status", sortable: true },
+            { key: "sourcePath", label: "Source", sortable: true },
+          ]);
 
     const table = el("table", "wb-data-table");
+    table.setAttribute("aria-label", ledger.title);
     const thead = document.createElement("thead");
     const trHead = document.createElement("tr");
     for (const col of cols) {
@@ -2722,7 +2944,13 @@ export function renderEvidenceLedgerTable(
             if (stale) {
               td.appendChild(renderStatusBadge("stale-needs-rerun", "stale-needs-rerun"));
               if (rawStatus && rawStatus !== "stale-needs-rerun") {
-                td.appendChild(el("span", "wb-chip", `recorded: ${rawStatus}`));
+                td.appendChild(
+                  el(
+                    "span",
+                    ledger.variant === "reviews" ? "wb-row-meta" : "wb-chip",
+                    `recorded: ${rawStatus}`
+                  )
+                );
               }
             } else {
               td.appendChild(renderStatusBadge(rawStatus, rawStatus));
@@ -2757,23 +2985,33 @@ export function renderEvidenceLedgerTable(
           } else if (col.key === "rowId") {
             td.className = "wb-mono-cell wb-tabular";
             td.textContent = row.rowId;
+          } else if (col.key === "commit") {
+            td.className = "wb-mono-cell wb-tabular";
+            const subj = row.commit ?? row.fields?.["subject"] ?? row.fields?.["commit"];
+            td.textContent = subj ? String(subj).slice(0, 12) : "—";
+          } else if (col.key === "reviewer") {
+            const reviewerLabel = formatAgentAttribution(row.agent, row.reviewer);
+            td.textContent = reviewerLabel || "—";
+          } else if (col.key === "iterations") {
+            const iterVal = row.fields?.["iterations"] ?? row.metric;
+            td.textContent = iterVal !== undefined && iterVal !== "" ? String(iterVal) : "—";
           } else if (col.key === "title") {
             if (row.brandIcon) {
               td.appendChild(renderInlineBrandIcon(row.brandIcon, 16));
             }
             td.appendChild(el("strong", "wb-row-title", row.title));
-            if (row.metric) {
+            if (row.metric && ledger.variant !== "reviews") {
               if (stale && PASSING_CLAIM_RE.test(row.metric)) {
                 const stripped = stripPassingClaims(row.metric);
                 const staleMetric = el(
                   "span",
-                  "wb-chip wb-tabular wb-status-stop",
+                  "wb-row-meta wb-tabular wb-status-stop",
                   stripped ? `stale (recorded: ${stripped})` : "stale — rerun required"
                 );
                 staleMetric.setAttribute("data-wb-stale", "true");
                 td.appendChild(staleMetric);
               } else {
-                td.appendChild(el("span", "wb-chip wb-tabular", row.metric));
+                td.appendChild(el("span", "wb-row-meta wb-tabular", row.metric));
               }
             }
           } else {
@@ -2818,19 +3056,38 @@ export function renderEvidenceLedgerTable(
             detail.appendChild(el("code", "wb-evidence-cmd", `$ ${row.command}`));
           }
           const meta = el("div", "wb-evidence-meta");
+          const isReviewsEvidence = ledger.variant === "reviews";
           const effectiveCommit = row.commit?.trim() || ledgerCommit;
           if (effectiveCommit || stale) {
             meta.appendChild(
               el(
                 "span",
-                `wb-chip ${stale ? "wb-status-stop" : ""}`,
+                isReviewsEvidence
+                  ? `wb-row-meta wb-tabular${stale ? " wb-status-stop" : ""}`
+                  : `wb-chip ${stale ? "wb-status-stop" : ""}`,
                 effectiveCommit
                   ? `commit: ${effectiveCommit.slice(0, 8)}${stale ? " (stale-needs-rerun)" : ""}`
                   : "commit: missing (stale-needs-rerun)"
               )
             );
           }
-          if (row.reviewer) meta.appendChild(el("span", "wb-chip", `reviewer: ${row.reviewer}`));
+          const reviewerMeta = isReviewsEvidence
+            ? formatAgentAttribution(row.agent, row.reviewer)
+            : (row.reviewer ?? "");
+          if (reviewerMeta) {
+            meta.appendChild(
+              el(
+                "span",
+                isReviewsEvidence ? "wb-row-meta" : "wb-chip",
+                `reviewer: ${reviewerMeta}`
+              )
+            );
+          }
+          if (isReviewsEvidence && row.fields?.["iterations"] !== undefined) {
+            meta.appendChild(
+              el("span", "wb-row-meta wb-tabular", `iterations: ${row.fields["iterations"]}`)
+            );
+          }
           if (row.provenance) meta.appendChild(renderProvenanceStamp(row.provenance));
 
           const commentBtn = el("button", "wb-btn wb-btn-ghost", "Comment on row");
@@ -2962,6 +3219,10 @@ export function renderReviewVerdicts(
       titleWrap.appendChild(renderInlineBrandIcon(v.brandIcon, 16));
     }
     titleWrap.appendChild(el("h3", "wb-card-title", `${v.reviewer} · ${v.scope}`));
+    const verdictAgent = formatAgentAttribution(v.agent);
+    if (verdictAgent) {
+      titleWrap.appendChild(el("span", "wb-row-meta", verdictAgent));
+    }
     head.appendChild(titleWrap);
     const badges = el("div", "wb-verdict-badges");
     badges.appendChild(renderStatusBadge(verdictLabel, verdictLabel));
@@ -3118,6 +3379,14 @@ export function renderInspectorContent(
     body.appendChild(srcRow);
   }
 
+  const targetAgent = formatAgentAttribution(target.agent);
+  if (targetAgent) {
+    const agRow = el("div", "wb-inspector-source");
+    agRow.appendChild(el("span", "wb-inspector-label", "Agent"));
+    agRow.appendChild(el("span", "wb-row-meta", targetAgent));
+    body.appendChild(agRow);
+  }
+
   if (target.provenance) {
     body.appendChild(renderProvenanceStamp(target.provenance));
   }
@@ -3165,8 +3434,9 @@ export function renderInspectorContent(
     }
     const tMeta = el("div", "wb-task-spec-meta");
     tMeta.appendChild(renderStatusBadge(matchedTask.status, matchedTask.status));
-    if (matchedTask.owner) tMeta.appendChild(el("span", "wb-chip", `owner: ${matchedTask.owner}`));
-    if (matchedTask.domain) tMeta.appendChild(el("span", "wb-chip", `domain: ${matchedTask.domain}`));
+    const taskAgentLabel = formatAgentAttribution(matchedTask.agent, matchedTask.owner);
+    if (taskAgentLabel) tMeta.appendChild(el("span", "wb-row-meta", taskAgentLabel));
+    if (matchedTask.domain) tMeta.appendChild(el("span", "wb-row-meta", matchedTask.domain));
     if (matchedTask.receiptCommit || matchedTask.provenance) {
       tMeta.appendChild(
         renderProvenanceStamp(
@@ -3274,7 +3544,7 @@ export function renderInspectorContent(
   if (relatedDispositions.length > 0) {
     const dispSec = el("div", "wb-inspector-section");
     dispSec.appendChild(
-      el("h3", "wb-subheading", `Reconciled Feedback (${relatedDispositions.length})`)
+      el("h3", "wb-subheading", `Feedback history (${relatedDispositions.length})`)
     );
     for (const d of relatedDispositions) {
       const box = el("div", "wb-mini-disposition");
@@ -3298,4 +3568,4 @@ export function renderInspectorContent(
   container.appendChild(body);
 }
 
-export { statusToTone };
+export { formatAgentAttribution, statusToTone };

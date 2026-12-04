@@ -1,6 +1,6 @@
 ---
 name: workbench
-description: "Workbench compiles session records into revision-scoped HTML drafting workspaces for visual review and target-addressed feedback. Use it when a session's designs, discussions, plans, or results need figure-first inspection and round-trip change requests."
+description: "Workbench compiles session records into revision-scoped HTML drafting workspaces for visual review and target-addressed feedback. Use it when a session's topics, designs, discussions, tasks, or results need figure-first inspection and round-trip change requests."
 allowed-tools: Read, Grep, Glob, Bash, Write, Edit
 skill-type: operation
 ---
@@ -9,87 +9,91 @@ skill-type: operation
 
 Workbench transforms a session's authoritative records into a self-contained, revision-scoped HTML, CSS, and
 TypeScript drafting workspace across `coding`, `authoring`, and `design` sessions under
-[Cowork](../cowork/SKILL.md) or [Workflow](../workflow/SKILL.md). Use it to inspect product designs, session
-discussions and locked decisions, delivery plans, and verified results, and to capture target-addressed change
-requests for round-trip reconciliation.
+[Cowork](../cowork/SKILL.md) or [Workflow](../workflow/SKILL.md). Use it to inspect topics, product designs,
+discussions, task graphs, checks, and reviews, and to capture target-addressed change requests for round-trip
+reconciliation.
 
 ## Principles
 
-### Organize by product, never by process
+### Compose from session evidence, never from a template
 
-Present session work around what the user owns—goal readiness, product designs, recorded discussions, delivery
-dependencies, and frozen-revision results—rather than session rounds, raw tool logs, or internal task numbers.
+Choose pages and views from what the session actually produced—mode and scope, reader question, real evidence,
+then view—rather than cloning the reference showcase or inventing empty placeholder pages.
 
 ### Separate current design from decision debates
 
 Keep `Design` pages strictly devoted to the current architecture, behavior, or visual system, and place every
-open or locked option comparison exclusively on `Discussion`. Connect the two through lightweight `decisionRefs`
-and `affectedRefs` chips so neither page blurs its role.
+open or locked option comparison exclusively on `Discussion`. Link the two with lightweight `decisionRefs` and
+`affectedRefs` chips so neither page blurs its role.
 
-### Lead with figures and concise titles
+### Lead with high-signal figures and plain language
 
-Open every page with a ruled `Title Block` and a visual `Sheet Index`, `Diagram`, `Summary Strip`, or `Register`
-instead of prose walls. Keep page and numbered `Sheet` titles `1–3` word noun phrases, storing status, date,
-commit, and revision metadata in the `Title Block`.
+Open every page with a ruled `Title Block` and a visual `Index`, `Diagram`, `Summary Strip`, or `Register` using
+natural wording (`Index`, `Changes since r1`, `Tasks`, `Checks`, `Reviews`, `Revisit if`). Keep page and
+numbered `Sheet` titles `1–3` word noun phrases free of metadata clutter and decorative icons.
 
-### Preserve stable target identity and honest evidence
+### Preserve stable target identity and honest attribution
 
 Bind every inspectable node, sheet, decision, task, check, specimen, and register row to a deterministic
-`targetId` and source anchor so `r1` feedback re-anchors cleanly in `r2`. Surface verified provenance and exact
-execution states directly from session records, and hand choices, domain edits, and verdicts to their Gobbi
-owners.
+`targetId` and source anchor so `r1` feedback re-anchors cleanly in `r2`. Surface verified provenance and
+structured subagent attribution (`type`, `model`, `effort`) honestly, and hand choices, edits, and verdicts back
+to their Gobbi owners.
 
 ## Rules
 
-- **NEVER fabricate missing goals, provenance, or passing check results.** Emit explicit `goal-unrecorded`,
-  `unverified`, `unavailable`, `not run`, or `stale-needs-rerun` states so reviewers never act on invented
-  evidence.
+- **NEVER fabricate missing goals, provenance, attribution, or passing check results.** Emit explicit
+  `goal-unrecorded`, `unverified`, `unavailable`, `not run`, or `stale-needs-rerun` states so reviewers never act
+  on invented evidence.
 - **NEVER treat a browser click or Feedback draft as binding approval.** Route every user-owned direction choice
   through [Discussion](../discussion/SKILL.md) and every artifact edit through its owning domain workflow.
 - **MUST bind caller-supplied session and topic identifiers, revision IDs, and exact source paths before
-  reading.** Directory scanning without explicit paths can pull the wrong Cowork topic or miss Workflow receipts.
-- **NEVER embed `decision-gate` sections on `Design` pages.** Route all open and locked option comparisons to
-  `Discussion` and link back from `Design` using clickable `decisionRefs` chips.
+  reading.** Directory scanning without explicit paths can pull the wrong topic or miss session receipts.
+- **NEVER embed `decision-gate` sections on `Design` pages or clone the reference showcase blindly.** Place all
+  open and decided option comparisons on `Discussion`, omit pages lacking real evidence, and keep brand icons
+  optional and strictly semantic.
 - **Compile active TypeScript to a `file://`-safe classic bundle with neutral monochrome chrome and four
   disciplined color scopes.** Classic scripts avoid `CORS` failures on disk snapshots while keeping outer chrome
   pure black, white, and grey.
 - **Keep primary navigation viewport-fixed and reconcile every returned `commentId`, `targetId`, and `rev` in the
-  next revision.** Collapsible rails from `768px` upward and narrow drawers below `768px` keep navigation
-  reachable, while immutable reconciliation preserves original quotes and records `received`, `resolved`, or
-  `deferred`.
+  next revision.** Collapsible desktop rails and narrow drawers keep navigation reachable, while immutable
+  reconciliation preserves original quotes and records `received`, `resolved`, or `deferred`.
 
 ## Procedure
 
 ### Phase 1 — Assemble Snapshot
 
-Bind the session's authoritative records into one typed, revision-scoped snapshot manifest with stable
-addressable targets, figure-first sheets, and verified provenance. Done when the snapshot JSON validates against
-[Workbench Schema](schema.md), maps every applicable canonical page without placing decisions on `Design`, and
+Compose a typed, revision-scoped snapshot manifest directly from the session's real records following
+*mode and scope → reader question → evidence → view*. Done when the snapshot JSON validates against
+[Workbench Schema](schema.md), includes only pages backed by real evidence without decisions on `Design`, and
 marks every missing or stale input explicitly.
 
-#### 1.1 Bind caller inputs and scope
+#### 1.1 Bind caller inputs and choose composition shape
 
 - Accept `sessionId`, `topicId`, `revId`, subject commit or timestamp, output directory (default
   `<session-or-topic>/tmp/workbench/rev-NN/`), and exact source paths from the manager. Stop and request missing
   identifiers instead of scanning unrelated trees.
-- Identify active session domains (`coding`, `authoring`, `design`) and mode (`cowork` or `workflow`) to apply
-  the [Page and Domain Mapping](#page-and-domain-mapping) below. For small Cowork work without Planning, project
-  the Topic Contract onto `Plan` and mark planning skipped.
-- Verify `Provenance` (`runtime`, `model`, `effort`, `commit`, `generatedAt`) against launcher or session
-  records. Mark unconfirmed fields `unverified` or `unavailable`, and emit `goal-unrecorded` when no goal exists.
+- Select the smallest shape from [Evidence-Driven Composition](#evidence-driven-composition) that fits the
+  session's real records—never cloning [Analytics Platform Example](examples/analytics-platform/README.md) or
+  forcing heavy Cowork or Workflow ceremony. Use session `Overview` plus optional `Topic` (`kind: "topic"`) pages
+  when a Cowork session spans multiple topics, or omit pages that lack real evidence.
+- Verify `Provenance` and subagent `AgentAttribution` (`type`, `runtime`, `model`, `effort`) against launcher or
+  session records. Mark unconfirmed fields quietly as `unverified` or `unavailable`, and emit `goal-unrecorded`
+  when no goal exists.
 
 #### 1.2 Extract pages, targets, and execution status
 
-- Populate the five canonical page kinds (`overview`, `design`, `discussion`, `plan`, `results`) per
-  [Workbench Schema](schema.md), using `1–3` word noun-phrase page titles and boxed `sheetNo` plus `1–3` word
-  noun-phrase `Sheet` titles. Put `decision-gate` sheets exclusively on `Discussion` (open choices first, locked
-  choices second with `selectedOptionId` and `rationale`) and attach `decisionRefs` chips on `Design`.
+- Populate only applicable pages (`overview`, `topic`, `design`, `discussion`, `plan`, `results`) per
+  [Workbench Schema](schema.md) with `1–3` word noun-phrase titles and plain labels (`Index`, `Changes since r1`,
+  `Commit history`, `Tasks`, `Checks`, `Reviews`). Keep `Discussion` open decisions expanded and locked decisions
+  compact (choice, reason, source, and affected links, showing `Revisit if` only when recorded), keep `Plan` a
+  pure topological task graph (`dependsOn`, optional `milestones`), and make `Design` ontology tables opt-in.
 - Register every inspectable element and page root in `revisions[].targets` with required fields (`targetId`,
-  `pageId`, `artifactId`, `kind`, `label`) plus optional anchors, ontology, and relations. Reuse prior `targetId`
-  values across revisions so deep links and feedback anchors survive edits or sheet renumbering.
-- Bind `Results` verification rows to the frozen commit hash with strict `passed`, `failed`, `not run`, or
-  `inconclusive` states, never marking discovered-but-unrun checks as `passed`. Downgrade stale checks or review
-  verdicts to `stale-needs-rerun` without invalidating non-verification delivered outputs on `Results`.
+  `pageId`, `artifactId`, `kind`, `label`) plus concise relative `sourcePath` anchors, ontology, and attribution.
+  Reuse prior `targetId` values across revisions so deep links and feedback anchors survive edits or renumbering.
+- Bind `Checks` (`variant: "verification"`) and latest `review-verdicts` to the frozen commit hash with strict
+  `passed`, `failed`, `not run`, or `inconclusive` states, downgrading commit mismatches to `stale-needs-rerun`
+  without invalidating non-verification deliverables. Keep historical `Reviews` (`variant: "reviews"`) and
+  `coverage` rows exempt from stale auto-downgrade.
 
 ### Phase 2 — Build and Verify Workbench
 
@@ -98,22 +102,24 @@ and interactive contracts on the delivered files. Done when the disk snapshot ru
 static servers, `verify_workbench.py` exits with zero errors, and desktop and narrow viewports confirm fixed
 navigation and target inspection.
 
-#### 2.1 Render drafting shell, style system, and icon sprite
+#### 2.1 Render shell, style system, and minimal HTML
 
-- Emit `Shell` chrome (`.wb-shell`, `.wb-topbar`, `.wb-rail`, `.wb-stage`, `.wb-inspector`, `.wb-feedback`) and
-  drafting frames (`.wb-tb`, `.wb-sheet`, `.wb-sno`, `.wb-strip`) linked to [Style System](assets/workbench.css)
-  and classic [Workbench Engine](engine/dist/workbench-engine.js), with inlined
-  [Icon Sprite](assets/ui-icons-sprite.svg) and full-color `<symbol id="brand-<slug>">` marks across pages.
-  Generated snapshots copy CSS and JavaScript locally (optionally adding `fonts.css`), whereas the bundled
+- Generate `data/snapshot.json` and `index.html` using a small scratch Python script in `tmp/` rather than
+  hand-editing raw JSON inside HTML, following the
+  [Minimal Standalone HTML Skeleton](#minimal-standalone-html-skeleton) below. Copy
+  [Style System](assets/workbench.css) and [Workbench Engine](engine/dist/workbench-engine.js) into local
+  `assets/` for session snapshots (optionally adding `fonts.css`), whereas the bundled
   [Analytics Platform Example](examples/analytics-platform/README.md) links canonical `../../assets/workbench.css`
   and `../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono` fallbacks.
-- Embed the validated snapshot payload in `<script id="wb-snapshot-data" type="application/json">` and set root
-  state attributes (`data-theme`, `data-rail-collapsed`, `data-inspector-open`, `data-feedback-open`, `data-rev`)
-  as defined in [Workbench Schema](schema.md).
+- Inline [Icon Sprite](assets/ui-icons-sprite.svg) plus any strictly semantic `<symbol id="brand-<slug>">` marks
+  (only where a real service, runtime, or tool is the visual subject—never in `Index`, `Plan` tasks, or `Reviews`
+  cards). Set root state attributes (`data-theme`, `data-rail-collapsed`, `data-inspector-open`,
+  `data-feedback-open`, `data-rev`) and let the classic bundle auto-boot from `#wb-snapshot-data`.
 - Enforce all ten factors in [Workbench Craft Contract](craft-contract.md), including the brighter pure neutral
-  black/white/grey surface ladder, four disciplined color scopes with perimeter `1.5px` `stroke`/`border` status
-  cues (zero left-side bars), unstroked SVG typography, restrained reduced-motion-safe figure micro-motion,
-  filleted `5px` quadratic orthogonal routing, and paired [Asset Licenses](assets/LICENSES.md) provenance.
+  surface ladder, four disciplined color scopes with perimeter `stroke`/`border` status cues (zero left-side
+  bars), high-signal minimalism (zero redundant inner titles, hidden desktop `.wb-toc`, plain muted row metrics),
+  unstroked SVG typography, restrained figure micro-motion, and paired [Asset Licenses](assets/LICENSES.md)
+  provenance.
 
 #### 2.2 Verify structure, assets, and viewports
 
@@ -156,34 +162,72 @@ verified disposition in `rev-N+1`.
 - Return the `rev-N+1` snapshot path and `#rev=<revId>&page=<pageId>&target=<targetId>` anchor links to the
   manager so the user can reopen directly at each changed target and verify closure.
 
+## Evidence-Driven Composition
+
+Never clone `examples/analytics-platform/` as a fixed page skeleton. Pick the smallest shape backed by actual
+session evidence:
+
+| Session Shape | Recommended Pages | Notes |
+|---|---|---|
+| **1-page direct Cowork request** | `Overview` (or single `Topic`) | One primary `Diagram` or `Comparison` plus `Checks` register; omit empty `Discussion`, `Plan`, and `Results` pages. |
+| **Multi-topic Cowork session** | `Overview` (`Topics`) + `Topic` (`T1..Tn`) | One `Topic` page per active topic; add `Discussion` or `Results` only when real debates or review receipts exist. |
+| **Full multi-area product showcase** | `Overview`, `Design` (`D1..Dn`), `Discussion`, `Plan`, `Results` | Product-area `Design` pages with `decisionRefs`, open-first `Discussion`, pure topological `Tasks`, and `Results`. |
+
+## Minimal Standalone HTML Skeleton
+
+Generate `data/snapshot.json` and assemble `index.html` with a small scratch Python script in `tmp/` so JSON
+escaping, sprite inlining, and target registration stay repeatable. Every standalone snapshot needs only this
+15-line shell:
+
+```html
+<!doctype html>
+<html lang="en" data-theme="light" data-rail-collapsed="false" data-inspector-open="false" data-feedback-open="false" data-rev="r1">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Session Workbench</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="assets/workbench.css" />
+  <script defer src="assets/workbench-engine.js"></script>
+</head>
+<body>
+  <!-- Inline assets/ui-icons-sprite.svg (and optional semantic brand sprite) here -->
+  <div class="wb-shell"></div>
+  <script id="wb-snapshot-data" type="application/json">{ /* validated snapshot JSON */ }</script>
+</body>
+</html>
+```
+
 ## Page and Domain Mapping
 
-Each canonical page serves all three domains without inventing separate shells; see [Workbench Schema](schema.md)
-for the six-field [Ontology](../ontology/SKILL.md) definitions across the System, five Pages, five Shell Chrome
-units, three Drafting Framing Primitives, five Sheet Views, three Records, and two Assets.
+Each canonical page serves all three domains without inventing separate shells; include only pages backed by
+session evidence. See [Workbench Schema](schema.md) for the six-field [Ontology](../ontology/SKILL.md)
+definitions across the System, six Pages, five Shell Chrome units, three Drafting Framing Primitives, five Sheet
+Views, three Records, and two Assets.
 
 | Page | Coding | Authoring | Design |
 |---|---|---|---|
-| **Overview** (`overview`) | `Title Block`, `Summary Strip`, `Sheet Index` readiness map, `r1 -> r2` delta `Diagram` | `Title Block`, `Summary Strip`, section readiness `Sheet Index`, amendment delta `Diagram` | `Title Block`, `Summary Strip`, component readiness `Sheet Index`, visual diff delta `Diagram` |
-| **Design** (`design-*`) | Current architecture or operations `Diagram`, ontology table, source `Comparison`, `decisionRefs` chips | Information architecture `Diagram`, prose `Comparison`, ontology table, `decisionRefs` chips | Three-tier `Specimen Sheet`, multi-runtime variants with `Provenance`, live `Comparison`, `decisionRefs` chips |
-| **Discussion** (`discussion`) | `C1 Decision Map`, open then locked architecture `Decision` sheets (`criteriaMatrix`, `affectedRefs`), `Decision Log` | `C1 Decision Map`, open then locked wording or structure `Decision` sheets, `Decision Log` | `C1 Decision Map`, open then locked visual direction `Decision` sheets, `Decision Log` |
-| **Plan** (`plan`) | Acyclic milestone dependency `Diagram` with perimeter point-color status borders, keyboard delivery matrix, receipts | Coverage matrix, milestone dependency `Diagram`, planned vs. completed batch status | Component stage matrix (reference, concept, native build, in-content), dependency `Diagram` |
-| **Results** (`results`) | `Summary Strip`, deliverables `Register`, coverage pipeline `Diagram`, test tiers, mirrors, Coding verdicts, open risks | `Summary Strip`, delivered docs `Register`, before/after prose `Comparison`, checks, Authoring verdicts, open risks | `Summary Strip`, delivered assets `Register`, light/dark render `Comparison`, asset checks, Design verdicts, open risks |
+| **Overview** (`overview`) | `Title Block`, `Summary Strip`, `Index` (`Topics` / `Pages`), `Changes since r1` `Diagram` | `Title Block`, `Summary Strip`, `Index`, amendment delta `Diagram` | `Title Block`, `Summary Strip`, `Index`, visual diff delta `Diagram` |
+| **Topic** (`topic-*`) | Bounded Cowork topic goal, architecture `Diagram`, local `Tasks`, and `Checks` | Bounded topic goal, prose `Comparison`, and doc `Checks` | Bounded topic goal, `Specimen Sheet`, and render `Checks` |
+| **Design** (`design-*`) | Current architecture or flow `Diagram`, source `Comparison`, `decisionRefs` chips, opt-in ontology table | Information architecture `Diagram`, prose `Comparison`, `decisionRefs` chips, opt-in ontology table | Three-tier `Specimen Sheet`, runtime variants with `Provenance`, live `Comparison`, `decisionRefs` chips |
+| **Discussion** (`discussion`) | Optional `Decision Map`, expanded open then compact decided `Decision` sheets (`Revisit if` only when recorded) | Expanded open then compact decided wording or structure `Decision` sheets | Expanded open then compact decided visual direction `Decision` sheets |
+| **Plan** (`plan`) | Pure topological `Tasks` DAG (`dependsOn`, optional `milestones`), live progress, active/blocked tasks first | Pure topological `Tasks` DAG, coverage matrix, planned vs. completed tasks | Pure topological `Tasks` DAG, component stage matrix |
+| **Results** (`results`) | `Summary Strip`, deliverables, `Commit history` / coverage pipeline, `Checks`, `Reviews` (verdicts + history), `Open Risks` | `Summary Strip`, delivered docs, prose `Comparison`, `Checks`, `Reviews`, `Open Risks` | `Summary Strip`, delivered assets, light/dark `Comparison`, `Checks`, `Reviews`, `Open Risks` |
 
 ## References
 
 | Name | Description |
 |---|---|
-| [Workbench Craft Contract](craft-contract.md) | Ten-factor drafting-sheet visual craft standard, brighter pure neutral black/white/grey surface ladder, four disciplined color scopes with perimeter `stroke`/`border` status cues, restrained figure micro-motion, unstroked SVG typography, concise title rules, and fixed-navigation geometry. |
-| [Workbench Schema](schema.md) | Normalized 24-unit six-field Ontology for System, Pages (`overview`, `design`, `discussion`, `plan`, `results`), Shell Chrome, Drafting Primitives, Sheet Views, Records, and Assets, plus snapshot JSON, `Target`, and `Feedback Request` contracts. |
-| [Analytics Platform Example](examples/analytics-platform/README.md) | In-skill plugin-distributable reference snapshot linking canonical `../../assets/workbench.css` and `../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono` fallbacks (zero font binaries inside the plugin), whereas generated session snapshots copy CSS and JavaScript locally and optionally add `fonts.css`. |
-| [Style System](assets/workbench.css) | Zero-dependency drafting-sheet stylesheet implementing the pure neutral black/white/grey surface ladder, four disciplined color scopes, depth stack, system font fallbacks, and fixed navigation geometry. |
+| [Workbench Craft Contract](craft-contract.md) | Ten-factor drafting-sheet visual craft standard, brighter neutral surface ladder, four color scopes, high-signal minimalism, semantic-only brand icons, unstroked SVG text, and restrained figure micro-motion. |
+| [Workbench Schema](schema.md) | Normalized 25-unit six-field Ontology for System, Pages (`overview`, `topic`, `design`, `discussion`, `plan`, `results`), Shell Chrome, Framing Primitives, Sheet Views, Records, and Assets, plus v4 snapshot JSON and `AgentAttribution` contracts. |
+| [Analytics Platform Example](examples/analytics-platform/README.md) | Multi-domain plugin-distributable reference showcase (never a mandatory clone template) linking canonical `../../assets/workbench.css` and `../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono` fallbacks. |
+| [Style System](assets/workbench.css) | Zero-dependency drafting-sheet stylesheet implementing the brighter neutral surface ladder, four disciplined color scopes, depth stack, system font fallbacks, and fixed navigation geometry. |
 | [Icon Sprite](assets/ui-icons-sprite.svg) | Build-validated `24x24` inline SVG symbol sprite for monochrome interface chrome (`wb-ico-*`). |
 | [Asset Licenses](assets/LICENSES.md) | Provenance, upstream versions, and license records for bundled UI icons, brand marks, and optional self-hosted fonts. |
 | [Workbench Engine](engine/dist/workbench-engine.js) | Precompiled `file://`-safe classic JavaScript bundle driving navigation, search, inspector, sheets, figures, registers, and feedback drafts. |
 | [Workbench Verifier](scripts/verify_workbench.py) | Automated verifier checking snapshot JSON, local links, SVG sprite invariants, classic bundle safety, target uniqueness, and immutable feedback reconciliation. |
-| [Cowork](../cowork/SKILL.md) | User-led session mode whose Topic Contract and worktree records Workbench projects. |
+| [Cowork](../cowork/SKILL.md) | User-led session mode whose topics and worktree records Workbench projects lightly without heavy ceremony. |
 | [Workflow](../workflow/SKILL.md) | Checkpointed session mode whose stage records and receipts Workbench projects. |
 | [Discussion](../discussion/SKILL.md) | Owns recording user-owned direction choices surfaced on `Discussion` pages and `Feedback` drafts. |
-| [Review](../review/SKILL.md) | Supplies independent verdicts shown on the `Results` page and verifies resolved changes. |
-| [Ontology](../ontology/SKILL.md) | Defines the six-field unit model used across Workbench specifications and the `Inspector` panel. |
+| [Review](../review/SKILL.md) | Supplies independent verdicts and historical reviews shown on `Results` and verifies resolved changes. |
+| [Ontology](../ontology/SKILL.md) | Defines the six-field unit model used across opt-in Workbench ontology tables and the `Inspector` panel. |

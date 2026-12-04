@@ -1,10 +1,11 @@
 # Workbench Craft Contract
 
-This contract defines the ten-factor drafting-sheet craft standard, pure neutral black/white/grey surface ladder,
-four disciplined color scopes, unstroked SVG typography, concise title discipline, icon sprite validation rules,
-and viewport-fixed navigation geometry enforced across every Workbench snapshot. Every token and layout rule
-below binds [Style System](assets/workbench.css), [Icon Sprite](assets/ui-icons-sprite.svg),
-[Workbench Engine](engine/dist/workbench-engine.js), and [Workbench Verifier](scripts/verify_workbench.py).
+This contract defines the ten-factor drafting-sheet craft standard, brighter pure neutral black/white/grey
+surface ladder, four disciplined color scopes, high-signal minimalism, unstroked SVG typography, concise title
+discipline, icon sprite validation rules, and viewport-fixed navigation geometry enforced across every Workbench
+snapshot. Every token and layout rule below binds [Style System](assets/workbench.css),
+[Icon Sprite](assets/ui-icons-sprite.svg), [Workbench Engine](engine/dist/workbench-engine.js), and
+[Workbench Verifier](scripts/verify_workbench.py).
 
 ## 1. Ten-Factor Drafting-Sheet Craft Standard
 
@@ -27,8 +28,10 @@ below binds [Style System](assets/workbench.css), [Icon Sprite](assets/ui-icons-
   `--wb-ok-text: #15803d`, `--wb-wait: #d97706` with `--wb-wait-text: #b45309`, `--wb-stop: #dc2626`,
   `--wb-neutral: #737373`; Dark: `--wb-ok: #4ade80`, `--wb-wait: #fbbf24`, `--wb-stop: #f87171`,
   `--wb-neutral: #a3a3a3`) strictly within these four bounded surfaces, each meeting WCAG `AA` contrast:
-  1. **Full-color official brand icons (`brand-*`):** visibly rendered across multiple pages (`Overview`,
-     `Design`, `Discussion`, `Plan`, `Results`) with zero grayscale damping at rest.
+  1. **Strictly semantic official brand icons (`brand-*`):** optional and rendered in full official brand color
+     (zero grayscale damping) only where a real service, runtime, or tool is the visual subject—such as an
+     architecture diagram node or visual specimen. Never force brand icons across pages, and never place them in
+     `Index`, `Plan` task rows or graph nodes, or `Reviews` cards.
   2. **Editorial syntax highlighting:** WCAG `AA` color syntax tokens inside code viewers (`.wb-code-pane`) in
      both Light and Dark themes.
   3. **Pinpoint semantic status glyphs and hairline chips:** `.wb-status-ok` (`✓` green), `.wb-status-wait` (`◐`
@@ -36,15 +39,15 @@ below binds [Style System](assets/workbench.css), [Icon Sprite](assets/ui-icons-
      rendered as `○ Planned`) paired with text labels.
   4. **Perimeter stroke- and border-based structural status cues:** status point color is carried by the box's
      full perimeter `stroke` or `border`—crisp semantic SVG node `<rect>` strokes (`1.65px` ok/wait, `1.75px`
-     stop, `1.35px` dashed neutral for `planned` or `not run`), `1.5px` semantic borders on Review Verdict cards
-     and decision outcome banners, and a `2px` semantic border on chosen option cards—alongside the semantic
-     segmented progress bar in `Plan` (`done` emerald plus `in-progress` amber on a neutral track) and semantic
-     proportional bars in `Results` (`passed` emerald, `failed` crimson, `not run` dashed empty), with zero
-     tinted card fills and zero left-edge accent bars.
+     stop, `1.35px` dashed neutral for `planned` or `not run`), `1.5px` semantic borders on `Reviews` verdict
+     cards and decision outcome banners, and a `2px` semantic border on chosen option cards—alongside the
+     semantic segmented progress bar in `Plan` (`done` emerald plus `in-progress` amber on a neutral track) and
+     semantic proportional bars in `Results` (`passed` emerald, `failed` crimson, `not run` dashed empty), with
+     zero tinted card fills and zero left-edge accent bars.
 - Support Light, Dark, and System themes through root `data-theme="light" | "dark"`, persisting explicit user
   selection in `localStorage` without layout shift.
 
-### Factor 2 — Typography, Concise Titles, and Figure-First Copy
+### Factor 2 — Typography, Plain Vocabulary, and High-Signal Minimalism
 
 - Ship canonical [Style System](assets/workbench.css) with system `Inter` and `JetBrains Mono` fallback stacks so
   it stays zero-dependency on disk with zero font binaries inside the plugin and zero network loads on `file://`.
@@ -57,15 +60,24 @@ below binds [Style System](assets/workbench.css), [Icon Sprite](assets/ui-icons-
   `font-variant-ligatures: none` on code and target identifiers.
 - Measure dynamic SVG text lengths with `getComputedTextLength()` (and calibrated static metrics during build
   generation) so node titles, chips, and wire labels never clip or collide.
-- **Concise noun-phrase titles:** write page titles as `1–3` word noun phrases (`Overview`, `Platform`,
-  `Telemetry`, `Discussion`, `Plan`, `Results`) shared verbatim across `Navigation`, `Title Block`, and contents.
-  Pair each `Sheet` title with a boxed monospace `.wb-sno` code (`01`, `S1`, `C1`, `P1`, `R1`) and a `1–3` word
-  noun phrase (`S1 Architecture`, `C1 Decision Map`, `P1 Delivery Graph`, `R2 Verification Pipeline`, `R3 Test
-  Tiers`), omitting version boilerplate, explanatory dashes, and parenthetical counts from titles.
-- **Figure-first composition:** open every page immediately with a `Title Block` followed by a visual
-  `Sheet Index`, `Diagram`, `Summary Strip`, or `Register`. Multi-paragraph prose walls, filler ledes, decorative
-  subtitles, and footer boxes are prohibited; optional `.wb-cap` captions stay at most one sentence, and deeper
-  context belongs in the docked `Inspector`.
+- **Plain, concise noun-phrase titles:** write page titles as `1–3` word noun phrases (`Overview`, `Platform`,
+  `Telemetry`, `Discussion`, `Plan`, `Results`) and use natural section headings (`Index` or `Topics`/`Pages`,
+  `Changes since r1`, `Commit history`, `Tasks`, `Checks`, `Reviews`, `Revisit if`). Pair each `Sheet` title with
+  a boxed monospace `.wb-sno` code (`01`, `S1`, `C1`, `P1`, `R1`) and a `1–3` word noun phrase, omitting version
+  boilerplate, explanatory dashes, and parenthetical counts from titles. Reserve `Release` for an actual release.
+- **High-signal minimalism and zero UI noise:**
+  - Open every page immediately with a `Title Block` followed by a visual `Index`, `Diagram`, `Summary Strip`, or
+    `Register`; prohibit prose walls, filler ledes, decorative subtitles, and footer boxes, keeping optional
+    `.wb-cap` captions at most one sentence.
+  - Drop redundant inner Figure or Register titles inside `.wb-sheet` (the sheet header owns the title), hide
+    `.wb-toc` (`CONTENTS`) on desktop, and omit sidebar target-count footers.
+  - Render inline row metrics as plain muted text—never `.wb-chip` boxes—and collapse repeated
+    `provenance: unverified` warning pills into quiet muted `unverified` text.
+  - Keep concise repo- or session-relative `sourcePath` anchors (never full absolute machine paths).
+  - On `Discussion`, expand open decisions in full and render decided (`locked`) items compactly (choice, reason,
+    source, affected links, with compared options collapsed in `<details>` or `Inspector`), showing `Revisit if`
+    only when recorded, placing one non-binding note in `Feedback` (never repeated per card), and omitting
+    duplicate `Decision Log` tables on small sessions.
 
 ### Factor 3 — Drafting-Sheet Frame and Darker Wire Grammar
 
@@ -120,7 +132,7 @@ Primary `Navigation` remains permanently anchored to the viewport at every scree
 
 | Viewport Range | Navigation Chrome | Geometry and Behavior |
 |---|---|---|
-| Desktop (`>= 768px`) | Fixed `.wb-rail` on ground + fixed `44px` `.wb-topbar` | Collapsible rail (`236px` expanded, `52px` icon-only collapsed via `data-rail-collapsed="true" \| "false"`). Active item uses bold ink plus a `2px` vertical ink bar; stage reserves rail width without overflow. |
+| Desktop (`>= 768px`) | Fixed `.wb-rail` on ground + fixed `44px` `.wb-topbar` | Collapsible rail (`236px` expanded, `52px` icon-only collapsed via `data-rail-collapsed="true" \| "false"`). Active item uses bold ink plus a `2px` vertical ink bar; zero target-count footer; desktop `.wb-toc` hidden; stage reserves rail width without overflow. |
 | Narrow (`< 768px`) | Fixed `44px` `.wb-topbar` + fixed mobile nav drawer | Compact top monochrome bar stays pinned; menu toggle opens a viewport-fixed navigation drawer with focus trap and `Escape` dismissal. |
 
 - Drive `Navigation`, narrow drawer, and `Cmd+K` jump list from one single-source `pages[]` registry in the
@@ -152,10 +164,14 @@ Primary `Navigation` remains permanently anchored to the viewport at every scree
 
 - Give `Diagram` figures full-sheet horizontal breathing room inside `.wb-sheet`; never crush multi-node drawings
   into narrow multi-column cards or nest card-in-card wrappers.
-- **Strict unstroked SVG typography:** never apply `.wb-el-1..4` to SVG `<g>` wrappers; apply level fills and
-  strokes exclusively to shape `<rect>` elements and enforce `stroke: none; stroke-width: 0; paint-order: normal;`
-  on all SVG `<text>` and `<tspan>` elements so text stays razor-sharp in both themes. Place opaque paper label
-  backing rectangles behind wire labels instead of stroking `<text>`.
+- **Strict unstroked SVG typography and container label budget:** never apply `.wb-el-1..4` to SVG `<g>`
+  wrappers; apply level fills and strokes exclusively to shape `<rect>` elements and enforce `stroke: none;
+  stroke-width: 0; paint-order: normal;` on all SVG `<text>` and `<tspan>` elements. Place opaque paper label
+  backing rectangles behind wire labels instead of stroking `<text>`, and keep container labels `<= 24`
+  characters whenever `badge` is set so container titles and badges never collide.
+- **Task-centric `Plan` graphs:** render `Plan` task graphs as pure topological dependency waves ordered by
+  `dependsOn` with zero outer milestone wrapper boxes, zero `[Complete]`/`[authoring]` chips, and zero tech/brand
+  icons on task nodes.
 - Route orthogonal connectors with filleted `5px` quadratic (`Q`) Bezier elbows (`FILLET_RADIUS = 5`), clear
   wire-crossing bridges when orthogonal lines intersect, and badge chips at least `22px` tall.
 - Support orthogonal architecture, flow, operations, and dependency drawings plus `chartKind` modes (`pipeline`,
@@ -166,16 +182,16 @@ Primary `Navigation` remains permanently anchored to the viewport at every scree
 
 ### Factor 9 — Build-Validated Icon Sprite
 
-- Package monochrome interface chrome icons (`assets/ui-icons-sprite.svg`) and official product brand marks inside
-  inline SVG `<symbol>` sprites so every icon renders reliably on `file://` without external requests.
+- Package monochrome interface chrome icons (`assets/ui-icons-sprite.svg`) and optional product brand marks
+  inside inline SVG `<symbol>` sprites so every icon renders reliably on `file://` without external requests.
 - Enforce strict build-time invariants via [Workbench Verifier](scripts/verify_workbench.py):
   - Every `<symbol>` declares an exact `viewBox="0 0 24 24"`.
   - Zero nested `<symbol>` elements inside another `<symbol>`.
   - Strict symbol ID prefixes: `<symbol id="wb-ico-<name>">` for monochrome UI icons and
     `<symbol id="brand-<slug>">` for unmodified official upstream brand marks.
-- Keep `wb-ico-*` icons strictly monochrome (`currentColor`), while rendering official `brand-*` icons in full
-  official brand colors with zero grayscale damping across `Overview`, `Design`, `Discussion`, `Plan`, and
-  `Results`.
+- Keep `wb-ico-*` icons strictly monochrome (`currentColor`). Official `brand-*` icons are optional and strictly
+  semantic—render them in full brand color only where a real service, runtime, or tool is the visual subject
+  (architecture node or specimen), never in `Index`, `Plan` task rows/nodes, or `Reviews` cards.
 - Pair every sprite and optional bundled font set with [Asset Licenses](assets/LICENSES.md) recording upstream
   project name, source URL or package version, license identifier (`MIT`, `Apache-2.0`, `ISC`, `OFL-1.1`, or
   brand guidelines), and modification notice.
@@ -191,14 +207,15 @@ Primary `Navigation` remains permanently anchored to the viewport at every scree
   `Comparison` sheets (`live-param`, `before-after`, `prose-diff`), aligning live renders, baselines, or prose
   diffs beside paired source code.
 - Deliver built-in inspection affordances across every snapshot:
-  - `Cmd+K` / `Ctrl+K` quick search across pages, targets, decisions, tasks, checks, outputs, and risks.
+  - `Cmd+K` / `Ctrl+K` quick search across pages, targets, decisions, tasks, checks, reviews, outputs, and risks.
   - Keyboard navigation (`Escape` closes active drawer, arrow keys traverse registers, `Enter` opens `Inspector`).
-  - Client-side facet chip filtering, instant text search, column sorting, and monochrome 3-bar severity meters on
-    `Register` sheets.
+  - Client-side facet chip filtering, instant text search, column sorting, plain muted inline metrics, and
+    monochrome 3-bar severity meters on `Register` sheets.
   - Clickable `decisionRefs` chips on `Design` sheets jumping to `Discussion`, and `affectedRefs` chips on
     `Discussion` sheets jumping back to `Design` and `Plan`.
-  - Reload-safe `Feedback` drafts in `localStorage` with Markdown and JSON export plus selectable `<textarea>`
-    fallback when `navigator.clipboard` is unavailable on `file://`.
+  - Reload-safe `Feedback` drafts in `localStorage` with plain action labels (`Report a difference`, `Endorse
+    option`), a single non-binding note inside `Feedback`, and Markdown + JSON export plus selectable
+    `<textarea>` fallback on `file://`.
 
 ## 2. Shared Layout and Style Hook Contract
 
@@ -214,7 +231,7 @@ Every generated Workbench HTML document preserves these hooks jointly with [Work
 | Root `<html>` | `data-rev` | Active revision identifier (`"<revId>"`) |
 | `Shell` container | `.wb-shell` | Outer grid framing fixed chrome, drafting stage, and docked drawers |
 | `Top Bar` | `.wb-topbar` | Fixed `44px` monochrome strip with revision switcher, search, theme, feedback |
-| `Navigation` | `.wb-rail` | Viewport-fixed collapsible rail on ground (`>= 768px`) and mobile drawer (`< 768px`) |
+| `Navigation` | `.wb-rail` | Viewport-fixed collapsible rail on ground (`>= 768px`, no footer count) and mobile drawer (`< 768px`) |
 | Active stage | `.wb-stage` | Recessed pure neutral ground hosting `[data-wb-page="<pageId>"]` |
 | `Title Block` | `.wb-tb` | Ruled architectural header grid (`TITLE`, `PAGE`, `STATUS`, `DATE`, `COMMIT`, `REV`) |
 | `Sheet` | `.wb-sheet` | Opaque paper frame with square `1px` outer border and `1px` internal rules |
@@ -223,10 +240,10 @@ Every generated Workbench HTML document preserves these hooks jointly with [Work
 | Sheet caption | `.wb-cap` | Optional `<= 1` sentence sheet caption beneath visual body |
 | Playback transport | `.wb-tp` | Monochrome segmented `Prev` / `Play` / `Next` step control bar |
 | Code viewer | `.wb-code-pane` | Tabular line-numbered code pane with WCAG `AA` editorial color syntax tokens |
-| `Inspector` | `.wb-inspector` | Right-docked `360px` target specification, ontology, relations, and handoff panel |
+| `Inspector` | `.wb-inspector` | Right-docked `360px` target specification, ontology, attribution, relations, and handoff panel |
 | `Feedback` | `.wb-feedback` | Right-docked reload-safe target-addressed change request collector and exporter |
 | Page root | `[data-wb-page="<pageId>"]` | Canonical page root matching snapshot `pages[].pageId` |
-| Target binding | `[data-wb-target="<targetId>"]` | Any selectable diagram node, sheet, decision, task, check, specimen, or row |
+| Target binding | `[data-wb-target="<targetId>"]` | Any selectable diagram node, sheet, decision, task, check, review, specimen, or row |
 | Semantic glyphs | `.wb-status-ok`, `.wb-status-wait`, `.wb-status-stop`, `.wb-status-neutral` | Pinpoint status glyph classes (`✓`, `◐`, `×`, `○`) with text labels |
 | Snapshot data | `<script id="wb-snapshot-data" type="application/json">` | Embedded revision-scoped JSON payload parsed on boot |
 
@@ -237,17 +254,20 @@ Before marking Phase 2 complete, confirm every item holds on the rendered disk s
 - Zero broken relative links, missing optional local fonts, missing images, or `404` local assets.
 - Brighter pure neutral black, white, and grey surface ladder (zero warm/beige tint, zero pastel card or row
   fills, zero cobalt blue chrome, zero decorative top borders, zero left-edge vertical color bars or stripes);
-  color appears strictly in the four disciplined scopes (official `brand-*` icons across pages, `.wb-code-pane`
-  WCAG `AA` syntax highlighting, pinpoint semantic glyphs/hairline chips, and full-perimeter semantic
-  `stroke`/`border` cues (`1.65px`/`1.75px`/`1.35px` SVG node strokes, `1.5px` verdict/outcome borders, `2px`
-  chosen option border) and proportional bars in `Plan`, `Discussion`, and `Results`).
+  color appears strictly in the four disciplined scopes (optional semantic `brand-*` icons on architecture nodes
+  or specimens only, `.wb-code-pane` WCAG `AA` syntax highlighting, pinpoint semantic glyphs/hairline chips, and
+  full-perimeter semantic `stroke`/`border` cues—`1.65px`/`1.75px`/`1.35px` SVG node strokes, `1.5px`
+  verdict/outcome borders, `2px` chosen option border—and proportional bars).
+- High-signal minimalism: zero brand icons in `Index`, `Plan` tasks, or `Reviews` cards; zero outer milestone
+  wrapper boxes or status/domain chips on `Plan` task nodes; zero redundant inner Figure/Register titles inside
+  `.wb-sheet`; hidden desktop `.wb-toc`; no sidebar target-count footer; plain muted inline row metrics; quiet
+  muted `unverified` provenance text; container labels `<= 24` chars when `badge` is set.
 - Strict unstroked SVG typography: zero `.wb-el-1..4` classes on `<g>` wrappers, and `stroke: none; stroke-width:
   0; paint-order: normal;` on all SVG `<text>` and `<tspan>` nodes.
 - Every page opens with a ruled `Title Block` (`.wb-tb`) and leads immediately with a figure, `Summary Strip`, or
   `Register`; zero `decision-gate` sections on `Design` pages; zero multi-paragraph prose walls or filler ledes;
-  `.wb-cap` captions stay `<= 1` sentence.
-- Page titles are `1–3` word noun phrases and numbered `Sheet` titles pair boxed `.wb-sno` with `1–3` word noun
-  phrases, free of version boilerplate, explanatory dashes, and parenthetical counts.
+  `.wb-cap` captions stay `<= 1` sentence; `1–3` word noun-phrase titles using plain vocabulary (`Index`, `Changes
+  since r1`, `Tasks`, `Checks`, `Reviews`, `Revisit if`).
 - Fixed `Navigation` stays visible and operable at `1440px`, `1280px`, `768px`, and `390px` widths without
   horizontal page overflow.
 - Every SVG `<symbol>` declares exact `viewBox="0 0 24 24"`, zero nested symbols, valid `wb-ico-` or `brand-`

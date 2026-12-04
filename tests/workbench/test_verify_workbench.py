@@ -1509,49 +1509,126 @@ class VerifyWorkbenchTests(unittest.TestCase):
             self.assertTrue(any("winnerOptionId 'opt-ghost'" in m for m in msgs))
             self.assertTrue(any("unregistered-aff-target" in m for m in msgs))
 
-    def test_enforces_cross_page_brand_icon_coverage_when_brand_symbols_declared(self) -> None:
+    def test_accepts_sparse_single_page_zero_brand_cowork_snapshot(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            snap = _make_valid_snapshot()
-            # Remove brandIcon from Plan task AND Results check, and add overview sheet-index brandIcons:
-            # 2 pages used (overview + design-core only, 0 non-overview/non-design pages) -> MUST FAIL on 5-page snapshot!
-            for rev in snap["revisions"]:
-                rev["pages"][3]["sections"][0]["graph"]["tasks"][0].pop("brandIcon", None)
-                rev["pages"][4]["sections"][0]["ledger"]["rows"][0].pop("brandIcon", None)
-                rev["pages"][0]["sections"].append(
+            sparse_snap = {
+                "schemaVersion": "3.0.0",
+                "sessionId": "sess-sparse-01",
+                "topicId": "topic-direct-fix",
+                "projectTitle": "Direct Fix",
+                "activeRev": "r1",
+                "revisions": [
                     {
-                        "id": "sec-ov-brand-idx",
-                        "title": "Sheet Index",
-                        "kind": "sheet-index",
-                        "index": {
-                            "groups": [
-                                {
-                                    "label": "DESIGN",
-                                    "entries": [
-                                        {
-                                            "pageId": "design-core",
-                                            "pageCode": "D1",
-                                            "title": "Core",
-                                            "readiness": "ready",
-                                            "brandIcons": ["acme"],
-                                        }
-                                    ],
-                                }
-                            ]
+                        "revId": "r1",
+                        "label": "Direct Cowork fix",
+                        "commit": "abc1234",
+                        "generatedAt": "2026-12-04T01:00:00Z",
+                        "summary": {"pinnedGoal": "Fix retry backoff bug."},
+                        "pages": [
+                            {
+                                "pageId": "topic-retry",
+                                "kind": "topic",
+                                "pageCode": "T1",
+                                "status": "Ready",
+                                "title": "Retry Backoff",
+                                "planningMode": "skipped-cowork",
+                                "sections": [
+                                    {
+                                        "id": "sec-plan-direct",
+                                        "sheetNo": "01",
+                                        "title": "Execution",
+                                        "kind": "task-graph",
+                                        "graph": {
+                                            "graphId": "dag-direct",
+                                            "title": "Execution",
+                                            "planningMode": "skipped-cowork",
+                                            "tasks": [
+                                                {
+                                                    "taskId": "T1",
+                                                    "targetId": "t-direct-1",
+                                                    "title": "Cap exponential backoff",
+                                                    "status": "done",
+                                                    "dependsOn": [],
+                                                    "receiptCommit": "abc1234",
+                                                    "agent": {
+                                                        "type": "developer",
+                                                        "model": "claude-sonnet-4-6",
+                                                        "effort": "high",
+                                                    },
+                                                }
+                                            ],
+                                        },
+                                    },
+                                    {
+                                        "id": "sec-review-hist",
+                                        "sheetNo": "02",
+                                        "title": "Review History",
+                                        "kind": "ledger",
+                                        "ledger": {
+                                            "ledgerId": "l-reviews",
+                                            "title": "Review History",
+                                            "variant": "reviews",
+                                            "rows": [
+                                                {
+                                                    "rowId": "rev-01",
+                                                    "targetId": "t-rev-1",
+                                                    "title": "Code Review",
+                                                    "category": "Retry Guard",
+                                                    "status": "ACCEPT",
+                                                    "commit": "old0001",
+                                                    "fields": {"iterations": "1"},
+                                                    "agent": {
+                                                        "type": "reviewer",
+                                                        "model": "unverified",
+                                                        "effort": "unverified",
+                                                    },
+                                                }
+                                            ],
+                                        },
+                                    },
+                                ],
+                            }
+                        ],
+                        "targets": {
+                            "topic-retry": {
+                                "targetId": "topic-retry",
+                                "pageId": "topic-retry",
+                                "artifactId": "page:topic-retry",
+                                "kind": "page",
+                                "label": "Retry Backoff",
+                            },
+                            "t-direct-1": {
+                                "targetId": "t-direct-1",
+                                "pageId": "topic-retry",
+                                "artifactId": "src/retry.ts",
+                                "kind": "task",
+                                "label": "Cap exponential backoff",
+                            },
+                            "t-rev-1": {
+                                "targetId": "t-rev-1",
+                                "pageId": "topic-retry",
+                                "artifactId": "review-01",
+                                "kind": "verdict",
+                                "label": "Code Review",
+                            },
                         },
+                        "feedbackDispositions": [],
                     }
-                )
-            html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+                ],
+            }
+            # Zero brand-* symbols in sprite -> sparse zero-brand 1-page snapshot MUST pass!
+            ui_only_sprite = (
+                '<svg xmlns="http://www.w3.org/2000/svg" style="display:none">\n'
+                '  <symbol id="wb-ico-home" viewBox="0 0 24 24"><path d="M3 12l9-9 9 9"/></symbol>\n'
+                "</svg>"
+            )
+            html_path = _write_fixture(
+                Path(tmp),
+                snapshot_json=json.dumps(sparse_snap),
+                svg_sprite=ui_only_sprite,
+            )
             findings = vw.verify_html_file(html_path)
-            cov_msgs = [f.message for f in findings if f.check == "brand-icon-coverage"]
-            self.assertGreaterEqual(len(cov_msgs), 1)
-            self.assertTrue(any("at least 3 distinct pages" in m for m in cov_msgs))
-
-            # Adding brandIcon to Results review verdict (non-overview/non-design page -> 3 pages total) passes cleanly
-            for rev in snap["revisions"]:
-                rev["pages"][4]["sections"][1]["verdicts"][0]["brandIcon"] = "acme"
-            html_path2 = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
-            findings2 = vw.verify_html_file(html_path2)
-            self.assertEqual([f for f in findings2 if f.check == "brand-icon-coverage"], [])
+            self.assertEqual(findings, [])
 
     # ── review-04 Blocking Regression Tests (Codex B3, B4, B6) ──
 
@@ -1683,56 +1760,68 @@ class VerifyWorkbenchTests(unittest.TestCase):
                 f"Expected whitespace-padded selectedOptionId failure, got: {findings2}",
             )
 
-    def test_unrendered_option_svg_brand_icon_does_not_satisfy_brand_icon_coverage(self) -> None:
+    def test_validates_agent_attribution_fields(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snap = _make_valid_snapshot()
-            # Keep brand icons ONLY on overview + design-core (2 pages), remove from plan & results,
-            # and place a brand icon ONLY in optionSvg while previewSvg is already non-empty (so optionSvg is unrendered!)
-            for rev in snap["revisions"]:
-                rev["pages"][3]["sections"][0]["graph"]["tasks"][0].pop("brandIcon", None)
-                rev["pages"][4]["sections"][0]["ledger"]["rows"][0].pop("brandIcon", None)
-                rev["pages"][0]["sections"].append(
-                    {
-                        "id": "sec-ov-b5",
-                        "title": "Sheet Index",
-                        "kind": "sheet-index",
-                        "index": {
-                            "groups": [
-                                {
-                                    "label": "DESIGN",
-                                    "entries": [
-                                        {
-                                            "pageId": "design-core",
-                                            "pageCode": "D1",
-                                            "title": "Core",
-                                            "readiness": "ready",
-                                            "brandIcons": ["acme"],
-                                        }
-                                    ],
-                                }
-                            ]
-                        },
-                    }
-                )
-                opt = rev["pages"][2]["sections"][0]["gate"]["options"][0]
-                opt["previewSvg"] = '<svg viewBox="0 0 80 40"><rect width="80" height="40"/></svg>'
-                opt["optionSvg"] = '<svg viewBox="0 0 24 24"><use href="#brand-acme"/></svg>'
-
+            # Invalid agent.type, blank model, and BOM-only effort on Plan task & Review verdict -> rejected!
+            snap["revisions"][1]["pages"][3]["sections"][0]["graph"]["tasks"][0]["agent"] = {
+                "type": "wizard",
+                "model": "   ",
+                "effort": "\ufeff",
+            }
+            snap["revisions"][1]["pages"][4]["sections"][1]["verdicts"][0]["agent"] = "not-an-object"
             html_path = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
             findings = vw.verify_html_file(html_path)
-            cov_msgs = [f.message for f in findings if f.check == "brand-icon-coverage"]
-            self.assertGreaterEqual(
-                len(cov_msgs),
-                1,
-                f"Unrendered optionSvg must NOT satisfy brand-icon-coverage, got: {findings}",
+            self.assertTrue(
+                any(f.check == "status-enum" and "agent.type 'wizard'" in f.message for f in findings)
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "agent.model must be a non-empty string" in f.message for f in findings)
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "agent.effort must be a non-empty string" in f.message for f in findings)
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "field 'agent' must be an object" in f.message for f in findings)
             )
 
-            # Removing previewSvg makes optionSvg the rendered SVG -> discussion page now visibly renders #brand-acme (3rd page, non-overview/non-design) -> PASS!
-            for rev in snap["revisions"]:
-                rev["pages"][2]["sections"][0]["gate"]["options"][0].pop("previewSvg", None)
-            html_path2 = _write_fixture(Path(tmp), snapshot_json=json.dumps(snap))
+            # Codex F7: unhashable agent.type ([] / {}) and malformed optional fields must yield structured findings, never TypeError
+            snap2 = _make_valid_snapshot()
+            snap2["revisions"][1]["pages"][3]["sections"][0]["graph"]["tasks"][0]["agent"] = {
+                "type": [],
+                "model": "gpt-5.4",
+                "effort": "high",
+                "runtime": 42,
+                "source": [],
+                "verified": "true",
+            }
+            snap2["revisions"][1]["pages"][4]["sections"][1]["verdicts"][0]["agent"] = {
+                "type": {},
+                "model": "gpt-5.4",
+                "effort": "high",
+            }
+            html_path2 = _write_fixture(Path(tmp) / "unhashable", snapshot_json=json.dumps(snap2))
             findings2 = vw.verify_html_file(html_path2)
-            self.assertEqual([f for f in findings2 if f.check == "brand-icon-coverage"], [])
+            self.assertTrue(
+                any(f.check == "status-enum" and "agent.type '[]'" in f.message for f in findings2),
+                f"Expected structured status-enum finding for list agent.type, got: {findings2}",
+            )
+            self.assertTrue(
+                any(f.check == "status-enum" and "agent.type '{}'" in f.message for f in findings2),
+                f"Expected structured status-enum finding for dict agent.type, got: {findings2}",
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "agent.runtime must be a non-empty string" in f.message for f in findings2),
+                f"Expected structured finding for non-string agent.runtime, got: {findings2}",
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "agent.source must be a non-empty string" in f.message for f in findings2),
+                f"Expected structured finding for non-string agent.source, got: {findings2}",
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "agent.verified must be a boolean" in f.message for f in findings2),
+                f"Expected structured finding for non-bool agent.verified, got: {findings2}",
+            )
 
 
 class WorkbenchEngineSmokeTests(unittest.TestCase):
@@ -2201,7 +2290,7 @@ function assert(cond, msg) {
   const topProv = host.querySelector(".wb-provenance");
   assert(topProv && topProv.getAttribute("data-provenance-verified") === "false", "Missing provenance must render verified=false");
   assert(topProv.classList.contains("is-unverified"), "Missing provenance must have is-unverified");
-  assert(topProv.textContent.includes("provenance: unverified"), "Missing provenance must show 'provenance: unverified'");
+  assert(topProv.textContent.toLowerCase().includes("unverified") && topProv.querySelector(".wb-provenance-muted") !== null && topProv.querySelector(".wb-provenance-flag") === null, "Unverified provenance must render quiet .wb-provenance-muted text without alarming .wb-provenance-flag box");
   assert(topProv.title === "Unverified provenance (no launcher attestation)", "Missing provenance tooltip mismatch: " + topProv.title);
 
   // Inline code rendering & HTML escaping
@@ -2210,17 +2299,17 @@ function assert(cond, msg) {
   const goalText = host.querySelector(".wb-goal-text");
   assert(goalText && goalText.innerHTML.includes("&lt;unsafe&gt;") && !goalText.innerHTML.includes("<unsafe>"), "HTML must be escaped before inline code");
 
-  // Plan page: task provenance unverified + SVG chip height 22 + 2-line DAG tspan
+  // Plan page: pure topological 3-line task cards (0 milestone containers, 0 chip boxes, clean commit cells; full provenance in Inspector!)
   instA.store.navigatePage("plan");
-  const taskProvs = host.querySelectorAll(".wb-provenance");
-  assert(taskProvs.length >= 2 && taskProvs.every((p) => p.getAttribute("data-provenance-verified") === "false"), "Task as-of/receipt provenance without attestation must be unverified");
-  const chipRects = host.querySelectorAll(".wb-node-chip-bg");
-  assert(chipRects.length >= 1 && chipRects.every((r) => Number(r.getAttribute("height")) >= 22), "SVG node chips must be >= 22px tall");
-  const tspans = host.querySelectorAll("tspan");
-  assert(tspans.length >= 2, "Long DAG task title must wrap onto 2 <tspan> lines");
+  assert(host.querySelectorAll(".wb-container").length === 0, "Topological Plan DAG must render ZERO milestone wrapper containers");
+  assert(host.querySelectorAll(".wb-node-chip-bg").length === 0, "Plan DAG task cards must render ZERO [Complete]/[coding] chip boxes");
+  const planMatrixA = host.querySelector(".wb-delivery-matrix");
+  assert(planMatrixA !== null && planMatrixA.querySelectorAll(".wb-provenance").length === 0, "Plan delivery matrix must NOT stamp provenance: unverified pills on every row");
 
-  // Design figure wire label pill height >= 22
+  // Design figure: SVG node chips >= 22px tall & wire label pill height >= 22
   instA.store.navigatePage("design");
+  const chipRects = host.querySelectorAll(".wb-node-chip-bg");
+  assert(chipRects.length >= 1 && chipRects.every((r) => Number(r.getAttribute("height")) >= 22), "Design SVG node chips must be >= 22px tall");
   const wireRects = host.querySelectorAll(".wb-wire-label-bg");
   assert(wireRects.length >= 1 && wireRects.every((r) => Number(r.getAttribute("height")) >= 22), "SVG wire label pills must be >= 22px tall");
 
@@ -3296,11 +3385,11 @@ function assert(cond, msg) {
     "Navigation rail must order v3 pages canonically (got: " + JSON.stringify(railPages) + ")"
   );
 
-  // Overview Sheet Index: brandIcons rendered on design-core; results entry downgraded because verification is stale
+  // Overview Sheet Index: decorative brandIcons suppressed on Sheet Index; results entry downgraded because verification is stale
   const ovResEntry = host.querySelector('[data-index-page="results"]');
   assert(ovResEntry && ovResEntry.getAttribute("data-wb-stale") === "true" && !ovResEntry.textContent.includes("42 checks passed"), "Stale verification must downgrade Results Sheet Index entry");
   const ovDesEntry = host.querySelector('[data-index-page="design-core"]');
-  assert(ovDesEntry && ovDesEntry.querySelector(".wb-brand-icon-inline") !== null, "Sheet Index must render inline brandIcons");
+  assert(ovDesEntry && ovDesEntry.querySelector(".wb-brand-icon-inline") === null, "Sheet Index must omit decorative brandIcons even when entry.brandIcons is supplied");
 
   // Design page: unstroked SVG <g> fix + full-stroke status on .wb-node-rect (ZERO .wb-node-status-bar) + hover connected-edge spotlight + decisionRefs chip -> Discussion jump
   instV3.store.navigatePage("design-core");
@@ -3365,7 +3454,11 @@ function assert(cond, msg) {
   const criteriaTable = c2Sec.querySelector(".wb-decision-criteria-table");
   const winnerCell = criteriaTable && criteriaTable.querySelectorAll("td").find((td) => td.classList.contains("is-winner"));
   assert(winnerCell && winnerCell.textContent === "Guaranteed", "Criteria matrix winner cell must carry .is-winner without duplicating CSS ::before checkmark (got: " + (winnerCell && winnerCell.textContent) + ")");
-  assert(c2Sec.querySelectorAll(".wb-decision-meta-cell").length === 1 && c2Sec.querySelector(".wb-decision-meta-label").textContent === "Reopen Trigger", "Locked decision with banner rationale must omit duplicate bottom Rationale cell (Reviewer #5)");
+  assert(c2Sec.querySelector(".wb-decision-details") !== null, "Settled locked decision must wrap compared options inside <details class='wb-decision-details'>");
+  assert(c2Sec.querySelector(".wb-decision-details-summary").textContent === "View compared options", "Locked decision disclosure summary must say 'View compared options'");
+  assert(c2Sec.querySelector(".wb-decision-disclaimer") === null, "Decision gate must NOT emit repeated per-card disclaimer");
+  assert(c2Sec.querySelector(".wb-decision-question") === null, "Settled locked decision must NOT repeat questionText above outcome banner");
+  assert(c2Sec.querySelectorAll(".wb-decision-meta-cell").length === 1 && c2Sec.querySelector(".wb-decision-meta-label").textContent === "Revisit if", "Locked decision with banner rationale must omit duplicate bottom Rationale cell and label 'Revisit if'");
   const c3Sec = host.querySelector('[data-wb-section="s-disc-incomplete"]');
   const incompleteBanner = c3Sec && c3Sec.querySelector(".wb-decision-outcome-banner");
   const incompleteHeading = incompleteBanner && incompleteBanner.querySelector(".wb-decision-outcome-title");
@@ -3412,10 +3505,12 @@ function assert(cond, msg) {
   const dagEdgeT2T3 = host.querySelector('[data-edge-id="dag-T2-to-T3"]');
   assert(dagEdgeT1T2 && dagEdgeT1T2.classList.contains("is-live-flow") && dagEdgeT2T3 && dagEdgeT2T3.classList.contains("is-live-flow"), "Edges incident to in-progress task T2 must carry .is-live-flow");
   assert(host.querySelector(".wb-progress-seg-ok") !== null && host.querySelector(".wb-progress-seg-wait") !== null, "Plan progress bar must render semantic .wb-progress-seg-ok and .wb-progress-seg-wait segments");
-  assert(planDagQueuedNode && planDagQueuedNode.textContent.includes("Planned") && !planDagQueuedNode.textContent.includes("queued"), "Plan DAG queued node chip must render 'Planned' instead of raw 'queued' (Codex L1/F4)");
+  assert(planDagQueuedNode && planDagQueuedNode.textContent.includes("○ Queued Task") && !planDagQueuedNode.textContent.includes("queued") && host.querySelectorAll(".wb-node-chip-bg").length === 0, "Plan DAG queued node must render minimal 3-line card with ○ glyph and ZERO chip boxes");
+  const focusBarV3 = host.querySelector(".wb-plan-focus-bar");
+  assert(focusBarV3 && focusBarV3.textContent.includes("1 / 3 done") && focusBarV3.textContent.includes("Active: T2"), "Plan focus bar must show done ratio and active task (got: " + (focusBarV3 && focusBarV3.textContent) + ")");
   const planRows = host.querySelectorAll(".wb-matrix-row");
   assert(planRows.length === 3, "Plan matrix must render all 3 tasks");
-  assert(planRows[0].querySelector(".wb-brand-icon-inline") !== null, "Plan task with brandIcon must render inline brand icon");
+  assert(planRows[0].querySelector(".wb-brand-icon-inline") === null, "Plan delivery matrix must omit decorative per-task brand icons");
   const queuedStatus = planRows[2].querySelector(".wb-status-inline");
   assert(queuedStatus && queuedStatus.classList.contains("wb-status-neutral") && queuedStatus.textContent.includes("○") && queuedStatus.textContent.includes("Planned"), "Plan 'queued' task must map to wb-status-neutral with ○ Planned (got: " + (queuedStatus && queuedStatus.textContent) + ")");
   const activeStatus = planRows[1].querySelector(".wb-status-inline");
@@ -3438,7 +3533,7 @@ function assert(cond, msg) {
   assert(outputsLedger && !outputsLedger.textContent.includes("stale-needs-rerun") && outputsLedger.textContent.includes("ready"), "Results 'outputs' ledger must NEVER be downgraded by stale verification receipts");
   assert(outputsLedger.querySelector(".wb-brand-icon-inline") !== null, "Results ledger row with brandIcon must render inline brand icon");
   assert(verLedgerV3 && verLedgerV3.textContent.includes("stale-needs-rerun") && !verLedgerV3.textContent.includes("476 passed") && verLedgerV3.textContent.includes("stale (recorded: 476)"), "Stale R3 verification ledger must strip unqualified '476 passed' metric (Codex B1)");
-  assert(covLedgerV3 && covLedgerV3.textContent.includes("stale-needs-rerun") && covLedgerV3.textContent.includes("recorded: passed"), "Stale R3b coverage mirror ledger must downgrade to stale-needs-rerun when revision verification is stale (Codex B1)");
+  assert(covLedgerV3 && !covLedgerV3.textContent.includes("stale-needs-rerun") && covLedgerV3.textContent.includes("passed"), "Historical R3b coverage mirror ledger must preserve its recorded state when only verification ledger is stale (Request 5 staleness isolation)");
   const verdictCards = host.querySelectorAll(".wb-verdict-card");
   const verdictCard = verdictCards[0];
   assert(verdictCard && verdictCard.classList.contains("wb-status-stop") && verdictCard.querySelector(".wb-brand-icon-inline") !== null, "Stale .wb-verdict-card must carry wb-status-stop and render optional brandIcon (Codex B5)");
@@ -3453,6 +3548,585 @@ function assert(cond, msg) {
     "Stale R4 verdict with prefix-only summary 'PASS (ACCEPT):' must emit only historical notice without restoring original prefix (Codex Iter-2 Low B1; got: " +
       (prefixOnlySummary && prefixOnlySummary.textContent) +
       ")"
+  );
+
+  // 11) Request 5 Behavioral Contracts:
+  //     - Optional `topic` page + rail topicTitle grouping + zero `.wb-rail-footer`
+  //     - Dogfood Bug #4: SVG container label bounded/truncated cleanly against right badge
+  //     - Dogfood Bug #1: `prose-diff` Parity panel renders `afterCode` on initial "prose" view + suppresses duplicate title/Inspect
+  //     - Discussion: omitted empty `Revisit if`, open gate stays expanded, stance `formatAgentAttribution`
+  //     - Plan: topological wave X columns (parallel wave-0 tasks share X, dependent wave-1 strictly to the right),
+  //       zero milestone boxes, omitted Milestone column when milestones omitted, 3-line `.wb-node-agent-label`,
+  //       and `skipped-cowork` renders "Direct Execution" badge WITH tasks intact
+  //     - Results: historical `variant: "reviews"` preserves older commits WITHOUT `stale-needs-rerun`,
+  //       renders default columns + `formatAgentAttribution`, compact mode `.is-compact` hides search & 1-option chips,
+  //       and `row.metric` renders as quiet `.wb-row-meta` (NOT `.wb-chip`)
+  //     - Feedback drawer: plain labels ("Feedback history", "Endorse option", "Report a difference") + `.wb-feedback-reminder`
+  windowObj.location.hash = "";
+  const v5Snap = {
+    schemaVersion: "3.0.0",
+    sessionId: "sess-v5",
+    topicId: "topic-v5",
+    projectTitle: "Request 5 Minimalism Probe",
+    activeRev: "r1",
+    revisions: [
+      {
+        revId: "r1",
+        label: "r1",
+        commit: "head999",
+        generatedAt: "2026-12-04T01:00:00Z",
+        provenance: { rev: "r1", commit: "head999", verified: true },
+        summary: {
+          pinnedGoal: "Verify Request 5 minimalism, topological DAG, AgentAttribution, and historical reviews.",
+          deltaSinceRev: "r0",
+          delta: [{ kind: "changed", title: "Token verify", detail: "Updated `auth.ts`." }],
+        },
+        targets: {
+          overview: { targetId: "overview", pageId: "overview", artifactId: "p-ov", kind: "page", label: "Overview" },
+          "topic-auth": { targetId: "topic-auth", pageId: "topic-auth", artifactId: "p-top", kind: "page", label: "Auth Flows" },
+          "design-auth": { targetId: "design-auth", pageId: "design-auth", artifactId: "p-des", kind: "page", label: "Auth Design" },
+          "design-core": { targetId: "design-core", pageId: "design-core", artifactId: "p-dcore", kind: "page", label: "Core Design" },
+          "design-storage": { targetId: "design-storage", pageId: "design-storage", artifactId: "p-dstore", kind: "page", label: "Storage Design" },
+          discussion: { targetId: "discussion", pageId: "discussion", artifactId: "p-disc", kind: "page", label: "Discussion" },
+          "plan-dag": { targetId: "plan-dag", pageId: "plan-dag", artifactId: "p-plan", kind: "page", label: "Plan" },
+          "plan-cowork": { targetId: "plan-cowork", pageId: "plan-cowork", artifactId: "p-cowork", kind: "page", label: "Direct Plan" },
+          results: { targetId: "results", pageId: "results", artifactId: "p-res", kind: "page", label: "Results" },
+          "t-par": { targetId: "t-par", pageId: "design-auth", artifactId: "a-par", kind: "parity", label: "Auth Parity" },
+          "t-open-g": { targetId: "t-open-g", pageId: "discussion", artifactId: "a-og", kind: "gate", label: "Token TTL" },
+          "t-locked-norev": { targetId: "t-locked-norev", pageId: "discussion", artifactId: "a-lg", kind: "gate", label: "Hash Algo" },
+          "t-w0a": { targetId: "t-w0a", pageId: "plan-dag", artifactId: "a-p", kind: "task", label: "Schema" },
+          "t-w0b": { targetId: "t-w0b", pageId: "plan-dag", artifactId: "a-p", kind: "task", label: "Docs" },
+          "t-w1": { targetId: "t-w1", pageId: "plan-dag", artifactId: "a-p", kind: "task", label: "Bundle" },
+          "t-cw1": { targetId: "t-cw1", pageId: "plan-cowork", artifactId: "a-cw", kind: "task", label: "Hotfix" },
+          "t-rev-1": { targetId: "t-rev-1", pageId: "results", artifactId: "a-rev", kind: "verdict", label: "Review 01" },
+          "t-rev-2": { targetId: "t-rev-2", pageId: "results", artifactId: "a-rev", kind: "verdict", label: "Review 02" },
+          "t-ver-ok": { targetId: "t-ver-ok", pageId: "results", artifactId: "a-vok", kind: "check", label: "Unit" },
+        },
+        pages: [
+          {
+            pageId: "overview",
+            kind: "overview",
+            pageCode: "Index",
+            status: "Current",
+            title: "Overview",
+            sections: [
+              {
+                id: "s-ov-delta",
+                sheetNo: "02",
+                title: "Changes since r0",
+                kind: "overview-summary",
+              },
+            ],
+          },
+          {
+            pageId: "topic-auth",
+            kind: "topic",
+            topicTitle: "Authentication",
+            pageCode: "T1",
+            status: "Current",
+            title: "Auth Flows",
+            sections: [
+              {
+                id: "s-top-fig",
+                sheetNo: "A1",
+                title: "Auth Zones",
+                kind: "figure",
+                diagram: {
+                  id: "d-top-bug4",
+                  title: "Auth Zones",
+                  width: 420,
+                  height: 160,
+                  containers: [
+                    {
+                      id: "c-long",
+                      label: "Extremely Long Architectural Container Heading That Would Otherwise Collide With Badge",
+                      badge: "ZONE-01",
+                      x: 10,
+                      y: 10,
+                      w: 240,
+                      h: 130,
+                      level: 2,
+                    },
+                  ],
+                  nodes: [
+                    { id: "tn-1", label: "Gateway", x: 30, y: 50, w: 140, h: 64 },
+                  ],
+                  edges: [],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "design-auth",
+            kind: "design",
+            topicTitle: "Authentication",
+            pageCode: "D1",
+            status: "Current",
+            title: "Auth Design",
+            sections: [
+              {
+                id: "s-par-v5",
+                sheetNo: "D1.1",
+                title: "Auth Parity",
+                kind: "parity",
+                targetId: "t-par",
+                parity: {
+                  parityId: "par-v5",
+                  targetId: "t-par",
+                  title: "Auth Parity",
+                  mode: "prose-diff",
+                  language: "typescript",
+                  beforeProse: "Unsigned requests passed through unchecked.",
+                  afterProse: "Verify token signature before dispatch.",
+                  beforeCode: "function auth() { return true; }",
+                  afterCode: "function auth(tok: string) { return verify(tok); }",
+                },
+              },
+            ],
+          },
+          {
+            pageId: "design-core",
+            kind: "design",
+            pageCode: "D2",
+            status: "Current",
+            title: "Core Design",
+            sections: [],
+          },
+          {
+            pageId: "design-storage",
+            kind: "design",
+            pageCode: "D3",
+            status: "Current",
+            title: "Storage Design",
+            sections: [],
+          },
+          {
+            pageId: "discussion",
+            kind: "discussion",
+            pageCode: "C",
+            status: "Current",
+            title: "Discussion",
+            sections: [
+              {
+                id: "s-open-g",
+                sheetNo: "C1",
+                title: "Token TTL",
+                kind: "decision-gate",
+                targetId: "t-open-g",
+                gate: {
+                  gateId: "g-open-v5",
+                  targetId: "t-open-g",
+                  title: "Token TTL",
+                  question: "What TTL should short-lived tokens use?",
+                  disposition: "open",
+                  options: [
+                    { optionId: "opt-15m", label: "15 minutes", pros: ["Tight blast radius"], cons: ["More refreshes"], recommended: true },
+                    { optionId: "opt-1h", label: "1 hour", pros: ["Fewer refreshes"], cons: ["Longer window"] },
+                  ],
+                  stances: [
+                    {
+                      participant: "Security",
+                      agent: { type: "reviewer", model: "gpt-5.4", effort: "high", verified: true },
+                      note: "Prefer 15 minutes.",
+                      prefersOptionId: "opt-15m",
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-locked-norev",
+                sheetNo: "C2",
+                title: "Hash Algo",
+                kind: "decision-gate",
+                targetId: "t-locked-norev",
+                gate: {
+                  gateId: "g-locked-norev",
+                  targetId: "t-locked-norev",
+                  title: "Hash Algo",
+                  question: "Which hash?",
+                  disposition: "locked",
+                  selectedOptionId: "opt-argon",
+                  rationale: "Argon2id is memory-hard.",
+                  decisionSource: "discussion-02",
+                  options: [
+                    { optionId: "opt-argon", label: "Argon2id", pros: ["Memory-hard"], cons: ["CPU cost"] },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "plan-dag",
+            kind: "plan",
+            pageCode: "P1",
+            status: "Current",
+            title: "Plan",
+            sections: [
+              {
+                id: "s-plan-topo",
+                sheetNo: "P1",
+                title: "Topological Graph",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-topo-v5",
+                  title: "Topological Graph",
+                  // Intentionally omit milestones to prove task-first Plan works with zero milestones
+                  tasks: [
+                    {
+                      taskId: "T1",
+                      targetId: "t-w0a",
+                      title: "Schema",
+                      status: "done",
+                      dependsOn: [],
+                      receiptCommit: "aaa1111222",
+                      agent: { type: "developer", model: "claude-sonnet-4-6", effort: "high", verified: true },
+                    },
+                    {
+                      taskId: "T2",
+                      targetId: "t-w0b",
+                      title: "Docs",
+                      status: "in-progress",
+                      dependsOn: [],
+                      agent: { type: "author", model: "unverified", effort: "unverified", verified: false },
+                    },
+                    {
+                      taskId: "T3",
+                      targetId: "t-w1",
+                      title: "Bundle",
+                      status: "queued",
+                      dependsOn: ["T1", "T2"],
+                      agent: { type: "developer", model: "gpt-5.4", effort: "unverified", verified: false },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "plan-cowork",
+            kind: "plan",
+            pageCode: "P2",
+            status: "Current",
+            title: "Direct Plan",
+            sections: [
+              {
+                id: "s-plan-cw",
+                sheetNo: "P2",
+                title: "Direct Tasks",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-cw-v5",
+                  title: "Direct Tasks",
+                  planningMode: "skipped-cowork",
+                  tasks: [
+                    {
+                      taskId: "C1",
+                      targetId: "t-cw1",
+                      title: "Hotfix",
+                      status: "done",
+                      dependsOn: [],
+                      agent: { type: "developer", model: "claude-sonnet-4-6", effort: "medium", verified: true },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "results",
+            kind: "results",
+            pageCode: "R",
+            status: "Current",
+            title: "Results",
+            sections: [
+              {
+                id: "s-res-reviews",
+                sheetNo: "R1",
+                title: "Review History",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-res-reviews",
+                  title: "Review History",
+                  variant: "reviews",
+                  rows: [
+                    {
+                      rowId: "review-01",
+                      targetId: "t-rev-1",
+                      title: "Engine Review",
+                      category: "Engine",
+                      status: "ACCEPT",
+                      commit: "oldrev111", // older historical commit MUST NOT turn stale-needs-rerun!
+                      agent: { type: "reviewer", model: "gpt-5.4", effort: "high", verified: true },
+                      evidence: "All invariants verified.",
+                      fields: { iterations: 2, subject: "engine-core" },
+                    },
+                    {
+                      rowId: "review-02",
+                      targetId: "t-rev-2",
+                      title: "Middleware Review",
+                      category: "Auth",
+                      status: "REVISE",
+                      commit: "8f3c21a9",
+                      agent: { type: "reviewer", model: "gemini-3.1-pro", effort: "high", verified: true },
+                      evidence: "Checked auth path.",
+                      fields: { iterations: 3, subject: "auth-middleware" },
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-res-ver-ok",
+                sheetNo: "R2",
+                title: "Current Verification",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-res-ver-ok",
+                  title: "Current Verification",
+                  variant: "verification",
+                  subjectCommit: "head999",
+                  rows: [
+                    {
+                      rowId: "V1",
+                      targetId: "t-ver-ok",
+                      title: "Unit Suite",
+                      metric: "53 / 53 passed",
+                      status: "passed",
+                      commit: "head999",
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        feedbackDispositions: [],
+      },
+    ],
+  };
+
+  const instV5 = engine.mount(v5Snap, host);
+
+  // Rail: zero .wb-rail-footer, canonical order puts topic right after overview, shared topicTitle renders .wb-rail-group-label,
+  // AND Codex F6: design-auth inside Authentication Topic group is NOT duplicated in the general Design group!
+  assert(host.querySelector(".wb-rail-footer") === null, "Rail must NOT render noisy .wb-rail-footer target counter");
+  const v5RailPages = host.querySelectorAll(".wb-rail-item").map((b) => b.getAttribute("data-wb-page"));
+  assert(
+    JSON.stringify(v5RailPages) === JSON.stringify(["overview", "topic-auth", "design-auth", "design-core", "design-storage", "discussion", "plan-dag", "plan-cowork", "results"]),
+    "Rail must place topic group before general Design group with zero duplicate pageIds (Codex F6; got: " + JSON.stringify(v5RailPages) + ")"
+  );
+  assert(new Set(v5RailPages).size === v5RailPages.length, "Every pageId must appear strictly once in navigation rail (Codex F6)");
+  const railGroupLabels = host.querySelectorAll(".wb-rail-group-label").map((g) => g.textContent);
+  assert(railGroupLabels.includes("Authentication") && railGroupLabels.includes("Design"), "Rail must render both Authentication topic group and ungrouped Design group");
+
+  // Overview F10a: Changes since r0 sheet must suppress duplicate inner <h3>Changes since r0</h3>
+  const deltaSheet = host.querySelector('[data-wb-section="s-ov-delta"]');
+  assert(deltaSheet !== null && deltaSheet.querySelector(".wb-delta-block").querySelector(".wb-card-title") === null, "Overview 'Changes since r0' sheet must NOT emit duplicate inner h3 heading (Codex F10a)");
+  assert(deltaSheet.querySelector(".wb-delta-detail").innerHTML.includes('<code class="wb-inline-code">auth.ts</code>'), "Overview delta rows must still render cleanly");
+
+  // Topic page: Dogfood Bug #4 container label truncation + suppressed duplicate .wb-figure-title inside .wb-sheet
+  instV5.store.navigatePage("topic-auth");
+  assert(host.querySelector(".wb-figure-title") === null, "Figure inside .wb-sheet with title must suppress duplicate .wb-figure-title");
+  assert(host.querySelector(".wb-diagram-svg").getAttribute("aria-label") === "Auth Zones", "Figure SVG must retain aria-label even when toolbar title is suppressed");
+  const contLabel = host.querySelector(".wb-container-label");
+  assert(contLabel && contLabel.textContent.includes("…") && contLabel.textContent.length < 36, "Long SVG container label beside badge must be bounded & ellipsized (Dogfood Bug #4; got: " + (contLabel && contLabel.textContent) + ")");
+
+  // Design page: Dogfood Bug #1 prose-diff initial "prose" view renders afterCode + Antigravity F4 button highlight sync + suppresses duplicate h3 & Inspect
+  instV5.store.navigatePage("design-auth");
+  const parityEl = host.querySelector(".wb-parity-panel");
+  assert(parityEl && parityEl.querySelector(".wb-card-title") === null, "Parity panel inside titled .wb-sheet must suppress duplicate inner h3");
+  assert(parityEl.querySelector(".wb-prose-diff") !== null, "prose-diff Parity panel with beforeProse/afterProse must open on prose-diff view");
+  assert(parityEl.querySelector(".wb-code-pane") !== null && parityEl.querySelector(".wb-code-pane").textContent.includes("verify(tok)"), "prose-diff Parity panel must render afterCode on initial 'prose' view when code is omitted (Dogfood Bug #1)");
+  const parityBtnEls = parityEl.querySelector(".wb-view-header").querySelectorAll("button");
+  const parityHeaderBtns = parityBtnEls.map((b) => b.textContent);
+  assert(!parityHeaderBtns.includes("Inspect"), "Parity panel inside .wb-sheet with Inspect must suppress duplicate Inspect button");
+  const btnBeforePar = parityBtnEls.find((b) => b.textContent === "Before");
+  const btnAfterPar = parityBtnEls.find((b) => b.textContent === "After");
+  const btnProsePar = parityBtnEls.find((b) => b.textContent === "Prose Diff");
+  assert(
+    btnProsePar && btnProsePar.classList.contains("wb-btn-primary") && btnProsePar.getAttribute("aria-pressed") === "true" &&
+      btnAfterPar && btnAfterPar.classList.contains("wb-btn-ghost") && btnAfterPar.getAttribute("aria-pressed") === "false" &&
+      btnBeforePar && btnBeforePar.classList.contains("wb-btn-ghost") && btnBeforePar.getAttribute("aria-pressed") === "false",
+    "Initial prose-diff mode must highlight Prose Diff as wb-btn-primary and Before/After as wb-btn-ghost (Antigravity F4)"
+  );
+  btnAfterPar.click();
+  assert(
+    btnAfterPar.classList.contains("wb-btn-primary") && btnAfterPar.getAttribute("aria-pressed") === "true" &&
+      btnProsePar.classList.contains("wb-btn-ghost") && btnProsePar.getAttribute("aria-pressed") === "false",
+    "Clicking After in prose-diff Parity panel must sync button highlights cleanly (Antigravity F4)"
+  );
+  btnProsePar.click();
+  assert(
+    btnProsePar.classList.contains("wb-btn-primary") && btnProsePar.getAttribute("aria-pressed") === "true" &&
+      btnAfterPar.classList.contains("wb-btn-ghost") && btnAfterPar.getAttribute("aria-pressed") === "false",
+    "Clicking Prose Diff again must restore Prose Diff highlight (Antigravity F4)"
+  );
+
+  // Discussion page: open gate expanded + stance AgentAttribution; locked gate omits empty Revisit if & duplicate Inspect Decision
+  instV5.store.navigatePage("discussion");
+  const openSecV5 = host.querySelector('[data-wb-section="s-open-g"]');
+  assert(openSecV5 && openSecV5.querySelector(".wb-decision-details") === null && openSecV5.querySelectorAll(".wb-option-card").length === 2, "Open decision gate must stay expanded (no <details> collapse)");
+  assert(openSecV5.textContent.includes("reviewer · gpt-5.4 · high"), "Decision stance must format structured AgentAttribution");
+  const lockedNoRevSec = host.querySelector('[data-wb-section="s-locked-norev"]');
+  assert(lockedNoRevSec && lockedNoRevSec.querySelector(".wb-decision-details") !== null, "Settled locked gate must wrap details inside <details>");
+  assert(lockedNoRevSec.querySelector(".wb-decision-meta-split") === null, "Locked gate without reversalEvidence must NOT emit empty 'Revisit if' block");
+  const lockedGateBtns = lockedNoRevSec.querySelectorAll("button").map((b) => b.textContent);
+  assert(!lockedGateBtns.includes("Inspect Decision"), "Decision gate inside .wb-sheet with Inspect must suppress duplicate 'Inspect Decision' button");
+
+  // Plan page: topological wave X columns + zero milestone containers + omitted Milestone column + 3-line .wb-node-agent-label
+  instV5.store.navigatePage("plan-dag");
+  assert(host.querySelectorAll(".wb-container").length === 0, "Topological Plan DAG must render ZERO milestone containers");
+  const nT1 = host.querySelector('[data-node-id="T1"]');
+  const nT2 = host.querySelector('[data-node-id="T2"]');
+  const nT3 = host.querySelector('[data-node-id="T3"]');
+  const xT1 = Number(nT1.querySelector(".wb-node-rect").getAttribute("x"));
+  const xT2 = Number(nT2.querySelector(".wb-node-rect").getAttribute("x"));
+  const xT3 = Number(nT3.querySelector(".wb-node-rect").getAttribute("x"));
+  assert(xT1 === xT2 && xT3 > xT1, "Parallel wave-0 tasks T1/T2 must share X and dependent wave-1 T3 must sit strictly to the right (x=" + [xT1, xT2, xT3].join(",") + ")");
+  assert(nT1.querySelector(".wb-node-agent-label").textContent === "developer · claude-sonnet-4-6 · high", "Attested task agent must render 'developer · claude-sonnet-4-6 · high' on line 3");
+  assert(nT2.querySelector(".wb-node-agent-label").textContent === "author · unverified", "Unverified task agent must render 'author · unverified' on line 3");
+  assert(nT3.querySelector(".wb-node-agent-label").textContent === "developer · gpt-5.4", "Model-only task agent must render 'developer · gpt-5.4' on line 3");
+  const topoHeaders = host.querySelector(".wb-delivery-matrix").querySelectorAll("th").map((th) => th.textContent);
+  assert(
+    JSON.stringify(topoHeaders) === JSON.stringify(["Task", "Status", "Depends On", "Agent", "Commit"]),
+    "Plan matrix without milestones must omit Milestone column (got: " + JSON.stringify(topoHeaders) + ")"
+  );
+
+  // Plan skipped-cowork page: "Direct Execution" badge AND tasks still rendered!
+  instV5.store.navigatePage("plan-cowork");
+  assert(host.querySelector(".wb-dag-stage").textContent.includes("Direct Execution"), "skippedCowork graph must show 'Direct Execution' badge");
+  assert(host.querySelectorAll(".wb-matrix-row").length === 1 && host.querySelector('[data-node-id="C1"]') !== null, "skippedCowork graph with tasks must still render its DAG and matrix");
+
+  // Results page: historical variant="reviews" preserves old commit + default columns + Codex F8 zero .wb-chip + model/subject search + compact mode on single-row verification
+  instV5.store.navigatePage("results");
+  const revLedgerV5 = host.querySelector('[data-ledger-id="l-res-reviews"]');
+  assert(revLedgerV5 && !revLedgerV5.textContent.includes("stale-needs-rerun") && revLedgerV5.textContent.includes("ACCEPT") && revLedgerV5.textContent.includes("oldrev11"), "Historical variant='reviews' ledger must NOT downgrade older commits to stale-needs-rerun");
+  assert(revLedgerV5.textContent.includes("reviewer · gpt-5.4 · high") && revLedgerV5.textContent.includes("reviewer · gemini-3.1-pro · high"), "Reviews ledger must format structured AgentAttribution in Reviewer column");
+  const revCols = revLedgerV5.querySelectorAll("th").map((th) => th.textContent);
+  assert(
+    JSON.stringify(revCols) === JSON.stringify(["Review", "Scope", "Verdict", "Reviewed subject", "Iterations", "Reviewer", "Actions"]),
+    "variant='reviews' ledger must use default review history columns (got: " + JSON.stringify(revCols) + ")"
+  );
+  // Codex F8: zero .wb-chip anywhere in variant="reviews" (toolbar uses .wb-review-filter-btn, Evidence uses .wb-row-meta)
+  assert(revLedgerV5.querySelectorAll(".wb-review-filter-btn").length >= 2, "variant='reviews' multi-status toolbar must use minimal .wb-review-filter-btn buttons");
+  assert(revLedgerV5.querySelectorAll(".wb-chip").length === 0, "variant='reviews' toolbar & rows must emit ZERO .wb-chip elements (Codex F8)");
+  const revEvidenceBtn = revLedgerV5.querySelectorAll("button").find((b) => b.textContent === "Evidence");
+  assert(revEvidenceBtn !== null, "Expected Evidence toggle button on review row");
+  revEvidenceBtn.click();
+  assert(revLedgerV5.querySelector(".wb-ledger-evidence") !== null && revLedgerV5.querySelectorAll(".wb-chip").length === 0, "Expanded variant='reviews' Evidence drawer must emit ZERO .wb-chip elements (Codex F8)");
+  // Codex F8: search haystack matches displayed agent model ('gemini-3.1-pro') and subject ('auth-middleware')
+  const revSearchInput = revLedgerV5.querySelector(".wb-ledger-search");
+  assert(revSearchInput !== null, "Multi-status variant='reviews' ledger must expose search input");
+  revSearchInput.value = "gemini-3.1-pro";
+  revSearchInput.dispatchEvent({ type: "input" });
+  const matchedGeminiRows = revLedgerV5.querySelectorAll(".wb-ledger-row");
+  assert(matchedGeminiRows.length === 1 && matchedGeminiRows[0].textContent.includes("Middleware Review"), "Searching 'gemini-3.1-pro' in variant='reviews' must match the corresponding reviewer row (Codex F8; got " + matchedGeminiRows.length + ")");
+  revSearchInput.value = "auth-middleware";
+  revSearchInput.dispatchEvent({ type: "input" });
+  assert(revLedgerV5.querySelectorAll(".wb-ledger-row").length === 1, "Searching reviewed subject 'auth-middleware' must match");
+  revSearchInput.value = "";
+  revSearchInput.dispatchEvent({ type: "input" });
+  assert(revLedgerV5.querySelectorAll(".wb-ledger-row").length === 2, "Clearing search must restore both review rows");
+
+  const verOkLedger = host.querySelector('[data-ledger-id="l-res-ver-ok"]');
+  assert(verOkLedger && verOkLedger.classList.contains("is-compact") && verOkLedger.querySelector(".wb-ledger-search") === null, "Small single-facet ledger (<=5 rows) must activate .is-compact and hide search input");
+  assert(verOkLedger.querySelector(".wb-row-meta") !== null && verOkLedger.querySelector(".wb-row-meta").textContent === "53 / 53 passed", "Row metric must render as quiet inline .wb-row-meta");
+  assert(verOkLedger.querySelectorAll(".wb-chip").length === 0, "Row metric and compact ledger must NOT render .wb-chip clutter");
+
+  // Feedback drawer: plain UI copy & single top reminder
+  instV5.store.openFeedbackForTarget("t-ver-ok", "change");
+  const fbDrawer = host.querySelector(".wb-feedback");
+  assert(fbDrawer && fbDrawer.textContent.includes("Feedback history"), "Feedback drawer tab must say 'Feedback history'");
+  assert(fbDrawer.querySelector(".wb-feedback-reminder") !== null, "Feedback drawer must show concise .wb-feedback-reminder");
+  const intentOptions = fbDrawer.querySelectorAll("option").map((o) => o.textContent);
+  assert(intentOptions.includes("Endorse option") && intentOptions.includes("Report a difference"), "Feedback intent select must use plain labels (got: " + JSON.stringify(intentOptions) + ")");
+
+  // Codex F5: Plan focus bar topological readiness (never recommend queued task with unfinished prerequisite!)
+  windowObj.location.hash = "";
+  const f5Snap = {
+    schemaVersion: "3.0.0",
+    sessionId: "sess-f5",
+    topicId: "topic-f5",
+    projectTitle: "Plan Focus Bar Topology Probe",
+    activeRev: "r1",
+    revisions: [
+      {
+        revId: "r1",
+        label: "r1",
+        commit: "f5head1",
+        generatedAt: "2026-12-04T02:00:00Z",
+        summary: { pinnedGoal: "Verify topological Next selection." },
+        targets: {
+          "plan-order": { targetId: "plan-order", pageId: "plan-order", artifactId: "p-1", kind: "page", label: "Order" },
+          "plan-wait": { targetId: "plan-wait", pageId: "plan-wait", artifactId: "p-2", kind: "page", label: "Wait" },
+          "t-f5-1": { targetId: "t-f5-1", pageId: "plan-order", artifactId: "a-1", kind: "task", label: "Prereq" },
+          "t-f5-2": { targetId: "t-f5-2", pageId: "plan-order", artifactId: "a-1", kind: "task", label: "Dependent" },
+          "t-w-1": { targetId: "t-w-1", pageId: "plan-wait", artifactId: "a-2", kind: "task", label: "Deferred Prereq" },
+          "t-w-2": { targetId: "t-w-2", pageId: "plan-wait", artifactId: "a-2", kind: "task", label: "Waiting Dependent" },
+        },
+        pages: [
+          {
+            pageId: "plan-order",
+            kind: "plan",
+            pageCode: "P1",
+            status: "Current",
+            title: "Topological Order",
+            sections: [
+              {
+                id: "s-f5-ord",
+                sheetNo: "P1",
+                title: "Reversed Input Order",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-f5-ord",
+                  title: "Reversed Input Order",
+                  // Intentionally list dependent T2 BEFORE prerequisite T1!
+                  tasks: [
+                    { taskId: "T2", targetId: "t-f5-2", title: "Dependent Task", status: "queued", dependsOn: ["T1"] },
+                    { taskId: "T1", targetId: "t-f5-1", title: "Prerequisite Task", status: "queued", dependsOn: [] },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "plan-wait",
+            kind: "plan",
+            pageCode: "P2",
+            status: "Current",
+            title: "Waiting Prerequisites",
+            sections: [
+              {
+                id: "s-f5-wait",
+                sheetNo: "P2",
+                title: "Unfinished Prerequisites",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-f5-wait",
+                  title: "Unfinished Prerequisites",
+                  tasks: [
+                    { taskId: "W1", targetId: "t-w-1", title: "Deferred Prereq", status: "deferred", dependsOn: [] },
+                    { taskId: "W2", targetId: "t-w-2", title: "Waiting Dependent", status: "queued", dependsOn: ["W1"] },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        feedbackDispositions: [],
+      },
+    ],
+  };
+  const instF5 = engine.mount(f5Snap, host);
+  const f5OrderFocus = host.querySelector(".wb-plan-focus-bar");
+  assert(
+    f5OrderFocus && f5OrderFocus.textContent.includes("Next: T1 Prerequisite Task") && !f5OrderFocus.textContent.includes("Next: T2"),
+    "Plan focus bar must recommend topologically ready T1 instead of raw-order dependent T2 (Codex F5; got: " + (f5OrderFocus && f5OrderFocus.textContent) + ")"
+  );
+  instF5.store.navigatePage("plan-wait");
+  const f5WaitFocus = host.querySelector(".wb-plan-focus-bar");
+  assert(
+    f5WaitFocus && f5WaitFocus.textContent.includes("Waiting:") && !f5WaitFocus.textContent.includes("Next: W2"),
+    "Plan focus bar must show Waiting state when queued tasks have unfinished prerequisites (Codex F5; got: " + (f5WaitFocus && f5WaitFocus.textContent) + ")"
   );
 
   console.log("ALL_ENGINE_CONTRACT_PROBES_PASSED");

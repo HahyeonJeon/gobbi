@@ -9,20 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Cross-domain `workbench` `operation` skill (`.gobbi/projects/gobbi/skills/workbench/`) that compiles Coding,
-  Authoring, and Design session records under Cowork or Workflow into self-contained, revision-scoped HTML, CSS,
-  and TypeScript drafting workspaces (`file://`-safe classic bundle at `engine/dist/workbench-engine.js`,
-  zero-dependency neutral `assets/workbench.css` with system `Inter` and `JetBrains Mono` fallbacks, and
-  build-validated `24x24` `assets/ui-icons-sprite.svg`). Defines a normalized 24-unit Ontology (`schema.md`:
-  1 System, 5 canonical page kinds—`Overview`, pure `Design` with clickable `Discussion` cross-link chips,
-  `Discussion` with Decision Map, Open and Locked Option A/B comparisons with rationale, criterion matrices,
-  reopen triggers, and stances plus Decision Log, `Plan`, and `Results` covering Deliverables, Verification
-  Pipeline, Test Tiers and Mirrors, Review Verdicts, and concise Open Risks—5 Shell Chrome units, 3 Drafting
-  Framing Primitives, 5 Sheet Views, 3 Records, and 2 Assets), a 10-factor Drafting-Sheet Craft Contract
-  (`craft-contract.md`) enforcing a brighter pure achromatic neutral black, white, and grey surface ladder (zero
-  beige), unstroked crisp SVG typography, editorial color syntax highlighting in code viewers, perimeter `1.5px`
-  stroke and border point-color status cues (zero left-side accent bars), restrained reduced-motion-safe figure
-  micro-motion, full-color official brand icons across all pages, figure-first composition, concise noun-phrase
+- Cross-domain `workbench` `operation` skill (`.gobbi/projects/gobbi/skills/workbench/`) that composes Coding,
+  Authoring, and Design session records under Cowork or Workflow into evidence-driven, self-contained,
+  revision-scoped HTML, CSS, and TypeScript drafting workspaces (`file://`-safe classic bundle at
+  `engine/dist/workbench-engine.js`, zero-dependency neutral `assets/workbench.css` with system `Inter` and
+  `JetBrains Mono` fallbacks, and build-validated `24x24` `assets/ui-icons-sprite.svg`). Defines a normalized
+  25-unit Ontology (`schema.md`: 1 System, 6 optional canonical page kinds—`Overview`, `Topic` for multi-topic
+  Cowork sessions, pure `Design` with clickable `Discussion` cross-link chips and opt-in ontology tables,
+  `Discussion` with expanded open decisions and compact decided summaries, task-centric `Plan` as a pure
+  topological `dependsOn` graph with optional `milestones`, and `Results` covering Deliverables, `Checks`,
+  `Reviews` with latest verdicts plus historical `variant: "reviews"` tables, Mirrors, and concise `Open Risks`—
+  5 Shell Chrome units, 3 Drafting Framing Primitives, 5 Sheet Views, 3 Records with structured
+  `AgentAttribution`, and 2 Assets), a 10-factor Craft Contract (`craft-contract.md`) enforcing a brighter pure
+  achromatic neutral black, white, and grey surface ladder (zero beige), high-signal minimalism with plain
+  natural vocabulary (`Index`, `Changes since r1`, `Tasks`, `Checks`, `Reviews`, `Revisit if`), unstroked crisp
+  SVG typography, editorial color syntax highlighting in code viewers, perimeter semantic stroke and border
+  point-color status cues (zero left-side accent bars), restrained reduced-motion-safe figure micro-motion,
+  optional strictly semantic official brand icons (architecture nodes or specimens only), concise noun-phrase
   titles, and viewport-fixed navigation, target-addressed `Feedback Request` round-trip reconciliation
   (`received`, `resolved`, `deferred`), and an automated standard-library verifier (`scripts/verify_workbench.py`)
   with unit tests under `tests/workbench/`.
@@ -30,11 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/` (synced into
   `plugins/gobbi/skills/workbench/examples/analytics-platform/` and
   `plugins/antigravity/gobbi/skills/workbench/examples/analytics-platform/` with zero bundled font binaries,
-  linking `../../assets/workbench.css` and `../../engine/dist/workbench-engine.js`). Demonstrates seven pages
-  across five page kinds, containing 23 numbered sheets (`01–03` on `Overview` plus 20 across `Design`,
-  `Discussion`, `Plan`, and `Results`), 11 official open-source icons across pages, 8 verification tiers (`576`
-  executed checks plus `1` live tier explicitly marked `not run`), and an end-to-end `r1` to `r2` reconciliation
-  proof, opening directly over `file://` or via
+  linking `../../assets/workbench.css` and `../../engine/dist/workbench-engine.js`). Illustrates seven pages
+  across five page kinds, containing 20 numbered sheets (`01–02` on `Overview` plus 18 across `Design`,
+  `Discussion`, `Plan`, and `Results`), semantic official open-source icons on architecture nodes and specimens,
+  8 verification check tiers (`576` executed checks plus `1` live tier explicitly marked `not run`), historical
+  reviews, and an end-to-end `r1` to `r2` reconciliation proof, opening directly over `file://` or via
   `python3 -m http.server 4040 --bind 0.0.0.0 --directory .gobbi/projects/gobbi/skills/workbench` at
   `http://<host>:4040/examples/analytics-platform/`.
 

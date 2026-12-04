@@ -1,30 +1,32 @@
-# Analytics Platform — Workbench v3 Reference Showcase
+# Analytics Platform — Workbench Reference Showcase
 
 Analytics Platform is the self-contained, figure-first reference Workbench bundled inside the
-Workbench skill. It spans seven pages across five page kinds, containing 23 numbered sheets
-(`01–03` on `Overview` plus 20 across `Design`, `Discussion`, `Plan`, and `Results`) across both
-`r1` and `r2`.
+Workbench skill (`schemaVersion: "4.0.0"`). It spans seven pages across five page kinds,
+containing 20 numbered sheets (`01–02` on `Overview` plus 18 across `Design`, `Discussion`,
+`Plan`, and `Results`) across both `r1` and `r2`.
 
 ## Pages Included
 
-- **Overview (`overview` · `Index`):** Ruled Title Block, 4-cluster neutral summary strip, 3-column
-  Sheet Index with brand icon badges, visual `r1` to `r2` reconciliation flow, and Revision Changes.
-- **Data Platform (`design-platform` · `D1`):** 11-runtime containerized lakehouse architecture with
-  official full-color brand icons, 6-step opt-in trace, `C2` decision jump chip, and Ontology table.
-- **Event Sync (`design-eventsync` · `D2`):** Operations-console `window-recount` flow with scenario
-  tabs and step strip, rate-budget Source Scope diagram, and syntax-highlighted `test_recount.py:172`
-  Caption Parity diff linked to `C3`.
-- **UI Kit (`design-uikit` · `D3`):** Three-tier specimen grid (`light`, `dark`, `checker`, `2D/2.5D`),
-  multi-runtime comparison (`Claude`, `Codex`, `Antigravity`), and live-parameter `SurfaceCard.tsx`
-  code parity with editorial syntax colors linked to `C4`.
-- **Discussion (`discussion` · `C`):** Dedicated decision workspace with `C1 Decision Map`, open
-  decision `C2 Catalog Boundary`, locked decisions `C3 Mismatch Policy` and `C4 Surface Rim`
-  (complete with criterion comparison matrices, rationale, and Design jump chips), plus `C5 Decision Log`.
-- **Plan (`plan` · `P`):** Four-milestone acyclic 9-task graph with brand icons on every task,
-  synchronized with the keyboard delivery matrix and docked Inspector.
-- **Results (`results` · `R`):** Consolidated deliverables (`R1`), 8-tier proportional Verification
-  Pipeline with brand icons (`R2`), structured Test Tiers (`R3`: `576` executed, `1` live tier
-  `not run`), Source-to-Test Mirrors (`R3b`), Review Verdicts (`R4`), and Open Risks (`R5`).
+- **Overview (`overview` · `Index`):** Ruled Title Block leading with the `T8` release hold,
+  4-cluster summary strip, clean `01 Index` without logo clutter, and `02 Changes since r1`
+  (`02 Baseline` in `r1`).
+- **Data Platform (`design-platform` · `D1`):** `S1 Architecture` with 11 full-color service marks
+  and `C1` decision link, plus concise `S2 Components` register (full six-field Ontology in
+  `Inspector`).
+- **Event Sync (`design-eventsync` · `D2`):** `F1 Recount and retry` across three mismatch
+  scenarios, `F2 Request budgets` rate-scope diagram, and `F3 Runbook and test` prose diff paired
+  with `test_recount.py:172`.
+- **UI Kit (`design-uikit` · `D3`):** `U1 Card variants` in context across three explorations,
+  `U2 Components` (`light`, `dark`, `checker`, `2D/2.5D`), and `U3 Card controls` synced live to
+  `SurfaceCard.tsx`.
+- **Discussion (`discussion` · `C`):** Open decision `C1 Catalog deployment` expanded first with
+  its `R1` revisit condition, followed by decided `C2 Second mismatch` and `C3 Dark surface rim`
+  with collapsible option comparisons and structured agent attribution.
+- **Plan (`plan` · `P`):** `P1 Tasks` pure dependency-wave task graph across nine tasks with
+  structured agent attribution and no milestone boxes or status-chip clutter.
+- **Results (`results` · `R`):** `R1 Deliverables`, `R2 Verification Pipeline` with proportional
+  service tiers, `R3 Checks` (`576` executed, `1` live smoke `not run`), `R4 Reviews`,
+  `R5 Review history`, and `R6 Open risks` (`5 open (2 blockers)`).
 
 ## Opening the Workbench
 

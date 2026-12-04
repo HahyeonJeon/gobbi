@@ -26,7 +26,10 @@ if sys.version_info < (3, 9):
     sys.stderr.write("verify_workbench.py requires Python 3.9 or later.\n")
     raise SystemExit(2)
 
-VALID_PAGE_KINDS = frozenset({"overview", "design", "discussion", "plan", "results"})
+VALID_PAGE_KINDS = frozenset({"overview", "topic", "design", "discussion", "plan", "results"})
+VALID_AGENT_TYPES = frozenset(
+    {"manager", "leader", "developer", "designer", "author", "reviewer", "assistant", "partner"}
+)
 VALID_SHEET_READINESS = frozenset({"ready", "draft", "planned"})
 VALID_FIGURE_CHART_KINDS = frozenset({"pipeline", "stacked-bars", "rate-scope", "decision-map"})
 STRICT_CHECK_STATUSES = frozenset({"passed", "failed", "not run", "inconclusive", "stale-needs-rerun"})
@@ -729,7 +732,6 @@ def _validate_snapshot_data(
         sheet_index_sections: list[tuple[str, dict[str, Any]]] = []
         page_numbered_sheets: dict[str, list[str]] = {}
         page_kinds: dict[str, str] = {}
-        pages_using_brand_icons: set[str] = set()
         discussion_gate_targets: set[str] = set()
 
         pages = rev.get("pages")
@@ -896,9 +898,7 @@ def _validate_snapshot_data(
                     _validate_task_graph(
                         graph_obj,
                         rev_id,
-                        str(pid),
                         declared_symbol_ids,
-                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -907,9 +907,7 @@ def _validate_snapshot_data(
                         _validate_figure_icons(
                             graph_obj.get("diagram"),
                             rev_id,
-                            str(pid),
                             declared_symbol_ids,
-                            pages_using_brand_icons,
                             display_path,
                             script_line,
                             findings,
@@ -919,9 +917,7 @@ def _validate_snapshot_data(
                         sec.get("ledger"),
                         rev_id,
                         rev_commit,
-                        str(pid),
                         declared_symbol_ids,
-                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -935,9 +931,7 @@ def _validate_snapshot_data(
                                 _check_brand_icon_ref(
                                     orow["brandIcon"],
                                     f"Revision '{rev_id}' ontology-table '{sec_id}' rows[{r_idx}]",
-                                    str(pid),
                                     declared_symbol_ids,
-                                    pages_using_brand_icons,
                                     display_path,
                                     script_line,
                                     findings,
@@ -947,9 +941,7 @@ def _validate_snapshot_data(
                         sec,
                         rev_id,
                         rev_commit,
-                        str(pid),
                         declared_symbol_ids,
-                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -958,9 +950,7 @@ def _validate_snapshot_data(
                     _validate_decision_gate(
                         sec.get("gate"),
                         rev_id,
-                        str(pid),
                         declared_symbol_ids,
-                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -969,9 +959,7 @@ def _validate_snapshot_data(
                     _validate_figure_icons(
                         sec.get("diagram"),
                         rev_id,
-                        str(pid),
                         declared_symbol_ids,
-                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -980,10 +968,8 @@ def _validate_snapshot_data(
                     _validate_specimen_assets(
                         sec.get("grid"),
                         rev_id,
-                        str(pid),
                         html_dir,
                         declared_symbol_ids,
-                        pages_using_brand_icons,
                         display_path,
                         script_line,
                         findings,
@@ -1117,6 +1103,14 @@ def _validate_snapshot_data(
                             line=script_line,
                         )
                     )
+            if "agent" in tval and tval["agent"] is not None:
+                _validate_agent_attribution(
+                    tval["agent"],
+                    f"Revision '{rev_id}' target '{tid}'",
+                    display_path,
+                    script_line,
+                    findings,
+                )
 
         # Validate Sheet Index referential integrity + numbered sheet & page completeness against targets & pages
         for si_page_id, si_sec in sheet_index_sections:
@@ -1129,40 +1123,10 @@ def _validate_snapshot_data(
                 page_numbered_sheets,
                 targets,
                 declared_symbol_ids,
-                pages_using_brand_icons,
                 display_path,
                 script_line,
                 findings,
             )
-
-        # Enforce cross-page official brand icon coverage when brand-* sprite symbols are declared
-        declared_brand_symbols = {s for s in declared_symbol_ids if s.startswith("brand-")}
-        if declared_brand_symbols and len(page_ids) >= 2:
-            sample_syms = ", ".join(sorted(declared_brand_symbols)[:5])
-            used_pages = ", ".join(sorted(pages_using_brand_icons)) or "none"
-            if len(page_ids) >= 4:
-                has_non_overview_design = any(
-                    page_kinds.get(p) not in ("overview", "design")
-                    for p in pages_using_brand_icons
-                )
-                if len(pages_using_brand_icons) < 3 or not has_non_overview_design:
-                    findings.append(
-                        Finding(
-                            "brand-icon-coverage",
-                            display_path,
-                            f"Revision '{rev_id}' declares brand-* SVG symbol(s) ({sample_syms}) across {len(page_ids)} pages, but uses official brand icons on only {len(pages_using_brand_icons)} page(s) ({used_pages}); v3 snapshots with >=4 pages require brand icon usage on at least 3 distinct pages including at least one non-overview/non-design page.",
-                            line=script_line,
-                        )
-                    )
-            elif len(pages_using_brand_icons) < 2:
-                findings.append(
-                    Finding(
-                        "brand-icon-coverage",
-                        display_path,
-                        f"Revision '{rev_id}' declares brand-* SVG symbol(s) ({sample_syms}) across {len(page_ids)} pages, but uses official brand icons on only {len(pages_using_brand_icons)} page(s) ({used_pages}); v3 requires brand icon usage across at least 2 pages.",
-                        line=script_line,
-                    )
-                )
 
         # Validate targetId referential integrity across sections, decisions, deltas, summary strips, rows & tasks
         _validate_revision_target_refs(
@@ -1397,9 +1361,7 @@ def _validate_snapshot_data(
 def _check_brand_icon_ref(
     val: Any,
     context: str,
-    owner_page_id: str,
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1425,16 +1387,78 @@ def _check_brand_icon_ref(
                 line=script_line,
             )
         )
-    elif sym_id.startswith("brand-"):
-        pages_using_brand_icons.add(owner_page_id)
+
+
+def _js_strip_text(text: str) -> str:
+    return re.sub(r"^[\s\ufeff]+|[\s\ufeff]+$", "", text)
+
+
+def _validate_agent_attribution(
+    agent: Any,
+    context: str,
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    if not isinstance(agent, dict):
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"{context} field 'agent' must be an object when provided (got {type(agent).__name__}).",
+                line=script_line,
+            )
+        )
+        return
+    agent_type = agent.get("type")
+    if not isinstance(agent_type, str) or agent_type not in VALID_AGENT_TYPES:
+        findings.append(
+            Finding(
+                "status-enum",
+                display_path,
+                f"{context} agent.type '{agent_type}' is invalid (expected one of {sorted(VALID_AGENT_TYPES)}).",
+                line=script_line,
+            )
+        )
+    for req_field in ("model", "effort"):
+        val = agent.get(req_field)
+        if not isinstance(val, str) or not _js_strip_text(val):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context} agent.{req_field} must be a non-empty string (use 'unverified' when unattested).",
+                    line=script_line,
+                )
+            )
+    for opt_str_field in ("runtime", "source"):
+        if opt_str_field in agent and agent[opt_str_field] is not None:
+            opt_val = agent[opt_str_field]
+            if not isinstance(opt_val, str) or not _js_strip_text(opt_val):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{context} agent.{opt_str_field} must be a non-empty string when provided (got {type(opt_val).__name__}).",
+                        line=script_line,
+                    )
+                )
+    if "verified" in agent and agent["verified"] is not None:
+        if not isinstance(agent["verified"], bool):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{context} agent.verified must be a boolean when provided (got {type(agent['verified']).__name__}).",
+                    line=script_line,
+                )
+            )
 
 
 def _validate_task_graph(
     graph: Any,
     rev_id: str,
-    owner_page_id: str,
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1496,9 +1520,15 @@ def _validate_task_graph(
             _check_brand_icon_ref(
                 t["brandIcon"],
                 f"Revision '{rev_id}' task-graph '{graph_id}' task '{tid}'",
-                owner_page_id,
                 declared_symbol_ids,
-                pages_using_brand_icons,
+                display_path,
+                script_line,
+                findings,
+            )
+        if "agent" in t and t["agent"] is not None:
+            _validate_agent_attribution(
+                t["agent"],
+                f"Revision '{rev_id}' task-graph '{graph_id}' task '{tid}'",
                 display_path,
                 script_line,
                 findings,
@@ -1607,9 +1637,7 @@ def _validate_ledger(
     ledger: Any,
     rev_id: str,
     rev_commit: str,
-    owner_page_id: str,
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1662,9 +1690,15 @@ def _validate_ledger(
             _check_brand_icon_ref(
                 row["brandIcon"],
                 f"Revision '{rev_id}' ledger '{ledger_id}' row '{rid}'",
-                owner_page_id,
                 declared_symbol_ids,
-                pages_using_brand_icons,
+                display_path,
+                script_line,
+                findings,
+            )
+        if "agent" in row and row["agent"] is not None:
+            _validate_agent_attribution(
+                row["agent"],
+                f"Revision '{rev_id}' ledger '{ledger_id}' row '{rid}'",
                 display_path,
                 script_line,
                 findings,
@@ -1803,9 +1837,7 @@ def _validate_review_verdicts(
     section: dict[str, Any],
     rev_id: str,
     rev_commit: str,
-    owner_page_id: str,
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -1822,9 +1854,15 @@ def _validate_review_verdicts(
             _check_brand_icon_ref(
                 verdict["brandIcon"],
                 f"Revision '{rev_id}' review verdict '{vid}'",
-                owner_page_id,
                 declared_symbol_ids,
-                pages_using_brand_icons,
+                display_path,
+                script_line,
+                findings,
+            )
+        if "agent" in verdict and verdict["agent"] is not None:
+            _validate_agent_attribution(
+                verdict["agent"],
+                f"Revision '{rev_id}' review verdict '{vid}'",
                 display_path,
                 script_line,
                 findings,
@@ -1965,7 +2003,6 @@ def _validate_sheet_index(
     page_numbered_sheets: dict[str, list[str]],
     targets: dict[str, Any],
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -2106,9 +2143,7 @@ def _validate_sheet_index(
                         _check_brand_icon_ref(
                             bi_val,
                             f"Revision '{rev_id}' sheet-index '{sec_id}' entry '{epage}' brandIcons[{bi_idx}]",
-                            owner_page_id,
                             declared_symbol_ids,
-                            pages_using_brand_icons,
                             display_path,
                             script_line,
                             findings,
@@ -2504,9 +2539,7 @@ def _validate_step_strip(
 def _validate_decision_gate(
     gate: Any,
     rev_id: str,
-    owner_page_id: str,
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -2561,18 +2594,11 @@ def _validate_decision_gate(
                 _check_brand_icon_ref(
                     opt["brandIcon"],
                     f"Revision '{rev_id}' decision gate '{gid}' option '{oid}'",
-                    owner_page_id,
                     declared_symbol_ids,
-                    pages_using_brand_icons,
                     display_path,
                     script_line,
                     findings,
                 )
-            rendered_svg_field = (
-                "previewSvg"
-                if opt.get("previewSvg") is not None
-                else ("optionSvg" if opt.get("optionSvg") is not None else None)
-            )
             for svg_field in ("previewSvg", "optionSvg"):
                 svg_val = opt.get(svg_field)
                 if svg_val is None:
@@ -2600,8 +2626,6 @@ def _validate_decision_gate(
                                     line=script_line,
                                 )
                             )
-                        elif target_id.startswith("brand-") and svg_field == rendered_svg_field:
-                            pages_using_brand_icons.add(owner_page_id)
 
     is_locked_disp = disp in ("locked", "accepted")
     if is_locked_disp and "selectedOptionId" not in gate:
@@ -2790,13 +2814,23 @@ def _validate_decision_gate(
                         )
                     )
 
+    stances = gate.get("stances")
+    if isinstance(stances, list):
+        for st_idx, st in enumerate(stances):
+            if isinstance(st, dict) and "agent" in st and st["agent"] is not None:
+                _validate_agent_attribution(
+                    st["agent"],
+                    f"Revision '{rev_id}' decision gate '{gid}' stances[{st_idx}]",
+                    display_path,
+                    script_line,
+                    findings,
+                )
+
 
 def _validate_figure_icons(
     diagram: Any,
     rev_id: str,
-    owner_page_id: str,
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -3004,8 +3038,6 @@ def _validate_figure_icons(
                             line=script_line,
                         )
                     )
-                elif sym_id.startswith("brand-"):
-                    pages_using_brand_icons.add(owner_page_id)
 
         bar_ratio = node.get("barRatio")
         if bar_ratio is not None:
@@ -3093,10 +3125,8 @@ def _validate_figure_icons(
 def _validate_specimen_assets(
     grid: Any,
     rev_id: str,
-    owner_page_id: str,
     html_dir: Path,
     declared_symbol_ids: set[str],
-    pages_using_brand_icons: set[str],
     display_path: str,
     script_line: int,
     findings: list[Finding],
@@ -3150,8 +3180,6 @@ def _validate_specimen_assets(
                             line=script_line,
                         )
                     )
-                elif sym_id.startswith("brand-"):
-                    pages_using_brand_icons.add(owner_page_id)
             for svg_field in ("previewSvg", "preview25DSvg"):
                 svg_val = item.get(svg_field)
                 if isinstance(svg_val, str):
@@ -3168,8 +3196,6 @@ def _validate_specimen_assets(
                                         line=script_line,
                                     )
                                 )
-                            elif target_id.startswith("brand-"):
-                                pages_using_brand_icons.add(owner_page_id)
 
     for group in (
         grid.get("runtimeComparisons", [])

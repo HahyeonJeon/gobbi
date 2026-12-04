@@ -14,10 +14,10 @@ import { statusClass, type WorkbenchStore } from "./state";
 import type { FeedbackDraft, FeedbackIntent, RevisionData } from "./types";
 
 const INTENTS: Array<{ value: FeedbackIntent; label: string }> = [
-  { value: "change", label: "change — Request modification" },
-  { value: "clarify", label: "clarify — Ask for explanation" },
-  { value: "approve-candidate", label: "approve-candidate — Endorse option" },
-  { value: "harvest-gap", label: "harvest-gap — Record visual/spec gap" },
+  { value: "change", label: "Request change" },
+  { value: "clarify", label: "Ask a question" },
+  { value: "approve-candidate", label: "Endorse option" },
+  { value: "harvest-gap", label: "Report a difference" },
 ];
 
 export interface FeedbackExportEnvelope {
@@ -152,7 +152,7 @@ export function renderFeedbackDrawer(
   const header = el("div", "wb-drawer-header");
   const titleGroup = el("div", "wb-drawer-title-group");
   titleGroup.appendChild(el("span", "wb-drawer-kicker", `Feedback · ${state.activeRevId}`));
-  titleGroup.appendChild(el("h2", "wb-drawer-title", "Feedback & Reconciliation"));
+  titleGroup.appendChild(el("h2", "wb-drawer-title", "Feedback"));
   header.appendChild(titleGroup);
 
   const closeBtn = el("button", "wb-btn wb-btn-ghost wb-drawer-close", "Close");
@@ -175,7 +175,7 @@ export function renderFeedbackDrawer(
   const dispTab = el(
     "button",
     `wb-btn ${state.feedbackTab === "dispositions" ? "wb-btn-primary" : "wb-btn-ghost"}`,
-    `Reconciled Dispositions (${dispositions.length})`
+    `Feedback history (${dispositions.length})`
   );
   dispTab.type = "button";
   dispTab.addEventListener("click", () => store.setFeedbackTab("dispositions"));
@@ -216,6 +216,13 @@ export function renderFeedbackDrawer(
   const form = document.createElement("form");
   form.className = "wb-feedback-form";
   form.setAttribute("data-composer-rev", composerRev);
+  form.appendChild(
+    el(
+      "p",
+      "wb-feedback-reminder",
+      "Comments save locally as review drafts and do not lock decisions until applied."
+    )
+  );
 
   if (isRevMismatch) {
     const revNotice = el("div", "wb-card wb-composer-rev-lock wb-status-wait");

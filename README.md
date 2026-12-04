@@ -335,30 +335,33 @@ Each domain adds its own fields in its own skill.
 
 Use [Workbench](.gobbi/projects/gobbi/skills/workbench/SKILL.md) (`gobbi:workbench`, Codex: `$workbench`) when a
 Coding, Authoring, or Design session under Cowork or Workflow needs figure-first visual review. This cross-domain
-`operation` skill compiles a session's authoritative records into a self-contained, revision-scoped HTML, CSS,
-and TypeScript drafting workspace with a `file://`-safe classic bundle and zero external network dependencies.
-Its normalized 24-unit Ontology covers 1 System, 5 canonical page kinds (`Overview`, pure `Design` with clickable
-`Discussion` cross-link chips, `Discussion` with a Decision Map, Open and Locked Option A/B comparisons including
-rationale, criterion matrices, reopen triggers, and stances plus a Decision Log, `Plan` with point-color
-structural status cues and official brand icons, and `Results` consolidating Deliverables, Verification Pipeline,
-Test Tiers and Mirrors, Review Verdicts, and concise Open Risks), 5 Shell Chrome units, 3 Drafting Framing
-Primitives (`Title Block`, `Sheet`, `Summary Strip`), 5 Sheet Views (`Diagram`, `Decision`, `Comparison`,
-`Specimen Sheet`, `Register`), 3 Records, and 2 Assets. A 10-factor Drafting-Sheet Craft Contract enforces a
-brighter pure achromatic neutral black, white, and grey surface ladder (zero beige), unstroked crisp SVG
-typography, editorial color syntax highlighting in code viewers, perimeter `1.5px` stroke and border point-color
-status cues (zero left-side accent bars), restrained reduced-motion-safe figure micro-motion, full-color official
-brand icons across all pages, figure-first composition, concise noun-phrase page and sheet titles, viewport-fixed
-desktop and narrow navigation, build-validated `24x24` SVG sprites, and explicit provenance and execution states. Target-addressed `Feedback Request` drafts bind to stable `targetId` anchors, route direction
-choices to Discussion and edits to their owning domain workflows, and reconcile each returned `commentId` as
-`received`, `resolved`, or `deferred` in the next revision.
+`operation` skill composes a self-contained, revision-scoped HTML, CSS, and TypeScript workspace directly from
+session evidence (`file://`-safe classic bundle, zero external network dependencies) without forcing heavy
+ceremony or template cloning. Its normalized 25-unit Ontology covers 1 System, 6 optional canonical page kinds
+(`Overview`, `Topic` for multi-topic Cowork sessions, pure `Design` with clickable `Discussion` cross-link chips
+and opt-in ontology tables, `Discussion` with expanded open choices and compact decided summaries, task-centric
+`Plan` ordered as a pure topological `dependsOn` graph, and `Results` consolidating Deliverables, `Checks`,
+`Reviews` with latest verdicts plus historical review tables, Mirrors, and concise `Open Risks`), 5 Shell Chrome
+units, 3 Drafting Framing Primitives (`Title Block`, `Sheet`, `Summary Strip`), 5 Sheet Views (`Diagram`,
+`Decision`, `Comparison`, `Specimen Sheet`, `Register`), 3 Records (including structured `AgentAttribution`), and
+2 Assets. A 10-factor Craft Contract enforces a brighter pure achromatic neutral black, white, and grey surface
+ladder (zero beige), high-signal minimalism with plain natural vocabulary (`Index`, `Changes since r1`, `Tasks`,
+`Checks`, `Reviews`, `Revisit if`), unstroked crisp SVG typography, editorial color syntax highlighting in code
+viewers, perimeter semantic stroke and border point-color cues (zero left-side accent bars), restrained
+reduced-motion-safe figure micro-motion, optional strictly semantic official brand icons (architecture nodes or
+specimens only), viewport-fixed desktop and narrow navigation, build-validated `24x24` SVG sprites, and explicit
+provenance and execution states. Target-addressed `Feedback Request` drafts bind to stable `targetId` anchors,
+route direction choices to Discussion and edits to their owning domain workflows, and reconcile each returned
+`commentId` as `received`, `resolved`, or `deferred` in the next revision.
 
 See the plugin-distributable
 [Analytics Platform showcase](.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/README.md)
 (`.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/`) for a complete multi-domain reference
-workspace spanning seven pages across five page kinds, containing 23 numbered sheets (`01–03` on `Overview` plus
-20 across `Data Platform`, `Event Sync`, `UI Kit`, `Discussion`, `Plan`, and `Results`), 11 official open-source
-icons across pages, 8 verification tiers (`576` executed checks plus `1` live tier `not run`), and an end-to-end
-`r1` to `r2` reconciliation proof. It bundles zero font binaries, linking `../../assets/workbench.css` and
+workspace (illustrative only—sessions compose only the pages backed by real evidence) spanning seven pages across
+five page kinds, containing 20 numbered sheets (`01–02` on `Overview` plus 18 across `Design`, `Discussion`,
+`Plan`, and `Results`), semantic official open-source icons on architecture nodes and specimens, 8 verification
+check tiers (`576` executed checks plus `1` live tier `not run`), historical reviews, and an end-to-end `r1` to
+`r2` reconciliation proof. It bundles zero font binaries, linking `../../assets/workbench.css` and
 `../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono` fallbacks. Open
 `.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/index.html` directly over `file://`, or serve
 the skill directory locally with
