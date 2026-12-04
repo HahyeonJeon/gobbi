@@ -27,6 +27,30 @@ if sys.version_info < (3, 9):
     raise SystemExit(2)
 
 VALID_PAGE_KINDS = frozenset({"overview", "topic", "design", "discussion", "plan", "results"})
+VALID_SECTION_KINDS = frozenset(
+    {
+        "overview-summary",
+        "sheet-index",
+        "figure",
+        "decision-gate",
+        "parity",
+        "specimen-grid",
+        "task-graph",
+        "ledger",
+        "ontology-table",
+        "review-verdicts",
+        "prose",
+        "codebase-structure",
+    }
+)
+VALID_CODEBASE_SYMBOL_KINDS = frozenset(
+    {"class", "interface", "protocol", "struct", "enum", "module", "function", "type"}
+)
+VALID_CODEBASE_SYMBOL_VIS = frozenset({"public", "internal"})
+VALID_CODEBASE_METHOD_VIS = frozenset({"public", "protected"})
+SVG_LOCAL_URL_RE = re.compile(r"""url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)""", re.IGNORECASE)
+SVG_URL_ATTRS = ("fill", "stroke", "mask", "clip-path", "filter", "style")
+RUNTIME_CODEX_O_RE = re.compile(r"\bo[134](?:-|\b)", re.IGNORECASE)
 VALID_AGENT_TYPES = frozenset(
     {"manager", "leader", "developer", "designer", "author", "reviewer", "assistant", "partner"}
 )
@@ -469,6 +493,7 @@ def _check_inline_svgs(
     """
     symbol_ids: set[str] = set()
     all_svg_ids: set[str] = set()
+    local_url_refs: list[tuple[int, str, str]] = []
     svg_blocks = _extract_top_level_svgs(html_without_scripts)
 
     for start_line, block in svg_blocks:
@@ -501,6 +526,12 @@ def _check_inline_svgs(
             if elem_id:
                 all_svg_ids.add(elem_id)
 
+            for attr_key, attr_val in elem.attrib.items():
+                attr_local = _local_tag(attr_key).lower()
+                if attr_local in SVG_URL_ATTRS and isinstance(attr_val, str) and "url(" in attr_val.lower():
+                    for url_match in SVG_LOCAL_URL_RE.finditer(attr_val):
+                        local_url_refs.append((start_line, url_match.group(1), attr_local))
+
             next_in_symbol = in_symbol
             if tag == "symbol":
                 if in_symbol:
@@ -522,12 +553,16 @@ def _check_inline_svgs(
                         )
                     )
                 else:
-                    if not (elem_id.startswith("wb-ico-") or elem_id.startswith("brand-")):
+                    if not (
+                        elem_id.startswith("wb-ico-")
+                        or elem_id.startswith("wb-rt-")
+                        or elem_id.startswith("brand-")
+                    ):
                         findings.append(
                             Finding(
                                 "svg-sprite",
                                 display_path,
-                                f"Inline <symbol id='{elem_id}'> must use 'wb-ico-' or 'brand-' ID prefix.",
+                                f"Inline <symbol id='{elem_id}'> must use 'wb-ico-', 'wb-rt-', or 'brand-' ID prefix.",
                                 line=start_line,
                             )
                         )
@@ -576,7 +611,193 @@ def _check_inline_svgs(
                 )
             )
 
+    # Check all local url(#...) paint/mask/clip-path/filter references inside inline SVGs
+    for ref_line, ref_id, attr_name in local_url_refs:
+        if ref_id not in all_svg_ids:
+            findings.append(
+                Finding(
+                    "svg-sprite",
+                    display_path,
+                    f"Unresolved SVG {attr_name} reference 'url(#{ref_id})': no declared SVG element id='{ref_id}' found.",
+                    line=ref_line,
+                )
+            )
+
     return symbol_ids, all_svg_ids
+
+
+def _match_runtime_icon_token(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip().lower()
+    if not s:
+        return None
+    if "claude" in s or "anthropic" in s:
+        return "wb-rt-claude"
+    if "antigravity" in s or "gemini" in s:
+        return "wb-rt-antigravity"
+    if "codex" in s or "openai" in s or "gpt" in s or RUNTIME_CODEX_O_RE.search(s):
+        return "wb-rt-codex"
+    if "grok" in s or "xai" in s or "x.ai" in s:
+        return "wb-rt-grok"
+    return None
+
+
+def _runtime_icon_id(value: Any, fallback: Any = None) -> str | None:
+    return _match_runtime_icon_token(value) or _match_runtime_icon_token(fallback)
+
+
+def _check_required_runtime_icons(
+    rev: dict[str, Any],
+    rev_id: str,
+    declared_symbol_ids: set[str],
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    """Verify every wb-rt-* runtime icon rendered by the engine for this revision is declared in the SVG sprite."""
+    required: dict[str, str] = {}
+
+    def record(rt_id: str | None, ctx: str) -> None:
+        if rt_id and rt_id not in required:
+            required[rt_id] = ctx
+
+    def record_provenance(prov: Any, ctx: str) -> None:
+        if not isinstance(prov, dict):
+            return
+        record(
+            _runtime_icon_id(prov.get("runtime"), prov.get("model") or prov.get("label")),
+            ctx,
+        )
+
+    record_provenance(rev.get("provenance"), f"Revision '{rev_id}' provenance")
+
+    targets = rev.get("targets")
+    if isinstance(targets, dict):
+        for tid, target in targets.items():
+            if not isinstance(target, dict):
+                continue
+            t_ctx = f"Revision '{rev_id}' target '{tid}'"
+            record_provenance(target.get("provenance"), f"{t_ctx} provenance")
+            agent = target.get("agent") if isinstance(target.get("agent"), dict) else {}
+            if agent or target.get("runtime"):
+                record(
+                    _runtime_icon_id(
+                        agent.get("runtime") or target.get("runtime"),
+                        agent.get("model"),
+                    ),
+                    t_ctx,
+                )
+
+    pages = rev.get("pages")
+    if isinstance(pages, list):
+        for page in pages:
+            if not isinstance(page, dict):
+                continue
+            sections = page.get("sections")
+            if not isinstance(sections, list):
+                continue
+            for sec in sections:
+                if not isinstance(sec, dict):
+                    continue
+                sec_kind = sec.get("kind")
+                if sec_kind == "task-graph":
+                    graph = sec.get("graph")
+                    if isinstance(graph, dict):
+                        record_provenance(graph.get("provenance"), f"Revision '{rev_id}' task-graph provenance")
+                        for t in graph.get("tasks", []) if isinstance(graph.get("tasks"), list) else []:
+                            if not isinstance(t, dict):
+                                continue
+                            tid = str(t.get("taskId", "<unnamed>"))
+                            agent = t.get("agent") if isinstance(t.get("agent"), dict) else {}
+                            prov = t.get("provenance") if isinstance(t.get("provenance"), dict) else {}
+                            record(
+                                _runtime_icon_id(
+                                    agent.get("runtime") or prov.get("runtime"),
+                                    agent.get("model") or prov.get("model") or t.get("owner"),
+                                ),
+                                f"Revision '{rev_id}' task '{tid}'",
+                            )
+                elif sec_kind == "specimen-grid":
+                    grid = sec.get("grid")
+                    if isinstance(grid, dict):
+                        for grp in (
+                            grid.get("runtimeComparisons", [])
+                            if isinstance(grid.get("runtimeComparisons"), list)
+                            else []
+                        ):
+                            if not isinstance(grp, dict):
+                                continue
+                            for var in (
+                                grp.get("variants", []) if isinstance(grp.get("variants"), list) else []
+                            ):
+                                if not isinstance(var, dict):
+                                    continue
+                                prov = var.get("provenance") if isinstance(var.get("provenance"), dict) else {}
+                                record(
+                                    _runtime_icon_id(
+                                        var.get("runtime"),
+                                        prov.get("runtime") or prov.get("model"),
+                                    ),
+                                    f"Revision '{rev_id}' runtimeComparison '{var.get('label', '<unnamed>')}'",
+                                )
+                                record_provenance(
+                                    prov,
+                                    f"Revision '{rev_id}' runtimeComparison '{var.get('label', '<unnamed>')}' provenance",
+                                )
+                elif sec_kind == "review-verdicts":
+                    for v in sec.get("verdicts", []) if isinstance(sec.get("verdicts"), list) else []:
+                        if not isinstance(v, dict):
+                            continue
+                        vid = str(v.get("verdictId", "<unnamed>"))
+                        agent = v.get("agent") if isinstance(v.get("agent"), dict) else {}
+                        prov = v.get("provenance") if isinstance(v.get("provenance"), dict) else {}
+                        record(
+                            _runtime_icon_id(
+                                agent.get("runtime") or prov.get("runtime"),
+                                agent.get("model") or prov.get("model") or v.get("reviewer"),
+                            ),
+                            f"Revision '{rev_id}' review verdict '{vid}'",
+                        )
+                elif sec_kind == "ledger":
+                    ledger = sec.get("ledger")
+                    if isinstance(ledger, dict):
+                        lid = str(ledger.get("ledgerId", "<unnamed>"))
+                        for row in ledger.get("rows", []) if isinstance(ledger.get("rows"), list) else []:
+                            if not isinstance(row, dict):
+                                continue
+                            rid = str(row.get("rowId", "<unnamed>"))
+                            agent = row.get("agent") if isinstance(row.get("agent"), dict) else {}
+                            prov = row.get("provenance") if isinstance(row.get("provenance"), dict) else {}
+                            if ledger.get("variant") == "reviews" or agent or row.get("reviewer"):
+                                record(
+                                    _runtime_icon_id(
+                                        agent.get("runtime") or prov.get("runtime"),
+                                        agent.get("model") or prov.get("model") or row.get("reviewer"),
+                                    ),
+                                    f"Revision '{rev_id}' ledger '{lid}' row '{rid}'",
+                                )
+                            record_provenance(prov, f"Revision '{rev_id}' ledger '{lid}' row '{rid}' provenance")
+                elif sec_kind == "decision-gate":
+                    gate = sec.get("gate")
+                    if isinstance(gate, dict):
+                        for st in gate.get("stances", []) if isinstance(gate.get("stances"), list) else []:
+                            if isinstance(st, dict):
+                                record_provenance(
+                                    st.get("provenance"),
+                                    f"Revision '{rev_id}' decision stance '{st.get('participant', '<unnamed>')}'",
+                                )
+
+    for rt_id, ctx in sorted(required.items()):
+        if rt_id not in declared_symbol_ids:
+            findings.append(
+                Finding(
+                    "svg-sprite",
+                    display_path,
+                    f"{ctx} requires official runtime icon '#{rt_id}', but no <symbol id='{rt_id}'> is declared in the inline SVG sprite.",
+                    line=script_line,
+                )
+            )
 
 
 def _validate_snapshot_data(
@@ -841,6 +1062,15 @@ def _validate_snapshot_data(
                     continue
                 sec_id = str(sec.get("id", "<unnamed>"))
                 sec_kind = sec.get("kind")
+                if not isinstance(sec_kind, str) or sec_kind not in VALID_SECTION_KINDS:
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"Revision '{rev_id}' page '{pid}' section '{sec_id}' has invalid kind '{sec_kind}' (expected one of {sorted(VALID_SECTION_KINDS)}).",
+                            line=script_line,
+                        )
+                    )
 
                 if "sheetNo" in sec and sec["sheetNo"] is not None:
                     if not isinstance(sec["sheetNo"], str) or not sec["sheetNo"].strip():
@@ -969,6 +1199,16 @@ def _validate_snapshot_data(
                         sec.get("grid"),
                         rev_id,
                         html_dir,
+                        declared_symbol_ids,
+                        display_path,
+                        script_line,
+                        findings,
+                    )
+                elif sec_kind == "codebase-structure":
+                    _validate_codebase_structure(
+                        sec.get("codebaseStructure"),
+                        rev_id,
+                        sec_id,
                         declared_symbol_ids,
                         display_path,
                         script_line,
@@ -1135,6 +1375,16 @@ def _validate_snapshot_data(
             targets,
             page_kinds,
             discussion_gate_targets,
+            display_path,
+            script_line,
+            findings,
+        )
+
+        # Validate required wb-rt-* runtime icons referenced by provenance, tasks, comparisons & reviews
+        _check_required_runtime_icons(
+            rev,
+            rev_id,
+            declared_symbol_ids,
             display_path,
             script_line,
             findings,
@@ -2445,6 +2695,37 @@ def _validate_revision_target_refs(
                         if isinstance(v, dict):
                             vid = str(v.get("verdictId", "<unnamed>"))
                             check_obj_tid(v, f"review verdict '{vid}'")
+            elif sec_kind == "codebase-structure":
+                cb = sec.get("codebaseStructure")
+                if isinstance(cb, dict):
+                    cb_id = str(cb.get("id", sec_id))
+                    check_obj_tid(cb, f"codebase-structure '{cb_id}'")
+                    mods = cb.get("modules")
+                    if isinstance(mods, list):
+                        for m in mods:
+                            if not isinstance(m, dict):
+                                continue
+                            mid = str(m.get("id", "<unnamed>"))
+                            check_obj_tid(m, f"codebase-structure '{cb_id}' module '{mid}'")
+                            syms = m.get("symbols")
+                            if isinstance(syms, list):
+                                for sym in syms:
+                                    if not isinstance(sym, dict):
+                                        continue
+                                    sid = str(sym.get("id", "<unnamed>"))
+                                    check_obj_tid(
+                                        sym,
+                                        f"codebase-structure '{cb_id}' module '{mid}' symbol '{sid}'",
+                                    )
+                                    methods = sym.get("methods")
+                                    if isinstance(methods, list):
+                                        for mt in methods:
+                                            if isinstance(mt, dict):
+                                                mname = str(mt.get("name", "<unnamed>"))
+                                                check_obj_tid(
+                                                    mt,
+                                                    f"codebase-structure '{cb_id}' symbol '{sid}' method '{mname}'",
+                                                )
 
 
 def _validate_inline_svg_css_vars(
@@ -3120,6 +3401,340 @@ def _validate_figure_icons(
                                 line=script_line,
                             )
                         )
+
+
+def _validate_codebase_structure(
+    cb: Any,
+    rev_id: str,
+    sec_id: str,
+    declared_symbol_ids: set[str],
+    display_path: str,
+    script_line: int,
+    findings: list[Finding],
+) -> None:
+    ctx_root = f"Revision '{rev_id}' section '{sec_id}' codebaseStructure"
+    if not isinstance(cb, dict):
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"{ctx_root} must be an object.",
+                line=script_line,
+            )
+        )
+        return
+
+    for req in ("id", "title"):
+        val = cb.get(req)
+        if not isinstance(val, str) or not _js_strip_text(val):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{ctx_root} missing non-empty string '{req}'.",
+                    line=script_line,
+                )
+            )
+    for opt_root in ("caption", "summary"):
+        if opt_root in cb and cb[opt_root] is not None:
+            if not isinstance(cb[opt_root], str):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{ctx_root} field '{opt_root}' must be a string when provided (got {type(cb[opt_root]).__name__}).",
+                        line=script_line,
+                    )
+                )
+
+    modules = cb.get("modules")
+    if not isinstance(modules, list) or len(modules) == 0:
+        findings.append(
+            Finding(
+                "snapshot-schema",
+                display_path,
+                f"{ctx_root} must declare a non-empty 'modules' array.",
+                line=script_line,
+            )
+        )
+        return
+
+    module_ids: set[str] = set()
+    for m_idx, mod in enumerate(modules):
+        if not isinstance(mod, dict):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{ctx_root}.modules[{m_idx}] must be an object.",
+                    line=script_line,
+                )
+            )
+            continue
+        mid = mod.get("id")
+        if not isinstance(mid, str) or not _js_strip_text(mid):
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{ctx_root}.modules[{m_idx}] missing non-empty string 'id'.",
+                    line=script_line,
+                )
+            )
+        elif mid in module_ids:
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{ctx_root} has duplicate module id '{mid}'.",
+                    line=script_line,
+                )
+            )
+        else:
+            module_ids.add(mid)
+
+    for m_idx, mod in enumerate(modules):
+        if not isinstance(mod, dict):
+            continue
+        mid = str(mod.get("id") or f"modules[{m_idx}]")
+        m_ctx = f"{ctx_root} module '{mid}'"
+        for req in ("name", "path"):
+            val = mod.get(req)
+            if not isinstance(val, str) or not _js_strip_text(val):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{m_ctx} missing non-empty string '{req}'.",
+                        line=script_line,
+                    )
+                )
+        for opt_mod_str in ("layer", "language", "summary"):
+            if opt_mod_str in mod and mod[opt_mod_str] is not None:
+                ov = mod[opt_mod_str]
+                if not isinstance(ov, str) or not _js_strip_text(ov):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"{m_ctx} field '{opt_mod_str}' must be a non-empty string when provided (got {type(ov).__name__}).",
+                            line=script_line,
+                        )
+                    )
+
+        if "brandIcon" in mod and mod["brandIcon"] is not None:
+            _check_brand_icon_ref(
+                mod["brandIcon"],
+                m_ctx,
+                declared_symbol_ids,
+                display_path,
+                script_line,
+                findings,
+            )
+
+        if "dependsOn" in mod and mod["dependsOn"] is not None:
+            deps = mod["dependsOn"]
+            if not isinstance(deps, list):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{m_ctx} field 'dependsOn' must be an array of module IDs.",
+                        line=script_line,
+                    )
+                )
+            else:
+                for d_idx, dep_id in enumerate(deps):
+                    if not isinstance(dep_id, str) or not _js_strip_text(dep_id):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{m_ctx} dependsOn[{d_idx}] must be a non-empty string.",
+                                line=script_line,
+                            )
+                        )
+                    elif dep_id not in module_ids:
+                        findings.append(
+                            Finding(
+                                "targets-and-dag",
+                                display_path,
+                                f"{m_ctx} dependsOn references unknown module id '{dep_id}'.",
+                                line=script_line,
+                            )
+                        )
+
+        symbols = mod.get("symbols")
+        if not isinstance(symbols, list) or len(symbols) == 0:
+            findings.append(
+                Finding(
+                    "snapshot-schema",
+                    display_path,
+                    f"{m_ctx} must declare a non-empty 'symbols' array.",
+                    line=script_line,
+                )
+            )
+            continue
+
+        seen_syms: set[str] = set()
+        for s_idx, sym in enumerate(symbols):
+            if not isinstance(sym, dict):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{m_ctx} symbols[{s_idx}] must be an object.",
+                        line=script_line,
+                    )
+                )
+                continue
+            sid = sym.get("id")
+            s_ctx = f"{m_ctx} symbol '{sid or s_idx}'"
+            if not isinstance(sid, str) or not _js_strip_text(sid):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{m_ctx} symbols[{s_idx}] missing non-empty string 'id'.",
+                        line=script_line,
+                    )
+                )
+            elif sid in seen_syms:
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{m_ctx} has duplicate symbol id '{sid}'.",
+                        line=script_line,
+                    )
+                )
+            else:
+                seen_syms.add(sid)
+
+            for req in ("name", "anchor", "summary"):
+                val = sym.get(req)
+                if not isinstance(val, str) or not _js_strip_text(val):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"{s_ctx} missing non-empty string '{req}'.",
+                            line=script_line,
+                        )
+                    )
+
+            skind = sym.get("kind")
+            if not isinstance(skind, str) or skind not in VALID_CODEBASE_SYMBOL_KINDS:
+                findings.append(
+                    Finding(
+                        "status-enum",
+                        display_path,
+                        f"{s_ctx} has invalid kind '{skind}' (expected one of {sorted(VALID_CODEBASE_SYMBOL_KINDS)}).",
+                        line=script_line,
+                    )
+                )
+            for opt_sym_str in ("extends", "status"):
+                if opt_sym_str in sym and sym[opt_sym_str] is not None:
+                    ov = sym[opt_sym_str]
+                    if not isinstance(ov, str) or not _js_strip_text(ov):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{s_ctx} field '{opt_sym_str}' must be a non-empty string when provided (got {type(ov).__name__}).",
+                                line=script_line,
+                            )
+                        )
+            svis = sym.get("visibility")
+            if svis is not None and (not isinstance(svis, str) or svis not in VALID_CODEBASE_SYMBOL_VIS):
+                findings.append(
+                    Finding(
+                        "status-enum",
+                        display_path,
+                        f"{s_ctx} has invalid visibility '{svis}' (expected one of {sorted(VALID_CODEBASE_SYMBOL_VIS)}).",
+                        line=script_line,
+                    )
+                )
+            for opt_sym_list in ("implements", "dependsOn"):
+                if opt_sym_list in sym and sym[opt_sym_list] is not None:
+                    lv = sym[opt_sym_list]
+                    if not isinstance(lv, list):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{s_ctx} field '{opt_sym_list}' must be an array of non-empty strings (got {type(lv).__name__}).",
+                                line=script_line,
+                            )
+                        )
+                    else:
+                        for l_idx, item in enumerate(lv):
+                            if not isinstance(item, str) or not _js_strip_text(item):
+                                findings.append(
+                                    Finding(
+                                        "snapshot-schema",
+                                        display_path,
+                                        f"{s_ctx} {opt_sym_list}[{l_idx}] must be a non-empty string.",
+                                        line=script_line,
+                                    )
+                                )
+
+            methods = sym.get("methods")
+            if not isinstance(methods, list):
+                findings.append(
+                    Finding(
+                        "snapshot-schema",
+                        display_path,
+                        f"{s_ctx} missing 'methods' array.",
+                        line=script_line,
+                    )
+                )
+                continue
+
+            for mt_idx, mt in enumerate(methods):
+                if not isinstance(mt, dict):
+                    findings.append(
+                        Finding(
+                            "snapshot-schema",
+                            display_path,
+                            f"{s_ctx} methods[{mt_idx}] must be an object.",
+                            line=script_line,
+                        )
+                    )
+                    continue
+                for req in ("name", "signature"):
+                    val = mt.get(req)
+                    if not isinstance(val, str) or not _js_strip_text(val):
+                        findings.append(
+                            Finding(
+                                "snapshot-schema",
+                                display_path,
+                                f"{s_ctx} methods[{mt_idx}] missing non-empty string '{req}'.",
+                                line=script_line,
+                            )
+                        )
+                vis = mt.get("visibility")
+                if vis is not None and (not isinstance(vis, str) or vis not in VALID_CODEBASE_METHOD_VIS):
+                    findings.append(
+                        Finding(
+                            "status-enum",
+                            display_path,
+                            f"{s_ctx} methods[{mt_idx}] has invalid visibility '{vis}' (expected one of {sorted(VALID_CODEBASE_METHOD_VIS)}).",
+                            line=script_line,
+                        )
+                    )
+                for opt_mt_str in ("kind", "summary", "anchor"):
+                    if opt_mt_str in mt and mt[opt_mt_str] is not None:
+                        ov = mt[opt_mt_str]
+                        if not isinstance(ov, str) or not _js_strip_text(ov):
+                            findings.append(
+                                Finding(
+                                    "snapshot-schema",
+                                    display_path,
+                                    f"{s_ctx} methods[{mt_idx}] field '{opt_mt_str}' must be a non-empty string when provided (got {type(ov).__name__}).",
+                                    line=script_line,
+                                )
+                            )
 
 
 def _validate_specimen_assets(

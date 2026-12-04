@@ -125,7 +125,7 @@
     if (s === "wait" || s === "open" || s === "pending" || s === "in-progress" || s === "revise" || s === "warning" || s === "partial" || s === "received" || s === "copied" || s === "re-anchor-needed") {
       return "wait";
     }
-    if (s === "stop" || s === "failed" || s === "blocked" || s === "blocker" || s === "overturned" || s === "reject" || s === "rejected" || s === "high" || s === "stale-needs-rerun") {
+    if (s === "stop" || s === "fail" || s === "failed" || s === "blocked" || s === "blocker" || s === "overturned" || s === "reject" || s === "rejected" || s === "high" || s === "stale-needs-rerun") {
       return "stop";
     }
     if (s === "queued" || s === "planned" || s === "not run" || s === "not-run" || s === "inconclusive" || s === "deferred" || s === "neutral" || s === "skipped") {
@@ -135,6 +135,43 @@
   }
   function statusClass(status) {
     return `wb-status-${statusToTone(status)}`;
+  }
+  var RUNTIME_SVG_NS = "http://www.w3.org/2000/svg";
+  function matchRuntimeIconToken(raw) {
+    if (!raw || typeof raw !== "string")
+      return null;
+    const s = raw.trim().toLowerCase();
+    if (!s)
+      return null;
+    if (s.includes("claude") || s.includes("anthropic"))
+      return "wb-rt-claude";
+    if (s.includes("antigravity") || s.includes("gemini"))
+      return "wb-rt-antigravity";
+    if (s.includes("codex") || s.includes("openai") || s.includes("gpt") || /\bo[134](?:-|\b)/.test(s)) {
+      return "wb-rt-codex";
+    }
+    if (s.includes("grok") || s.includes("xai") || s.includes("x.ai"))
+      return "wb-rt-grok";
+    return null;
+  }
+  function runtimeIconId(value, fallback) {
+    return matchRuntimeIconToken(value) ?? matchRuntimeIconToken(fallback);
+  }
+  function createRuntimeIcon(value, size = 14, fallback) {
+    const id = runtimeIconId(value, fallback);
+    if (!id || typeof document === "undefined")
+      return null;
+    const svg = document.createElementNS(RUNTIME_SVG_NS, "svg");
+    svg.setAttribute("class", "wb-runtime-ico");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    const use = document.createElementNS(RUNTIME_SVG_NS, "use");
+    use.setAttribute("href", `#${id}`);
+    svg.appendChild(use);
+    return svg;
   }
   function formatAgentAttribution(agent, fallbackOwner) {
     if (!agent) {
@@ -220,6 +257,26 @@
                 status: row.status,
                 keywords: `${row.rowId} ${row.title} ${row.targetId} ${row.category ?? ""} ${row.sourcePath ?? ""} ${row.evidence ?? ""}`.toLowerCase()
               });
+            }
+          }
+        } else if (section.kind === "codebase-structure" && section.codebaseStructure) {
+          for (const mod of section.codebaseStructure.modules) {
+            for (const sym of mod.symbols) {
+              const key = `codebase:${mod.id}:${sym.id}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                const methodsText = sym.methods.map((m) => `${m.name} ${m.signature}`).join(" ");
+                entries.push({
+                  id: key,
+                  kind: "target",
+                  title: `${sym.kind} ${sym.name}`,
+                  subtitle: `${mod.name} · ${sym.anchor}`,
+                  pageId: page.pageId,
+                  targetId: sym.targetId ?? mod.targetId ?? section.codebaseStructure.targetId,
+                  sectionId: section.id,
+                  keywords: `${mod.name} ${mod.path} ${mod.layer ?? ""} ${sym.name} ${sym.kind} ${sym.extends ?? ""} ${sym.summary} ${sym.anchor} ${methodsText}`.toLowerCase()
+                });
+              }
             }
           }
         }
@@ -800,7 +857,7 @@
   function prefersReducedMotion() {
     return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
-  function chooseSides(from, to, fromSide, toSide) {
+  function resolveSideNames(from, to, fromSide, toSide) {
     const fcx = from.x + from.w / 2;
     const fcy = from.y + from.h / 2;
     const tcx = to.x + to.w / 2;
@@ -809,21 +866,25 @@
     const dy = tcy - fcy;
     const resolvedFrom = fromSide ?? (Math.abs(dx) >= Math.abs(dy) ? dx >= 0 ? "right" : "left" : dy >= 0 ? "bottom" : "top");
     const resolvedTo = toSide ?? (Math.abs(dx) >= Math.abs(dy) ? dx >= 0 ? "left" : "right" : dy >= 0 ? "top" : "bottom");
+    return { fromSide: resolvedFrom, toSide: resolvedTo };
+  }
+  function chooseSides(from, to, fromSide, toSide) {
+    const sides = resolveSideNames(from, to, fromSide, toSide);
     return {
-      from: anchorPoint(from, resolvedFrom),
-      to: anchorPoint(to, resolvedTo)
+      from: anchorPoint(from, sides.fromSide),
+      to: anchorPoint(to, sides.toSide)
     };
   }
-  function anchorPoint(node, side) {
+  function anchorPoint(node, side, offset = 0) {
     switch (side) {
       case "left":
-        return { x: node.x, y: node.y + node.h / 2, side };
+        return { x: node.x, y: node.y + node.h / 2 + offset, side };
       case "right":
-        return { x: node.x + node.w, y: node.y + node.h / 2, side };
+        return { x: node.x + node.w, y: node.y + node.h / 2 + offset, side };
       case "top":
-        return { x: node.x + node.w / 2, y: node.y, side };
+        return { x: node.x + node.w / 2 + offset, y: node.y, side };
       case "bottom":
-        return { x: node.x + node.w / 2, y: node.y + node.h, side };
+        return { x: node.x + node.w / 2 + offset, y: node.y + node.h, side };
     }
   }
   function simplifyCollinear(points) {
@@ -850,10 +911,28 @@
     out.push(deduped[deduped.length - 1]);
     return out;
   }
-  function computeOrthogonalPoints(from, to, edge) {
-    const { from: a, to: b } = chooseSides(from, to, edge.fromSide, edge.toSide);
+  function computeOrthogonalPoints(from, to, edge, fromOverride, toOverride) {
+    const defaultAnchors = chooseSides(from, to, edge.fromSide, edge.toSide);
+    const a = fromOverride ?? defaultAnchors.from;
+    const b = toOverride ?? defaultAnchors.to;
     if (edge.waypoints && edge.waypoints.length > 0) {
-      return simplifyCollinear([{ x: a.x, y: a.y }, ...edge.waypoints, { x: b.x, y: b.y }]);
+      const wp = edge.waypoints;
+      const pts2 = [{ x: a.x, y: a.y }];
+      const isFromH2 = a.side === "left" || a.side === "right";
+      const isToH2 = b.side === "left" || b.side === "right";
+      const wp0 = wp[0];
+      if (Math.abs(a.x - wp0.x) > 0.5 && Math.abs(a.y - wp0.y) > 0.5) {
+        pts2.push(isFromH2 ? { x: wp0.x, y: a.y } : { x: a.x, y: wp0.y });
+      }
+      for (const p of wp) {
+        pts2.push({ x: p.x, y: p.y });
+      }
+      const wpLast = wp[wp.length - 1];
+      if (Math.abs(wpLast.x - b.x) > 0.5 && Math.abs(wpLast.y - b.y) > 0.5) {
+        pts2.push(isToH2 ? { x: wpLast.x, y: b.y } : { x: b.x, y: wpLast.y });
+      }
+      pts2.push({ x: b.x, y: b.y });
+      return simplifyCollinear(pts2);
     }
     const pts = [{ x: a.x, y: a.y }];
     const isFromH = a.side === "left" || a.side === "right";
@@ -888,6 +967,159 @@
     }
     pts.push({ x: b.x, y: b.y });
     return simplifyCollinear(pts);
+  }
+  function computeAllEdgePolylines(edges, nodeMap) {
+    const resolved = edges.map((e) => {
+      const fn = nodeMap.get(e.from);
+      const tn = nodeMap.get(e.to);
+      if (!fn || !tn)
+        return null;
+      const sides = resolveSideNames(fn, tn, e.fromSide, e.toSide);
+      return { from: fn, to: tn, fromSide: sides.fromSide, toSide: sides.toSide };
+    });
+    const portGroups = new Map;
+    resolved.forEach((info, idx) => {
+      if (!info)
+        return;
+      const e = edges[idx];
+      const fcx = info.from.x + info.from.w / 2;
+      const fcy = info.from.y + info.from.h / 2;
+      const tcx = info.to.x + info.to.w / 2;
+      const tcy = info.to.y + info.to.h / 2;
+      const fromH = info.fromSide === "left" || info.fromSide === "right";
+      const toH = info.toSide === "left" || info.toSide === "right";
+      const dirRank = Math.abs(tcx - fcx) >= Math.abs(tcy - fcy) ? tcx >= fcx ? -1 : 1 : tcy >= fcy ? -1 : 1;
+      const outKey = `${e.from}:${info.fromSide}`;
+      const outList = portGroups.get(outKey) ?? [];
+      outList.push({
+        edgeIdx: idx,
+        isFrom: true,
+        otherCoord: fromH ? tcy : tcx,
+        dirRank
+      });
+      portGroups.set(outKey, outList);
+      const inKey = `${e.to}:${info.toSide}`;
+      const inList = portGroups.get(inKey) ?? [];
+      inList.push({
+        edgeIdx: idx,
+        isFrom: false,
+        otherCoord: toH ? fcy : fcx,
+        dirRank
+      });
+      portGroups.set(inKey, inList);
+    });
+    const fromAnchors = new Array(edges.length);
+    const toAnchors = new Array(edges.length);
+    for (const slots of portGroups.values()) {
+      slots.sort((a, b) => {
+        if (Math.abs(a.otherCoord - b.otherCoord) > 0.5)
+          return a.otherCoord - b.otherCoord;
+        if (a.dirRank !== b.dirRank)
+          return a.dirRank - b.dirRank;
+        if (a.isFrom !== b.isFrom)
+          return a.isFrom ? -1 : 1;
+        return a.edgeIdx - b.edgeIdx;
+      });
+      const count = slots.length;
+      slots.forEach((slot, rank) => {
+        const info = resolved[slot.edgeIdx];
+        if (!info)
+          return;
+        const node = slot.isFrom ? info.from : info.to;
+        const side = slot.isFrom ? info.fromSide : info.toSide;
+        let offset = 0;
+        if (count > 1) {
+          const sideLen = side === "left" || side === "right" ? node.h : node.w;
+          const usable = Math.max(12, sideLen - 28);
+          const step = Math.min(18, usable / (count - 1));
+          offset = Math.round((rank - (count - 1) / 2) * step * 10) / 10;
+        }
+        const pt = anchorPoint(node, side, offset);
+        if (slot.isFrom) {
+          fromAnchors[slot.edgeIdx] = pt;
+        } else {
+          toAnchors[slot.edgeIdx] = pt;
+        }
+      });
+    }
+    const placedVCorridors = [];
+    const placedHCorridors = [];
+    const CORRIDOR_STEP = 12;
+    return edges.map((edge, idx) => {
+      const info = resolved[idx];
+      if (!info)
+        return [];
+      const pts = computeOrthogonalPoints(info.from, info.to, edge, fromAnchors[idx], toAnchors[idx]);
+      if (edge.waypoints && edge.waypoints.length > 0) {
+        return pts;
+      }
+      if (pts.length === 4) {
+        const p0 = pts[0];
+        const p1 = pts[1];
+        const p2 = pts[2];
+        const p3 = pts[3];
+        const isMidVertical = Math.abs(p1.x - p2.x) < 0.5 && Math.abs(p1.y - p2.y) > 2;
+        const isMidHorizontal = Math.abs(p1.y - p2.y) < 0.5 && Math.abs(p1.x - p2.x) > 2;
+        if (isMidVertical) {
+          const yMin = Math.min(p1.y, p2.y);
+          const yMax = Math.max(p1.y, p2.y);
+          const minBound = Math.min(p0.x, p3.x) + 10;
+          const maxBound = Math.max(p0.x, p3.x) - 10;
+          const overlapsV = (cx) => placedVCorridors.some((c) => Math.abs(c.x - cx) <= 4 && Math.min(yMax, c.yMax) > Math.max(yMin, c.yMin) + 2);
+          let chosenX = p1.x;
+          if (overlapsV(chosenX)) {
+            for (let k = 1;k <= 8; k++) {
+              const delta = Math.ceil(k / 2) * CORRIDOR_STEP * (k % 2 === 1 ? 1 : -1);
+              const cand = Math.round((p1.x + delta) * 10) / 10;
+              if (maxBound > minBound && (cand < minBound || cand > maxBound))
+                continue;
+              if (!overlapsV(cand)) {
+                chosenX = cand;
+                break;
+              }
+            }
+          }
+          placedVCorridors.push({ x: chosenX, yMin, yMax });
+          if (chosenX !== p1.x) {
+            return simplifyCollinear([
+              p0,
+              { x: chosenX, y: p1.y },
+              { x: chosenX, y: p2.y },
+              p3
+            ]);
+          }
+        } else if (isMidHorizontal) {
+          const xMin = Math.min(p1.x, p2.x);
+          const xMax = Math.max(p1.x, p2.x);
+          const minBound = Math.min(p0.y, p3.y) + 10;
+          const maxBound = Math.max(p0.y, p3.y) - 10;
+          const overlapsH = (cy) => placedHCorridors.some((c) => Math.abs(c.y - cy) <= 4 && Math.min(xMax, c.xMax) > Math.max(xMin, c.xMin) + 2);
+          let chosenY = p1.y;
+          if (overlapsH(chosenY)) {
+            for (let k = 1;k <= 8; k++) {
+              const delta = Math.ceil(k / 2) * CORRIDOR_STEP * (k % 2 === 1 ? 1 : -1);
+              const cand = Math.round((p1.y + delta) * 10) / 10;
+              if (maxBound > minBound && (cand < minBound || cand > maxBound))
+                continue;
+              if (!overlapsH(cand)) {
+                chosenY = cand;
+                break;
+              }
+            }
+          }
+          placedHCorridors.push({ y: chosenY, xMin, xMax });
+          if (chosenY !== p1.y) {
+            return simplifyCollinear([
+              p0,
+              { x: p1.x, y: chosenY },
+              { x: p2.x, y: chosenY },
+              p3
+            ]);
+          }
+        }
+      }
+      return pts;
+    });
   }
   function collectVerticalSegments(polylines) {
     const segs = [];
@@ -1006,7 +1238,7 @@
     const padX = 24;
     const padY = 20;
     const cardW = 312;
-    const gapY = 42;
+    const gapY = 44;
     let y = padY;
     const nodes = ordered.map((n) => {
       const h = Math.max(70, Math.min(n.h, 96));
@@ -1015,23 +1247,46 @@
       return placed;
     });
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const rowIndexById = new Map(nodes.map((n, idx) => [n.id, idx]));
+    const nodeRight = padX + cardW;
+    let bypassLaneIdx = 0;
+    let maxBypassLabelHalf = 36;
     const edges = spec.edges.map((e) => {
       const fromNode = nodeMap.get(e.from);
       const toNode = nodeMap.get(e.to);
-      if (fromNode && toNode) {
-        const goingDown = toNode.y >= fromNode.y;
+      const fromRow = rowIndexById.get(e.from);
+      const toRow = rowIndexById.get(e.to);
+      if (fromNode && toNode && fromRow !== undefined && toRow !== undefined) {
+        if (toRow === fromRow + 1) {
+          return {
+            ...e,
+            waypoints: undefined,
+            fromSide: "bottom",
+            toSide: "top"
+          };
+        }
+        const laneX = nodeRight + 28 + bypassLaneIdx * 28;
+        bypassLaneIdx += 1;
+        if (e.label) {
+          const half = Math.max(24, (e.label.length * 6.5 + 16) / 2);
+          if (half > maxBypassLabelHalf)
+            maxBypassLabelHalf = half;
+        }
+        const midY = Math.round((fromNode.y + fromNode.h / 2 + (toNode.y + toNode.h / 2)) / 2);
         return {
           ...e,
-          waypoints: undefined,
-          fromSide: goingDown ? "bottom" : "right",
-          toSide: goingDown ? "top" : "right"
+          fromSide: "right",
+          toSide: "right",
+          waypoints: [{ x: laneX, y: midY }]
         };
       }
       return { ...e, waypoints: undefined };
     });
+    const rightmostLaneX = bypassLaneIdx > 0 ? nodeRight + 28 + (bypassLaneIdx - 1) * 28 : nodeRight;
+    const totalWidth = bypassLaneIdx > 0 ? Math.max(cardW + padX * 2 + 24, Math.ceil(rightmostLaneX + maxBypassLabelHalf + 18)) : cardW + padX * 2 + 24;
     return {
       ...spec,
-      width: cardW + padX * 2 + 24,
+      width: totalWidth,
       height: Math.max(240, y + padY - gapY + 16),
       containers: [],
       nodes,
@@ -1300,8 +1555,8 @@
           y: c.y,
           width: c.w,
           height: c.h,
-          rx: 2,
-          class: `wb-container-rect wb-el-${c.level}`
+          rx: c.level === 1 ? 3 : 2,
+          class: `wb-container-rect wb-el-${c.level}${c.dashed === true ? " is-dashed" : ""}`
         }));
         const badgeReserve = c.badge ? Math.max(36, c.badge.length * 6.5 + 14) : 0;
         const maxContainerLabelW = Math.max(40, c.w - 28 - badgeReserve);
@@ -1341,23 +1596,60 @@
       }
       vp.appendChild(containersLayer);
       const nodeMap = new Map(activeSpec.nodes.map((n) => [n.id, n]));
-      const polylines = activeSpec.edges.map((e) => {
-        const fn = nodeMap.get(e.from);
-        const tn = nodeMap.get(e.to);
-        if (!fn || !tn)
-          return [];
-        return computeOrthogonalPoints(fn, tn, e);
-      });
+      const polylines = computeAllEdgePolylines(activeSpec.edges, nodeMap);
       const verticalSegments = collectVerticalSegments(polylines);
       const edgesLayer = svgEl("g", { class: "wb-layer-edges" });
       const labelsLayer = svgEl("g", { class: "wb-layer-edge-labels" });
       const labelNodesToMeasure = [];
       const isLiveNodeStatus = (status) => {
         const s = (status ?? "").trim().toLowerCase();
-        return s === "in-progress" || s === "in progress" || s === "open";
+        return s === "in-progress" || s === "in progress" || s === "active" || s === "wait" || s === "open";
       };
       const nodeStatusById = new Map(activeSpec.nodes.map((n) => [n.id, n.status]));
       const incidentEdgeIds = new Map;
+      const placedLabels = [];
+      const allEdgeSegments = [];
+      polylines.forEach((pts, ei) => {
+        for (let i = 0;i < pts.length - 1; i++) {
+          const p1 = pts[i];
+          const p2 = pts[i + 1];
+          allEdgeSegments.push({ edgeIdx: ei, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+        }
+      });
+      const maxNodeRight = activeSpec.nodes.reduce((acc, n) => Math.max(acc, n.x + n.w), 0);
+      const maxGeomRight = Math.max(maxNodeRight, ...allEdgeSegments.map((s) => Math.max(s.x1, s.x2)));
+      let effectiveW = w;
+      const labelCollides = (cx, cy, lw, lh, ownEdgeIdx, checkNodes) => {
+        const lx1 = cx - lw / 2;
+        const lx2 = cx + lw / 2;
+        const ly1 = cy - lh / 2;
+        const ly2 = cy + lh / 2;
+        if (placedLabels.some((b) => Math.abs(cx - b.x) < (lw + b.w) / 2 + 4 && Math.abs(cy - b.y) < (lh + b.h) / 2 + 2)) {
+          return true;
+        }
+        if (checkNodes && activeSpec.nodes.some((n) => lx1 < n.x + n.w + 3 && lx2 > n.x - 3 && ly1 < n.y + n.h + 3 && ly2 > n.y - 3)) {
+          return true;
+        }
+        const pad = 4;
+        for (const seg of allEdgeSegments) {
+          if (seg.edgeIdx === ownEdgeIdx)
+            continue;
+          if (Math.abs(seg.y1 - seg.y2) < 0.5) {
+            const minX = Math.min(seg.x1, seg.x2);
+            const maxX = Math.max(seg.x1, seg.x2);
+            if (seg.y1 >= ly1 - pad && seg.y1 <= ly2 + pad && maxX >= lx1 - pad && minX <= lx2 + pad) {
+              return true;
+            }
+          } else if (Math.abs(seg.x1 - seg.x2) < 0.5) {
+            const minY = Math.min(seg.y1, seg.y2);
+            const maxY = Math.max(seg.y1, seg.y2);
+            if (seg.x1 >= lx1 - pad && seg.x1 <= lx2 + pad && maxY >= ly1 - pad && minY <= ly2 + pad) {
+              return true;
+            }
+          }
+        }
+        return false;
+      };
       activeSpec.edges.forEach((edge, idx) => {
         const fromList = incidentEdgeIds.get(edge.from) ?? [];
         fromList.push(edge.id);
@@ -1387,9 +1679,60 @@
         edgesLayer.appendChild(path);
         edgePathMap.set(edge.id, path);
         if (edge.label) {
-          const anchor = labelAnchorForPolyline(pts);
-          const lg = svgEl("g", { class: "wb-wire-label-group" });
+          const baseAnchor = labelAnchorForPolyline(pts);
           const estW = Math.max(36, edge.label.length * 6.5 + 14);
+          const estH = 22;
+          const candidates = [];
+          const pushCand = (cx, cy) => {
+            candidates.push({
+              x: Math.round(Math.max(estW / 2 + 6, cx) * 10) / 10,
+              y: Math.round(Math.max(16, Math.min(h - 16, cy)) * 10) / 10
+            });
+          };
+          pushCand(Math.min(w - estW / 2 - 6, baseAnchor.x), baseAnchor.y);
+          for (let i = 0;i < pts.length - 1; i++) {
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            if (segLen < 24)
+              continue;
+            for (const t of [0.5, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]) {
+              pushCand(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t);
+            }
+          }
+          for (let k = 1;k <= 14; k++) {
+            const delta = Math.ceil(k / 2) * 26 * (k % 2 === 1 ? 1 : -1);
+            pushCand(Math.min(w - estW / 2 - 6, baseAnchor.x), baseAnchor.y + delta);
+          }
+          const outerX = maxGeomRight + estW / 2 + 12;
+          pushCand(outerX, baseAnchor.y);
+          for (let k = 1;k <= 16; k++) {
+            const delta = Math.ceil(k / 2) * 26 * (k % 2 === 1 ? 1 : -1);
+            pushCand(outerX, baseAnchor.y + delta);
+          }
+          let chosen = candidates[0];
+          let found = false;
+          for (const cand of candidates) {
+            if (!labelCollides(cand.x, cand.y, estW, estH, idx, true)) {
+              chosen = cand;
+              found = true;
+              break;
+            }
+          }
+          if (!found) {
+            for (const cand of candidates) {
+              if (!labelCollides(cand.x, cand.y, estW, estH, idx, false)) {
+                chosen = cand;
+                break;
+              }
+            }
+          }
+          const anchor = chosen;
+          placedLabels.push({ x: anchor.x, y: anchor.y, w: estW, h: estH });
+          if (anchor.x + estW / 2 + 12 > effectiveW) {
+            effectiveW = Math.ceil(anchor.x + estW / 2 + 12);
+          }
+          const lg = svgEl("g", { class: "wb-wire-label-group", "data-label-edge-id": edge.id });
           const bg = svgEl("rect", {
             x: anchor.x - estW / 2,
             y: anchor.y - 11,
@@ -1411,6 +1754,10 @@
           labelNodesToMeasure.push({ text: txt, bg, anchor });
         }
       });
+      if (effectiveW > w) {
+        svg.setAttribute("viewBox", `0 0 ${effectiveW} ${h}`);
+        svg.setAttribute("width", String(effectiveW));
+      }
       vp.appendChild(edgesLayer);
       const nodesLayer = svgEl("g", { class: "wb-layer-nodes" });
       const wrapTitleTwoLines = (text, maxChars) => {
@@ -1425,12 +1772,36 @@
         const line2 = clean.slice(splitAt).trim();
         return line2 ? [line1, line2] : [line1];
       };
+      const nodeStatusSemanticClasses = (status) => {
+        const s = (status ?? "").trim().toLowerCase();
+        if (!s)
+          return "";
+        if (s === "in-progress" || s === "in progress" || s === "active" || s === "wait" || s === "open") {
+          return "is-status-active is-status-wait";
+        }
+        if (s === "done" || s === "complete" || s === "passed" || s === "ready" || s === "locked" || s === "accepted" || s === "accept" || s === "resolved" || s === "fixed") {
+          return "is-status-done is-status-ok";
+        }
+        if (s === "queued" || s === "planned") {
+          return "is-status-queued";
+        }
+        if (s === "not run" || s === "not-run" || s === "skipped" || s === "deferred") {
+          return "is-status-not-run";
+        }
+        if (s === "blocked" || s === "blocker" || s === "fail" || s === "failed" || s === "rejected" || s === "reject" || s === "stale-needs-rerun") {
+          return "is-status-blocked is-status-stop";
+        }
+        return "";
+      };
       for (const node of activeSpec.nodes) {
         const level = node.level ?? 2;
         const isStaleNode = node.status === "stale-needs-rerun";
         const nodeTone = statusToTone(node.status);
+        const statusLower = (node.status ?? "").trim().toLowerCase();
+        const semanticStatusCls = nodeStatusSemanticClasses(node.status);
+        const isDashedNode = node.dashed === true || statusLower === "queued" || statusLower === "planned" || statusLower === "not run" || statusLower === "not-run";
         const g = svgEl("g", {
-          class: `wb-diagram-node ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
+          class: `wb-diagram-node wb-node ${statusClass(node.status)}${semanticStatusCls ? ` ${semanticStatusCls}` : ""}${isStaleNode ? " is-stale" : ""}`,
           "data-node-id": node.id,
           "data-wb-target": node.targetId,
           "data-wb-stale": isStaleNode ? "true" : undefined,
@@ -1446,7 +1817,7 @@
           width: node.w,
           height: node.h,
           rx: 2,
-          class: `wb-node-rect wb-el-${level}${hasNodeStatus ? ` wb-status-${nodeTone}` : ""}${node.kind ? ` wb-node-${node.kind}` : ""}`
+          class: `wb-node-rect wb-el-${level}${hasNodeStatus ? ` wb-status-${nodeTone}` : ""}${isDashedNode ? " is-dashed" : ""}${node.kind ? ` wb-node-${node.kind}` : ""}`
         }));
         if (nodeIsLive) {
           const px = node.x + node.w - 10;
@@ -1455,14 +1826,14 @@
             cx: px,
             cy: py,
             r: 3,
-            class: "wb-live-pulse-ring wb-status-wait",
+            class: "wb-live-pulse-ring is-status-active wb-status-wait",
             "aria-hidden": "true"
           }));
           g.appendChild(svgEl("circle", {
             cx: px,
             cy: py,
             r: 3,
-            class: "wb-live-pulse-dot wb-status-wait",
+            class: "wb-live-pulse-dot is-status-active wb-status-wait",
             "aria-hidden": "true"
           }));
         }
@@ -1524,14 +1895,30 @@
           nodeLabelsToRefine.push({ text: subEl, maxW: maxLabelW, fullText: node.sublabel });
         }
         if (hasAgentLabel && node.agentLabel) {
+          const rtIconId = runtimeIconId(node.runtime, node.agentLabel);
+          let agentTextX = textStartX;
+          let agentMaxW = maxLabelW;
+          if (rtIconId) {
+            g.appendChild(svgEl("use", {
+              href: `#${rtIconId}`,
+              x: textStartX,
+              y: node.y + node.h - 24,
+              width: 12,
+              height: 12,
+              class: "wb-runtime-ico wb-node-runtime-ico",
+              "aria-hidden": "true"
+            }));
+            agentTextX = textStartX + 16;
+            agentMaxW = Math.max(32, maxLabelW - 16);
+          }
           const agentEl = svgEl("text", {
-            x: textStartX,
+            x: agentTextX,
             y: node.y + node.h - 14,
             class: "wb-node-agent-label"
           });
           agentEl.textContent = node.agentLabel;
           g.appendChild(agentEl);
-          nodeLabelsToRefine.push({ text: agentEl, maxW: maxLabelW, fullText: node.agentLabel });
+          nodeLabelsToRefine.push({ text: agentEl, maxW: agentMaxW, fullText: node.agentLabel });
         }
         if (hasBar && typeof node.barRatio === "number") {
           const clamped = Math.max(0, Math.min(1, node.barRatio));
@@ -1796,7 +2183,7 @@
           const measured = item.text.getComputedTextLength();
           if (measured > 0) {
             const padW = measured + 14;
-            const clampedX = Math.max(6, Math.min(w - padW - 6, item.anchor.x - padW / 2));
+            const clampedX = Math.max(6, Math.min(effectiveW - padW - 6, item.anchor.x - padW / 2));
             item.bg.setAttribute("x", String(clampedX));
             item.bg.setAttribute("width", String(padW));
             item.text.setAttribute("x", String(clampedX + padW / 2));
@@ -2140,12 +2527,12 @@
       list.push(task);
       waves.set(wave, list);
     }
-    const nodeW = 244;
-    const nodeH = 84;
-    const colGap = 56;
-    const rowGap = 20;
-    const padX = 24;
-    const padY = 24;
+    const nodeW = 256;
+    const nodeH = 94;
+    const colGap = 76;
+    const rowGap = 28;
+    const padX = 32;
+    const padY = 32;
     const taskStatusGlyph = (status) => {
       const s = status.trim().toLowerCase();
       if (s === "done" || s === "complete")
@@ -2174,6 +2561,7 @@
           label: `${taskStatusGlyph(task.status)} ${task.title}`,
           sublabel: `${task.taskId}${commitTag}`,
           agentLabel: agentText || undefined,
+          runtime: task.agent?.runtime ?? task.agent?.model ?? task.owner,
           x: cx,
           y: padY + rowIdx * (nodeH + rowGap),
           w: nodeW,
@@ -2186,19 +2574,97 @@
         });
       });
     }
-    const edges = [];
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    const waveOfTask = new Map;
+    for (let wIdx = 0;wIdx < waveCount; wIdx++) {
+      for (const t of waves.get(wIdx) ?? []) {
+        waveOfTask.set(t.taskId, wIdx);
+      }
+    }
+    const rawEdges = [];
+    let topLaneCount = 0;
+    let bottomLaneCount = 0;
     for (const task of graph.tasks) {
       for (const dep of task.dependsOn ?? []) {
         if (!taskById.has(dep) || dep === task.taskId)
           continue;
-        edges.push({
+        const fn = nodeById.get(dep);
+        const tn = nodeById.get(task.taskId);
+        const wFrom = waveOfTask.get(dep) ?? 0;
+        const wTo = waveOfTask.get(task.taskId) ?? 0;
+        const rec = {
           id: `dag-${dep}-to-${task.taskId}`,
           from: dep,
           to: task.taskId,
           strokeClass: task.status === "blocked" ? "wb-edge-cmd" : "wb-edge-data"
-        });
+        };
+        if (fn && tn && wTo - wFrom > 1) {
+          const y1 = fn.y + fn.h / 2;
+          const y2 = tn.y + tn.h / 2;
+          const spanMinY = Math.min(y1, y2) - 22;
+          const spanMaxY = Math.max(y1, y2) + 22;
+          const collidesIntermediate = nodes.some((cand) => {
+            const cw = waveOfTask.get(cand.id) ?? -1;
+            if (cw <= wFrom || cw >= wTo)
+              return false;
+            return cand.y - 8 <= spanMaxY && cand.y + cand.h + 8 >= spanMinY;
+          });
+          if (collidesIntermediate) {
+            if (fn.y === padY && tn.y === padY) {
+              rec.bypass = "top";
+              rec.bypassLane = topLaneCount++;
+            } else {
+              rec.bypass = "bottom";
+              rec.bypassLane = bottomLaneCount++;
+            }
+          }
+        }
+        rawEdges.push(rec);
       }
     }
+    const lanePitch = 18;
+    const topShift = topLaneCount > 0 ? topLaneCount * lanePitch + 12 : 0;
+    if (topShift > 0) {
+      for (const n of nodes) {
+        n.y += topShift;
+      }
+      maxH += topShift;
+    }
+    const maxNodeBottom = nodes.reduce((acc, n) => Math.max(acc, n.y + n.h), padY + nodeH);
+    const bottomBaseY = maxNodeBottom + 20;
+    if (bottomLaneCount > 0) {
+      maxH = Math.max(maxH, bottomBaseY + (bottomLaneCount - 1) * lanePitch + 24);
+    }
+    const edges = rawEdges.map((rec) => {
+      if (!rec.bypass) {
+        return {
+          id: rec.id,
+          from: rec.from,
+          to: rec.to,
+          fromSide: "right",
+          toSide: "left",
+          strokeClass: rec.strokeClass
+        };
+      }
+      const fn = nodeById.get(rec.from);
+      const tn = nodeById.get(rec.to);
+      const laneIdx = rec.bypassLane ?? 0;
+      const laneY = rec.bypass === "top" ? padY + topShift - 18 - laneIdx * lanePitch : bottomBaseY + laneIdx * lanePitch;
+      const exitX = fn.x + fn.w + 20 + laneIdx % 3 * 12;
+      const entryX = tn.x - 20 - laneIdx % 3 * 12;
+      return {
+        id: rec.id,
+        from: rec.from,
+        to: rec.to,
+        fromSide: "right",
+        toSide: "left",
+        strokeClass: rec.strokeClass,
+        waypoints: [
+          { x: exitX, y: laneY },
+          { x: entryX, y: laneY }
+        ]
+      };
+    });
     const totalW = Math.max(560, padX * 2 + waveCount * nodeW + Math.max(0, waveCount - 1) * colGap);
     return {
       id: `dag-${graph.graphId}`,
@@ -2407,6 +2873,10 @@
       parts.push(info.date);
     const summaryText = parts.length > 0 ? parts.join(" · ") : fallbackLabel ?? (verified ? "verified" : "unverified");
     wrap.appendChild(el("span", "wb-provenance-dot"));
+    const rtIco = createRuntimeIcon(info.runtime, 14, info.model ?? info.label);
+    if (rtIco) {
+      wrap.appendChild(rtIco);
+    }
     wrap.appendChild(el("span", verified ? "wb-provenance-text" : "wb-provenance-text wb-provenance-muted", summaryText));
     if (!verified && summaryText !== "unverified" && !summaryText.toLowerCase().includes("unverified")) {
       wrap.appendChild(el("span", "wb-provenance-muted", "· unverified"));
@@ -3924,7 +4394,12 @@
               card.setAttribute("data-wb-target", variant.targetId);
             const top = el("div", "wb-specimen-card-head");
             top.appendChild(el("strong", "", variant.label));
-            top.appendChild(el("span", "wb-badge wb-status-neutral", variant.runtime));
+            const rtBadgeWrap = el("span", "wb-runtime-badge");
+            const rtIco = createRuntimeIcon(variant.runtime, 14, variant.provenance?.runtime ?? variant.provenance?.model);
+            if (rtIco)
+              rtBadgeWrap.appendChild(rtIco);
+            rtBadgeWrap.appendChild(el("span", "wb-badge wb-status-neutral", variant.runtime));
+            top.appendChild(rtBadgeWrap);
             card.appendChild(top);
             card.appendChild(renderProvenanceStamp(variant.provenance));
             const stage = el("div", `wb-specimen-stage ${groundClass()}`);
@@ -4198,6 +4673,7 @@
       const tr = el("tr", "wb-matrix-row");
       tr.tabIndex = 0;
       tr.setAttribute("data-wb-target", task.targetId);
+      tr.setAttribute("data-task-status", task.status);
       const titleTd = el("td", "wb-matrix-title");
       titleTd.appendChild(document.createTextNode(`${task.taskId} · ${task.title}`));
       tr.appendChild(titleTd);
@@ -4211,7 +4687,17 @@
       tr.appendChild(statusTd);
       tr.appendChild(el("td", "wb-mono-cell", task.dependsOn.length > 0 ? task.dependsOn.join(", ") : "—"));
       const agentText = formatAgentAttribution(task.agent, task.owner);
-      tr.appendChild(el("td", "wb-row-meta-cell", agentText || "—"));
+      const agentTd = el("td", "wb-row-meta-cell");
+      const taskRtIco = createRuntimeIcon(task.agent?.runtime ?? task.provenance?.runtime, 14, task.agent?.model ?? task.provenance?.model ?? task.owner);
+      if (taskRtIco) {
+        const cellInner = el("span", "wb-agent-cell");
+        cellInner.appendChild(taskRtIco);
+        cellInner.appendChild(el("span", "", agentText || "—"));
+        agentTd.appendChild(cellInner);
+      } else {
+        agentTd.textContent = agentText || "—";
+      }
+      tr.appendChild(agentTd);
       const commitTd = el("td", "wb-mono-cell wb-tabular");
       if (task.receiptCommit) {
         const shortHash = task.receiptCommit.slice(0, 8);
@@ -4616,7 +5102,15 @@
               td.textContent = subj ? String(subj).slice(0, 12) : "—";
             } else if (col.key === "reviewer") {
               const reviewerLabel = formatAgentAttribution(row.agent, row.reviewer);
-              td.textContent = reviewerLabel || "—";
+              const revRtIco = createRuntimeIcon(row.agent?.runtime ?? row.provenance?.runtime, 14, row.agent?.model ?? row.provenance?.model ?? row.reviewer);
+              if (revRtIco) {
+                const cellInner = el("span", "wb-agent-cell");
+                cellInner.appendChild(revRtIco);
+                cellInner.appendChild(el("span", "", reviewerLabel || "—"));
+                td.appendChild(cellInner);
+              } else {
+                td.textContent = reviewerLabel || "—";
+              }
             } else if (col.key === "iterations") {
               const iterVal = row.fields?.["iterations"] ?? row.metric;
               td.textContent = iterVal !== undefined && iterVal !== "" ? String(iterVal) : "—";
@@ -4783,6 +5277,10 @@
       card.setAttribute("data-wb-target", v.targetId);
       const head = el("div", "wb-card-header");
       const titleWrap = el("div", "wb-verdict-title-wrap");
+      const verdictRtIco = createRuntimeIcon(v.agent?.runtime ?? v.provenance?.runtime, 14, v.agent?.model ?? v.provenance?.model ?? v.reviewer);
+      if (verdictRtIco) {
+        titleWrap.appendChild(verdictRtIco);
+      }
       if (v.brandIcon) {
         titleWrap.appendChild(renderInlineBrandIcon(v.brandIcon, 16));
       }
@@ -4838,6 +5336,317 @@
       grid.appendChild(card);
     }
     return grid;
+  }
+  function renderCodebaseStructure(spec, store, options) {
+    const root = el("div", "wb-view wb-codebase-structure");
+    root.setAttribute("data-codebase-id", spec.id);
+    if (spec.targetId)
+      root.setAttribute("data-wb-target", spec.targetId);
+    let activeFilter = "all";
+    let filterMode = "layer";
+    let searchQuery = "";
+    const strOrEmpty = (v) => typeof v === "string" ? v.trim() : "";
+    const strList = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim().length > 0) : [];
+    const uniqueLayers = Array.from(new Set(spec.modules.map((m) => strOrEmpty(m.layer)).filter((l) => l.length > 0)));
+    if (uniqueLayers.length === 0) {
+      filterMode = "module";
+    }
+    const moduleNameById = new Map(spec.modules.map((m) => [m.id, m.name]));
+    const specSummaryText = strOrEmpty(spec.summary) || strOrEmpty(spec.caption);
+    if (!options?.hideTitle || specSummaryText) {
+      const intro = el("div", "wb-view-header wb-cb-intro");
+      if (!options?.hideTitle) {
+        intro.appendChild(el("h3", "wb-card-title", spec.title));
+      }
+      if (specSummaryText) {
+        intro.appendChild(elRich("p", "wb-row-meta wb-cb-summary", specSummaryText));
+      }
+      root.appendChild(intro);
+    }
+    const toolbar = el("div", "wb-cb-toolbar");
+    const filterGroup = el("div", "wb-cb-filters");
+    const searchInput = document.createElement("input");
+    searchInput.type = "search";
+    searchInput.className = "wb-input wb-cb-search";
+    searchInput.placeholder = "Filter modules, symbols, methods, anchors…";
+    searchInput.setAttribute("aria-label", `Filter ${spec.title}`);
+    const depStrip = el("div", "wb-cb-dep-strip");
+    const grid = el("div", "wb-cb-grid");
+    const renderFilters = () => {
+      filterGroup.innerHTML = "";
+      const optionsList = [
+        { key: "all", label: `All (${spec.modules.length})` },
+        ...filterMode === "layer" ? uniqueLayers.map((layer) => ({
+          key: `layer:${layer}`,
+          label: `${layer} (${spec.modules.filter((m) => strOrEmpty(m.layer) === layer).length})`
+        })) : spec.modules.map((m) => ({
+          key: `mod:${m.id}`,
+          label: m.name
+        }))
+      ];
+      for (const opt of optionsList) {
+        const isActive = activeFilter === opt.key;
+        const btn = el("button", `wb-cb-filter-btn${isActive ? " is-active" : ""}`, opt.label);
+        btn.type = "button";
+        btn.setAttribute("aria-pressed", String(isActive));
+        btn.setAttribute("data-cb-filter", opt.key);
+        btn.addEventListener("click", () => {
+          activeFilter = opt.key;
+          renderFilters();
+          renderDepStrip();
+          renderGrid();
+        });
+        filterGroup.appendChild(btn);
+      }
+      if (activeFilter !== "all" || searchQuery.length > 0) {
+        const clearBtn = el("button", "wb-cb-filter-btn wb-cb-filter-clear", "Reset");
+        clearBtn.type = "button";
+        clearBtn.addEventListener("click", () => {
+          activeFilter = "all";
+          searchQuery = "";
+          searchInput.value = "";
+          renderFilters();
+          renderDepStrip();
+          renderGrid();
+        });
+        filterGroup.appendChild(clearBtn);
+      }
+    };
+    const renderDepStrip = () => {
+      depStrip.innerHTML = "";
+      const edges = [];
+      for (const mod of spec.modules) {
+        for (const depId of strList(mod.dependsOn)) {
+          edges.push({
+            fromId: mod.id,
+            fromName: mod.name,
+            toId: depId,
+            toName: moduleNameById.get(depId) ?? depId
+          });
+        }
+      }
+      if (edges.length === 0) {
+        depStrip.hidden = true;
+        return;
+      }
+      depStrip.hidden = false;
+      depStrip.appendChild(el("span", "wb-cb-dep-strip-label", "Module dependencies"));
+      const itemsWrap = el("div", "wb-cb-dep-items");
+      for (const edge of edges) {
+        const isFocused = activeFilter === `mod:${edge.toId}` || activeFilter === `mod:${edge.fromId}`;
+        const depBtn = el("button", `wb-cb-dep-item${isFocused ? " is-active" : ""}`);
+        depBtn.type = "button";
+        depBtn.setAttribute("data-dep-from", edge.fromId);
+        depBtn.setAttribute("data-dep-to", edge.toId);
+        depBtn.appendChild(el("span", "", edge.fromName));
+        depBtn.appendChild(el("span", "wb-cb-dep-arrow", "→"));
+        depBtn.appendChild(el("span", "", edge.toName));
+        depBtn.addEventListener("click", () => {
+          const targetMod = spec.modules.find((m) => m.id === edge.toId);
+          if (activeFilter === `mod:${edge.toId}`) {
+            activeFilter = "all";
+          } else {
+            activeFilter = `mod:${edge.toId}`;
+          }
+          renderFilters();
+          renderDepStrip();
+          renderGrid();
+          if (targetMod?.targetId) {
+            store.selectTarget(targetMod.targetId);
+          }
+        });
+        itemsWrap.appendChild(depBtn);
+      }
+      depStrip.appendChild(itemsWrap);
+    };
+    const renderGrid = () => {
+      grid.innerHTML = "";
+      const q = searchQuery;
+      const visibleModules = spec.modules.filter((mod) => {
+        if (activeFilter.startsWith("layer:")) {
+          if (strOrEmpty(mod.layer) !== activeFilter.slice("layer:".length))
+            return false;
+        } else if (activeFilter.startsWith("mod:")) {
+          if (mod.id !== activeFilter.slice("mod:".length))
+            return false;
+        }
+        if (!q)
+          return true;
+        const modHay = `${mod.id} ${mod.name} ${mod.path} ${strOrEmpty(mod.layer)} ${strOrEmpty(mod.language)} ${strOrEmpty(mod.summary)}`.toLowerCase();
+        if (modHay.includes(q))
+          return true;
+        return (Array.isArray(mod.symbols) ? mod.symbols : []).some((sym) => {
+          const methodsArr = Array.isArray(sym.methods) ? sym.methods : [];
+          const symHay = [
+            sym.id,
+            sym.name,
+            sym.kind,
+            strOrEmpty(sym.extends),
+            ...strList(sym.implements),
+            ...strList(sym.dependsOn),
+            strOrEmpty(sym.summary),
+            strOrEmpty(sym.anchor),
+            ...methodsArr.map((mt) => `${mt.name} ${mt.signature} ${strOrEmpty(mt.summary)} ${strOrEmpty(mt.anchor)}`)
+          ].join(" ").toLowerCase();
+          return symHay.includes(q);
+        });
+      });
+      if (visibleModules.length === 0) {
+        grid.appendChild(el("p", "wb-empty-note", "No modules or symbols match the current filter."));
+        return;
+      }
+      for (const mod of visibleModules) {
+        const modCard = el("article", "wb-cb-module");
+        modCard.setAttribute("data-module-id", mod.id);
+        if (mod.targetId) {
+          modCard.setAttribute("data-target-id", mod.targetId);
+          modCard.setAttribute("data-wb-target", mod.targetId);
+        }
+        const modHead = el("div", "wb-cb-module-head");
+        const modTitleRow = el("div", "wb-cb-module-title-row");
+        if (mod.brandIcon) {
+          modTitleRow.appendChild(renderInlineBrandIcon(mod.brandIcon, 16));
+        }
+        if (mod.targetId) {
+          const modNameBtn = el("button", "wb-cb-module-name wb-cb-link-btn", mod.name);
+          modNameBtn.type = "button";
+          modNameBtn.addEventListener("click", () => store.selectTarget(mod.targetId));
+          modTitleRow.appendChild(modNameBtn);
+        } else {
+          modTitleRow.appendChild(el("strong", "wb-cb-module-name", mod.name));
+        }
+        const modLayer = strOrEmpty(mod.layer);
+        if (modLayer) {
+          modTitleRow.appendChild(el("span", "wb-cb-layer-tag", modLayer));
+        }
+        modHead.appendChild(modTitleRow);
+        modHead.appendChild(el("code", "wb-cb-module-path", mod.path));
+        const modSummary = strOrEmpty(mod.summary);
+        if (modSummary) {
+          modHead.appendChild(elRich("p", "wb-cb-module-summary", modSummary));
+        }
+        const modDeps = strList(mod.dependsOn);
+        if (modDeps.length > 0) {
+          const depsRow = el("div", "wb-cb-module-deps");
+          depsRow.appendChild(el("span", "wb-cb-deps-label", "depends on"));
+          for (const depId of modDeps) {
+            const depLabel = moduleNameById.get(depId) ?? depId;
+            const depTag = el("button", "wb-cb-dep-tag", `→ ${depLabel}`);
+            depTag.type = "button";
+            depTag.addEventListener("click", () => {
+              activeFilter = activeFilter === `mod:${depId}` ? "all" : `mod:${depId}`;
+              renderFilters();
+              renderDepStrip();
+              renderGrid();
+            });
+            depsRow.appendChild(depTag);
+          }
+          modHead.appendChild(depsRow);
+        }
+        modCard.appendChild(modHead);
+        const modHayMatches = !q || `${mod.id} ${mod.name} ${mod.path} ${modLayer} ${strOrEmpty(mod.language)} ${modSummary}`.toLowerCase().includes(q);
+        const symsWrap = el("div", "wb-cb-symbols");
+        for (const sym of Array.isArray(mod.symbols) ? mod.symbols : []) {
+          const symMethods = Array.isArray(sym.methods) ? sym.methods : [];
+          if (!modHayMatches && q) {
+            const symHay = [
+              sym.id,
+              sym.name,
+              sym.kind,
+              strOrEmpty(sym.extends),
+              ...strList(sym.implements),
+              ...strList(sym.dependsOn),
+              strOrEmpty(sym.summary),
+              strOrEmpty(sym.anchor),
+              ...symMethods.map((mt) => `${mt.name} ${mt.signature} ${strOrEmpty(mt.summary)} ${strOrEmpty(mt.anchor)}`)
+            ].join(" ").toLowerCase();
+            if (!symHay.includes(q))
+              continue;
+          }
+          const symBox = el("div", "wb-cb-symbol");
+          symBox.setAttribute("data-symbol-id", sym.id);
+          const symTargetId = sym.targetId ?? mod.targetId;
+          if (sym.targetId) {
+            symBox.setAttribute("data-target-id", sym.targetId);
+            symBox.setAttribute("data-wb-target", sym.targetId);
+            symBox.tabIndex = 0;
+            symBox.setAttribute("role", "button");
+            symBox.addEventListener("click", () => store.selectTarget(sym.targetId));
+            symBox.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                store.selectTarget(sym.targetId);
+              }
+            });
+          }
+          const symHead = el("div", "wb-cb-symbol-head");
+          const symTitle = el("div", "wb-cb-symbol-title");
+          symTitle.appendChild(el("span", "wb-cb-kind wb-cb-symbol-kind", sym.kind));
+          symTitle.appendChild(el("strong", "wb-cb-symbol-name", sym.name));
+          const symExtends = strOrEmpty(sym.extends);
+          if (symExtends) {
+            symTitle.appendChild(el("span", "wb-cb-extends wb-cb-symbol-extends", `extends ${symExtends}`));
+          }
+          symHead.appendChild(symTitle);
+          symHead.appendChild(el("code", "wb-cb-method-anchor wb-cb-anchor", strOrEmpty(sym.anchor)));
+          symBox.appendChild(symHead);
+          const symSummary = strOrEmpty(sym.summary);
+          if (symSummary) {
+            symBox.appendChild(elRich("p", "wb-cb-symbol-summary", symSummary));
+          }
+          if (symMethods.length > 0) {
+            const mList = el("ul", "wb-cb-methods");
+            for (const method of symMethods) {
+              const mTarget = method.targetId ?? symTargetId;
+              const li = el("li", `wb-cb-method${mTarget ? " is-clickable" : ""}`);
+              if (method.targetId) {
+                li.setAttribute("data-target-id", method.targetId);
+                li.setAttribute("data-wb-target", method.targetId);
+              }
+              const visChar = method.visibility === "protected" ? "#" : "+";
+              li.appendChild(el("span", "wb-cb-method-vis wb-cb-vis", visChar));
+              li.appendChild(el("span", "wb-cb-method-name", method.name));
+              li.appendChild(el("code", "wb-cb-method-sig", method.signature));
+              const mAnchor = strOrEmpty(method.anchor);
+              if (mAnchor) {
+                li.appendChild(el("code", "wb-cb-method-anchor", mAnchor));
+              }
+              if (mTarget) {
+                li.tabIndex = 0;
+                li.setAttribute("role", "button");
+                li.addEventListener("click", (ev) => {
+                  ev.stopPropagation();
+                  store.selectTarget(mTarget);
+                });
+                li.addEventListener("keydown", (ev) => {
+                  if (ev.key === "Enter" || ev.key === " ") {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    store.selectTarget(mTarget);
+                  }
+                });
+              }
+              mList.appendChild(li);
+            }
+            symBox.appendChild(mList);
+          }
+          symsWrap.appendChild(symBox);
+        }
+        modCard.appendChild(symsWrap);
+        grid.appendChild(modCard);
+      }
+    };
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value.trim().toLowerCase();
+      renderFilters();
+      renderGrid();
+    });
+    toolbar.append(filterGroup, searchInput);
+    root.append(toolbar, depStrip, grid);
+    renderFilters();
+    renderDepStrip();
+    renderGrid();
+    return root;
   }
   function renderProseSection(blocks, store) {
     const wrap = el("div", "wb-prose-grid");
@@ -6017,6 +6826,13 @@
             break;
           case "prose":
             sheetBody.appendChild(renderProseSection(sec.blocks, store));
+            break;
+          case "codebase-structure":
+            if (sec.codebaseStructure) {
+              sheetBody.appendChild(renderCodebaseStructure(sec.codebaseStructure, store, {
+                hideTitle: sheetHasHeaderTitle
+              }));
+            }
             break;
         }
         secWrap.appendChild(sheetBody);

@@ -9,13 +9,20 @@
  * Ontology Table, Review Verdicts, Prose Blocks, and Docked Inspector Drawer.
  */
 
-import { formatAgentAttribution, statusClass, statusToTone, type WorkbenchStore } from "./state";
+import {
+  createRuntimeIcon,
+  formatAgentAttribution,
+  statusClass,
+  statusToTone,
+  type WorkbenchStore,
+} from "./state";
 import {
   buildTaskDagSpec,
   createInteractiveFigureStage,
   type FigureStageHandle,
 } from "./svg-diagram";
 import type {
+  CodebaseStructureSpec,
   CodeLanguage,
   DecisionGateSpec,
   FigureDiagramSpec,
@@ -303,6 +310,10 @@ export function renderProvenanceStamp(
       : (fallbackLabel ?? (verified ? "verified" : "unverified"));
 
   wrap.appendChild(el("span", "wb-provenance-dot"));
+  const rtIco = createRuntimeIcon(info.runtime, 14, info.model ?? info.label);
+  if (rtIco) {
+    wrap.appendChild(rtIco);
+  }
   wrap.appendChild(
     el(
       "span",
@@ -2132,7 +2143,15 @@ export function renderAssetSpecimenGrid(
 
           const top = el("div", "wb-specimen-card-head");
           top.appendChild(el("strong", "", variant.label));
-          top.appendChild(el("span", "wb-badge wb-status-neutral", variant.runtime));
+          const rtBadgeWrap = el("span", "wb-runtime-badge");
+          const rtIco = createRuntimeIcon(
+            variant.runtime,
+            14,
+            variant.provenance?.runtime ?? variant.provenance?.model
+          );
+          if (rtIco) rtBadgeWrap.appendChild(rtIco);
+          rtBadgeWrap.appendChild(el("span", "wb-badge wb-status-neutral", variant.runtime));
+          top.appendChild(rtBadgeWrap);
           card.appendChild(top);
           card.appendChild(renderProvenanceStamp(variant.provenance));
 
@@ -2496,6 +2515,7 @@ export function renderTaskCoverageGraph(
     const tr = el("tr", "wb-matrix-row");
     tr.tabIndex = 0;
     tr.setAttribute("data-wb-target", task.targetId);
+    tr.setAttribute("data-task-status", task.status);
     const titleTd = el("td", "wb-matrix-title");
     titleTd.appendChild(document.createTextNode(`${task.taskId} · ${task.title}`));
     tr.appendChild(titleTd);
@@ -2522,7 +2542,21 @@ export function renderTaskCoverageGraph(
       el("td", "wb-mono-cell", task.dependsOn.length > 0 ? task.dependsOn.join(", ") : "—")
     );
     const agentText = formatAgentAttribution(task.agent, task.owner);
-    tr.appendChild(el("td", "wb-row-meta-cell", agentText || "—"));
+    const agentTd = el("td", "wb-row-meta-cell");
+    const taskRtIco = createRuntimeIcon(
+      task.agent?.runtime ?? task.provenance?.runtime,
+      14,
+      task.agent?.model ?? task.provenance?.model ?? task.owner
+    );
+    if (taskRtIco) {
+      const cellInner = el("span", "wb-agent-cell");
+      cellInner.appendChild(taskRtIco);
+      cellInner.appendChild(el("span", "", agentText || "—"));
+      agentTd.appendChild(cellInner);
+    } else {
+      agentTd.textContent = agentText || "—";
+    }
+    tr.appendChild(agentTd);
 
     const commitTd = el("td", "wb-mono-cell wb-tabular");
     if (task.receiptCommit) {
@@ -2991,7 +3025,19 @@ export function renderEvidenceLedgerTable(
             td.textContent = subj ? String(subj).slice(0, 12) : "—";
           } else if (col.key === "reviewer") {
             const reviewerLabel = formatAgentAttribution(row.agent, row.reviewer);
-            td.textContent = reviewerLabel || "—";
+            const revRtIco = createRuntimeIcon(
+              row.agent?.runtime ?? row.provenance?.runtime,
+              14,
+              row.agent?.model ?? row.provenance?.model ?? row.reviewer
+            );
+            if (revRtIco) {
+              const cellInner = el("span", "wb-agent-cell");
+              cellInner.appendChild(revRtIco);
+              cellInner.appendChild(el("span", "", reviewerLabel || "—"));
+              td.appendChild(cellInner);
+            } else {
+              td.textContent = reviewerLabel || "—";
+            }
           } else if (col.key === "iterations") {
             const iterVal = row.fields?.["iterations"] ?? row.metric;
             td.textContent = iterVal !== undefined && iterVal !== "" ? String(iterVal) : "—";
@@ -3215,6 +3261,14 @@ export function renderReviewVerdicts(
 
     const head = el("div", "wb-card-header");
     const titleWrap = el("div", "wb-verdict-title-wrap");
+    const verdictRtIco = createRuntimeIcon(
+      v.agent?.runtime ?? v.provenance?.runtime,
+      14,
+      v.agent?.model ?? v.provenance?.model ?? v.reviewer
+    );
+    if (verdictRtIco) {
+      titleWrap.appendChild(verdictRtIco);
+    }
     if (v.brandIcon) {
       titleWrap.appendChild(renderInlineBrandIcon(v.brandIcon, 16));
     }
@@ -3291,6 +3345,363 @@ export function renderReviewVerdicts(
   }
 
   return grid;
+}
+
+export function renderCodebaseStructure(
+  spec: CodebaseStructureSpec,
+  store: WorkbenchStore,
+  options?: { hideTitle?: boolean }
+): HTMLElement {
+  const root = el("div", "wb-view wb-codebase-structure");
+  root.setAttribute("data-codebase-id", spec.id);
+  if (spec.targetId) root.setAttribute("data-wb-target", spec.targetId);
+
+  let activeFilter = "all";
+  let filterMode: "layer" | "module" = "layer";
+  let searchQuery = "";
+
+  const strOrEmpty = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+  const strList = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [];
+
+  const uniqueLayers = Array.from(
+    new Set(
+      spec.modules
+        .map((m) => strOrEmpty(m.layer))
+        .filter((l): l is string => l.length > 0)
+    )
+  );
+  if (uniqueLayers.length === 0) {
+    filterMode = "module";
+  }
+
+  const moduleNameById = new Map<string, string>(spec.modules.map((m) => [m.id, m.name]));
+  const specSummaryText = strOrEmpty(spec.summary) || strOrEmpty(spec.caption);
+
+  if (!options?.hideTitle || specSummaryText) {
+    const intro = el("div", "wb-view-header wb-cb-intro");
+    if (!options?.hideTitle) {
+      intro.appendChild(el("h3", "wb-card-title", spec.title));
+    }
+    if (specSummaryText) {
+      intro.appendChild(elRich("p", "wb-row-meta wb-cb-summary", specSummaryText));
+    }
+    root.appendChild(intro);
+  }
+
+  // Interactive Toolbar: plain borderless filter buttons (.wb-cb-filter-btn, zero .wb-chip) + search
+  const toolbar = el("div", "wb-cb-toolbar");
+  const filterGroup = el("div", "wb-cb-filters");
+  const searchInput = document.createElement("input");
+  searchInput.type = "search";
+  searchInput.className = "wb-input wb-cb-search";
+  searchInput.placeholder = "Filter modules, symbols, methods, anchors…";
+  searchInput.setAttribute("aria-label", `Filter ${spec.title}`);
+
+  const depStrip = el("div", "wb-cb-dep-strip");
+  const grid = el("div", "wb-cb-grid");
+
+  const renderFilters = (): void => {
+    filterGroup.innerHTML = "";
+    const optionsList: Array<{ key: string; label: string }> = [
+      { key: "all", label: `All (${spec.modules.length})` },
+      ...(filterMode === "layer"
+        ? uniqueLayers.map((layer) => ({
+            key: `layer:${layer}`,
+            label: `${layer} (${spec.modules.filter((m) => strOrEmpty(m.layer) === layer).length})`,
+          }))
+        : spec.modules.map((m) => ({
+            key: `mod:${m.id}`,
+            label: m.name,
+          }))),
+    ];
+
+    for (const opt of optionsList) {
+      const isActive = activeFilter === opt.key;
+      const btn = el("button", `wb-cb-filter-btn${isActive ? " is-active" : ""}`, opt.label);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", String(isActive));
+      btn.setAttribute("data-cb-filter", opt.key);
+      btn.addEventListener("click", () => {
+        activeFilter = opt.key;
+        renderFilters();
+        renderDepStrip();
+        renderGrid();
+      });
+      filterGroup.appendChild(btn);
+    }
+
+    if (activeFilter !== "all" || searchQuery.length > 0) {
+      const clearBtn = el("button", "wb-cb-filter-btn wb-cb-filter-clear", "Reset");
+      clearBtn.type = "button";
+      clearBtn.addEventListener("click", () => {
+        activeFilter = "all";
+        searchQuery = "";
+        searchInput.value = "";
+        renderFilters();
+        renderDepStrip();
+        renderGrid();
+      });
+      filterGroup.appendChild(clearBtn);
+    }
+  };
+
+  const renderDepStrip = (): void => {
+    depStrip.innerHTML = "";
+    const edges: Array<{ fromId: string; fromName: string; toId: string; toName: string }> = [];
+    for (const mod of spec.modules) {
+      for (const depId of strList(mod.dependsOn)) {
+        edges.push({
+          fromId: mod.id,
+          fromName: mod.name,
+          toId: depId,
+          toName: moduleNameById.get(depId) ?? depId,
+        });
+      }
+    }
+    if (edges.length === 0) {
+      depStrip.hidden = true;
+      return;
+    }
+    depStrip.hidden = false;
+    depStrip.appendChild(el("span", "wb-cb-dep-strip-label", "Module dependencies"));
+    const itemsWrap = el("div", "wb-cb-dep-items");
+    for (const edge of edges) {
+      const isFocused = activeFilter === `mod:${edge.toId}` || activeFilter === `mod:${edge.fromId}`;
+      const depBtn = el(
+        "button",
+        `wb-cb-dep-item${isFocused ? " is-active" : ""}`
+      );
+      depBtn.type = "button";
+      depBtn.setAttribute("data-dep-from", edge.fromId);
+      depBtn.setAttribute("data-dep-to", edge.toId);
+      depBtn.appendChild(el("span", "", edge.fromName));
+      depBtn.appendChild(el("span", "wb-cb-dep-arrow", "→"));
+      depBtn.appendChild(el("span", "", edge.toName));
+      depBtn.addEventListener("click", () => {
+        const targetMod = spec.modules.find((m) => m.id === edge.toId);
+        if (activeFilter === `mod:${edge.toId}`) {
+          activeFilter = "all";
+        } else {
+          activeFilter = `mod:${edge.toId}`;
+        }
+        renderFilters();
+        renderDepStrip();
+        renderGrid();
+        if (targetMod?.targetId) {
+          store.selectTarget(targetMod.targetId);
+        }
+      });
+      itemsWrap.appendChild(depBtn);
+    }
+    depStrip.appendChild(itemsWrap);
+  };
+
+  const renderGrid = (): void => {
+    grid.innerHTML = "";
+    const q = searchQuery;
+
+    const visibleModules = spec.modules.filter((mod) => {
+      if (activeFilter.startsWith("layer:")) {
+        if (strOrEmpty(mod.layer) !== activeFilter.slice("layer:".length)) return false;
+      } else if (activeFilter.startsWith("mod:")) {
+        if (mod.id !== activeFilter.slice("mod:".length)) return false;
+      }
+      if (!q) return true;
+      const modHay = `${mod.id} ${mod.name} ${mod.path} ${strOrEmpty(mod.layer)} ${strOrEmpty(mod.language)} ${strOrEmpty(mod.summary)}`.toLowerCase();
+      if (modHay.includes(q)) return true;
+      return (Array.isArray(mod.symbols) ? mod.symbols : []).some((sym) => {
+        const methodsArr = Array.isArray(sym.methods) ? sym.methods : [];
+        const symHay = [
+          sym.id,
+          sym.name,
+          sym.kind,
+          strOrEmpty(sym.extends),
+          ...strList(sym.implements),
+          ...strList(sym.dependsOn),
+          strOrEmpty(sym.summary),
+          strOrEmpty(sym.anchor),
+          ...methodsArr.map((mt) => `${mt.name} ${mt.signature} ${strOrEmpty(mt.summary)} ${strOrEmpty(mt.anchor)}`),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return symHay.includes(q);
+      });
+    });
+
+    if (visibleModules.length === 0) {
+      grid.appendChild(el("p", "wb-empty-note", "No modules or symbols match the current filter."));
+      return;
+    }
+
+    for (const mod of visibleModules) {
+      const modCard = el("article", "wb-cb-module");
+      modCard.setAttribute("data-module-id", mod.id);
+      if (mod.targetId) {
+        modCard.setAttribute("data-target-id", mod.targetId);
+        modCard.setAttribute("data-wb-target", mod.targetId);
+      }
+
+      const modHead = el("div", "wb-cb-module-head");
+      const modTitleRow = el("div", "wb-cb-module-title-row");
+      if (mod.brandIcon) {
+        modTitleRow.appendChild(renderInlineBrandIcon(mod.brandIcon, 16));
+      }
+      if (mod.targetId) {
+        const modNameBtn = el("button", "wb-cb-module-name wb-cb-link-btn", mod.name);
+        modNameBtn.type = "button";
+        modNameBtn.addEventListener("click", () => store.selectTarget(mod.targetId!));
+        modTitleRow.appendChild(modNameBtn);
+      } else {
+        modTitleRow.appendChild(el("strong", "wb-cb-module-name", mod.name));
+      }
+      const modLayer = strOrEmpty(mod.layer);
+      if (modLayer) {
+        modTitleRow.appendChild(el("span", "wb-cb-layer-tag", modLayer));
+      }
+      modHead.appendChild(modTitleRow);
+      modHead.appendChild(el("code", "wb-cb-module-path", mod.path));
+      const modSummary = strOrEmpty(mod.summary);
+      if (modSummary) {
+        modHead.appendChild(elRich("p", "wb-cb-module-summary", modSummary));
+      }
+      const modDeps = strList(mod.dependsOn);
+      if (modDeps.length > 0) {
+        const depsRow = el("div", "wb-cb-module-deps");
+        depsRow.appendChild(el("span", "wb-cb-deps-label", "depends on"));
+        for (const depId of modDeps) {
+          const depLabel = moduleNameById.get(depId) ?? depId;
+          const depTag = el("button", "wb-cb-dep-tag", `→ ${depLabel}`);
+          depTag.type = "button";
+          depTag.addEventListener("click", () => {
+            activeFilter = activeFilter === `mod:${depId}` ? "all" : `mod:${depId}`;
+            renderFilters();
+            renderDepStrip();
+            renderGrid();
+          });
+          depsRow.appendChild(depTag);
+        }
+        modHead.appendChild(depsRow);
+      }
+      modCard.appendChild(modHead);
+
+      const modHayMatches =
+        !q ||
+        `${mod.id} ${mod.name} ${mod.path} ${modLayer} ${strOrEmpty(mod.language)} ${modSummary}`
+          .toLowerCase()
+          .includes(q);
+
+      const symsWrap = el("div", "wb-cb-symbols");
+      for (const sym of Array.isArray(mod.symbols) ? mod.symbols : []) {
+        const symMethods = Array.isArray(sym.methods) ? sym.methods : [];
+        if (!modHayMatches && q) {
+          const symHay = [
+            sym.id,
+            sym.name,
+            sym.kind,
+            strOrEmpty(sym.extends),
+            ...strList(sym.implements),
+            ...strList(sym.dependsOn),
+            strOrEmpty(sym.summary),
+            strOrEmpty(sym.anchor),
+            ...symMethods.map((mt) => `${mt.name} ${mt.signature} ${strOrEmpty(mt.summary)} ${strOrEmpty(mt.anchor)}`),
+          ]
+            .join(" ")
+            .toLowerCase();
+          if (!symHay.includes(q)) continue;
+        }
+
+        const symBox = el("div", "wb-cb-symbol");
+        symBox.setAttribute("data-symbol-id", sym.id);
+        const symTargetId = sym.targetId ?? mod.targetId;
+        if (sym.targetId) {
+          symBox.setAttribute("data-target-id", sym.targetId);
+          symBox.setAttribute("data-wb-target", sym.targetId);
+          symBox.tabIndex = 0;
+          symBox.setAttribute("role", "button");
+          symBox.addEventListener("click", () => store.selectTarget(sym.targetId!));
+          symBox.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              store.selectTarget(sym.targetId!);
+            }
+          });
+        }
+
+        const symHead = el("div", "wb-cb-symbol-head");
+        const symTitle = el("div", "wb-cb-symbol-title");
+        symTitle.appendChild(el("span", "wb-cb-kind wb-cb-symbol-kind", sym.kind));
+        symTitle.appendChild(el("strong", "wb-cb-symbol-name", sym.name));
+        const symExtends = strOrEmpty(sym.extends);
+        if (symExtends) {
+          symTitle.appendChild(el("span", "wb-cb-extends wb-cb-symbol-extends", `extends ${symExtends}`));
+        }
+        symHead.appendChild(symTitle);
+        symHead.appendChild(el("code", "wb-cb-method-anchor wb-cb-anchor", strOrEmpty(sym.anchor)));
+        symBox.appendChild(symHead);
+
+        const symSummary = strOrEmpty(sym.summary);
+        if (symSummary) {
+          symBox.appendChild(elRich("p", "wb-cb-symbol-summary", symSummary));
+        }
+
+        if (symMethods.length > 0) {
+          const mList = el("ul", "wb-cb-methods");
+          for (const method of symMethods) {
+            const mTarget = method.targetId ?? symTargetId;
+            const li = el("li", `wb-cb-method${mTarget ? " is-clickable" : ""}`);
+            if (method.targetId) {
+              li.setAttribute("data-target-id", method.targetId);
+              li.setAttribute("data-wb-target", method.targetId);
+            }
+            const visChar = method.visibility === "protected" ? "#" : "+";
+            li.appendChild(el("span", "wb-cb-method-vis wb-cb-vis", visChar));
+            li.appendChild(el("span", "wb-cb-method-name", method.name));
+            li.appendChild(el("code", "wb-cb-method-sig", method.signature));
+            const mAnchor = strOrEmpty(method.anchor);
+            if (mAnchor) {
+              li.appendChild(el("code", "wb-cb-method-anchor", mAnchor));
+            }
+            if (mTarget) {
+              li.tabIndex = 0;
+              li.setAttribute("role", "button");
+              li.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                store.selectTarget(mTarget);
+              });
+              li.addEventListener("keydown", (ev) => {
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  store.selectTarget(mTarget);
+                }
+              });
+            }
+            mList.appendChild(li);
+          }
+          symBox.appendChild(mList);
+        }
+
+        symsWrap.appendChild(symBox);
+      }
+
+      modCard.appendChild(symsWrap);
+      grid.appendChild(modCard);
+    }
+  };
+
+  searchInput.addEventListener("input", () => {
+    searchQuery = searchInput.value.trim().toLowerCase();
+    renderFilters();
+    renderGrid();
+  });
+
+  toolbar.append(filterGroup, searchInput);
+  root.append(toolbar, depStrip, grid);
+  renderFilters();
+  renderDepStrip();
+  renderGrid();
+  return root;
 }
 
 export function renderProseSection(

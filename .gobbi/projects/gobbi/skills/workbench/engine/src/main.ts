@@ -13,6 +13,7 @@ import {
   isRevisionVerificationStale,
   referencesVerificationData,
   renderAssetSpecimenGrid,
+  renderCodebaseStructure,
   renderDecisionGateCard,
   renderEvidenceLedgerTable,
   renderIcon,
@@ -806,6 +807,15 @@ export function mountWorkbench(
           break;
         case "prose":
           sheetBody.appendChild(renderProseSection(sec.blocks, store));
+          break;
+        case "codebase-structure":
+          if (sec.codebaseStructure) {
+            sheetBody.appendChild(
+              renderCodebaseStructure(sec.codebaseStructure, store, {
+                hideTitle: sheetHasHeaderTitle,
+              })
+            );
+          }
           break;
       }
 

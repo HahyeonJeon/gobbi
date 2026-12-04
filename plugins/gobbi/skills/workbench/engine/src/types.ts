@@ -270,6 +270,7 @@ export interface FigureContainer {
   w: number;
   h: number;
   level: 1 | 2 | 3 | 4;
+  dashed?: boolean;
   targetId?: string;
   badge?: string;
 }
@@ -294,6 +295,7 @@ export interface FigureNode {
   label: string;
   sublabel?: string;
   agentLabel?: string;
+  runtime?: string;
   x: number;
   y: number;
   w: number;
@@ -302,6 +304,7 @@ export interface FigureNode {
   brandIcon?: string;
   uiIcon?: string;
   status?: string;
+  dashed?: boolean;
   level?: 1 | 2 | 3 | 4;
   chips?: string[];
   stageIndex?: number;
@@ -716,6 +719,65 @@ export interface ProseBlockSpec {
   sourceLine?: number;
 }
 
+/* ── Codebase Structure (Module → Public Class/Interface → Public Methods) ─ */
+
+export type CodebaseSymbolKind =
+  | "class"
+  | "interface"
+  | "protocol"
+  | "struct"
+  | "enum"
+  | "module"
+  | "function"
+  | "type";
+
+export interface CodebaseMethodSpec {
+  name: string;
+  signature: string;
+  kind?: string;
+  visibility?: "public" | "protected";
+  summary?: string;
+  targetId?: string;
+  anchor?: string;
+}
+
+export interface CodebaseSymbolSpec {
+  id: string;
+  name: string;
+  kind: CodebaseSymbolKind;
+  visibility?: "public" | "internal";
+  extends?: string;
+  implements?: string[];
+  dependsOn?: string[];
+  status?: string;
+  summary: string;
+  anchor: string;
+  targetId?: string;
+  methods: CodebaseMethodSpec[];
+}
+
+export interface CodebaseModuleSpec {
+  id: string;
+  name: string;
+  path: string;
+  layer?: string;
+  language?: string;
+  brandIcon?: string;
+  summary?: string;
+  dependsOn?: string[];
+  targetId?: string;
+  symbols: CodebaseSymbolSpec[];
+}
+
+export interface CodebaseStructureSpec {
+  id: string;
+  title: string;
+  caption?: string;
+  summary?: string;
+  targetId?: string;
+  modules: CodebaseModuleSpec[];
+}
+
 /* ── Page Sections & Page Structure ──────────────────────────────────────── */
 
 export interface PageSectionBase {
@@ -739,7 +801,11 @@ export type PageSection =
   | (PageSectionBase & { kind: "ledger"; ledger: LedgerTableSpec })
   | (PageSectionBase & { kind: "ontology-table"; rows: OntologyRowSpec[] })
   | (PageSectionBase & { kind: "review-verdicts"; subjectCommit?: string; verdicts: ReviewVerdictSpec[] })
-  | (PageSectionBase & { kind: "prose"; blocks: ProseBlockSpec[] });
+  | (PageSectionBase & { kind: "prose"; blocks: ProseBlockSpec[] })
+  | (PageSectionBase & { kind: "codebase-structure"; codebaseStructure: CodebaseStructureSpec });
+
+export type SectionKind = PageSection["kind"];
+export type SectionBlock = PageSection;
 
 export interface PageData {
   pageId: string;

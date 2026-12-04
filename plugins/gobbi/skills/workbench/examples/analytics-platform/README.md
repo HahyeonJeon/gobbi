@@ -1,8 +1,8 @@
 # Analytics Platform — Workbench Reference Showcase
 
 Analytics Platform is the self-contained, figure-first reference Workbench bundled inside the
-Workbench skill (`schemaVersion: "4.0.0"`). It spans seven pages across five page kinds,
-containing 20 numbered sheets (`01–02` on `Overview` plus 18 across `Design`, `Discussion`,
+Workbench skill (`schemaVersion: "5.0.0"`). It spans seven pages across five page kinds,
+containing 21 numbered sheets (`01–02` on `Overview` plus 19 across `Design`, `Discussion`,
 `Plan`, and `Results`) across both `r1` and `r2`.
 
 ## Pages Included
@@ -11,8 +11,9 @@ containing 20 numbered sheets (`01–02` on `Overview` plus 18 across `Design`, 
   4-cluster summary strip, clean `01 Index` without logo clutter, and `02 Changes since r1`
   (`02 Baseline` in `r1`).
 - **Data Platform (`design-platform` · `D1`):** `S1 Architecture` with 11 full-color service marks
-  and `C1` decision link, plus concise `S2 Components` register (full six-field Ontology in
-  `Inspector`).
+  and `C1` decision link, concise `S2 Components` register (full six-field Ontology in
+  `Inspector`), and `S3 Codebase structure` mapping four modules, six public classes/interfaces,
+  and 18 typed public methods.
 - **Event Sync (`design-eventsync` · `D2`):** `F1 Recount and retry` across three mismatch
   scenarios, `F2 Request budgets` rate-scope diagram, and `F3 Runbook and test` prose diff paired
   with `test_recount.py:172`.

@@ -27,6 +27,8 @@ SCRIPTS_DIR = REPO_ROOT / ".gobbi/projects/gobbi/skills/workbench/scripts"
 ENGINE_DIR = REPO_ROOT / ".gobbi/projects/gobbi/skills/workbench/engine"
 SCHEMA_MD = REPO_ROOT / ".gobbi/projects/gobbi/skills/workbench/schema.md"
 UI_SPRITE = REPO_ROOT / ".gobbi/projects/gobbi/skills/workbench/assets/ui-icons-sprite.svg"
+WORKBENCH_CSS = REPO_ROOT / ".gobbi/projects/gobbi/skills/workbench/assets/workbench.css"
+EXAMPLE_HTML = REPO_ROOT / ".gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/index.html"
 ENGINE_BUNDLE = ENGINE_DIR / "dist/workbench-engine.js"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
@@ -1620,6 +1622,7 @@ class VerifyWorkbenchTests(unittest.TestCase):
             ui_only_sprite = (
                 '<svg xmlns="http://www.w3.org/2000/svg" style="display:none">\n'
                 '  <symbol id="wb-ico-home" viewBox="0 0 24 24"><path d="M3 12l9-9 9 9"/></symbol>\n'
+                '  <symbol id="wb-rt-claude" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>\n'
                 "</svg>"
             )
             html_path = _write_fixture(
@@ -1823,9 +1826,255 @@ class VerifyWorkbenchTests(unittest.TestCase):
                 f"Expected structured finding for non-bool agent.verified, got: {findings2}",
             )
 
+    def test_codebase_structure_validation_and_runtime_sprite_defs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1) Valid codebase-structure + top-level <defs><linearGradient> + wb-rt-* symbols -> 0 findings
+            snap = _make_valid_snapshot()
+            rev2 = snap["revisions"][1]
+            design_pid = rev2["pages"][1]["pageId"]
+            rev2["targets"]["t-cb-mod"] = {
+                "targetId": "t-cb-mod",
+                "pageId": design_pid,
+                "artifactId": "art-cb",
+                "kind": "module",
+                "label": "Core Engine",
+            }
+            rev2["targets"]["t-cb-sym"] = {
+                "targetId": "t-cb-sym",
+                "pageId": design_pid,
+                "artifactId": "art-cb",
+                "kind": "symbol",
+                "label": "Router",
+            }
+            rev2["targets"]["t-cb-method"] = {
+                "targetId": "t-cb-method",
+                "pageId": design_pid,
+                "artifactId": "art-cb",
+                "kind": "method",
+                "label": "dispatch()",
+            }
+            rev2["pages"][1]["sections"].append(
+                {
+                    "id": "s-cb-struct",
+                    "title": "Codebase Structure",
+                    "kind": "codebase-structure",
+                    "codebaseStructure": {
+                        "id": "cb-main",
+                        "title": "Codebase Structure",
+                        "modules": [
+                            {
+                                "id": "mod-core",
+                                "name": "Core",
+                                "path": "src/core/",
+                                "layer": "Engine",
+                                "targetId": "t-cb-mod",
+                                "symbols": [
+                                    {
+                                        "id": "sym-router",
+                                        "name": "Router",
+                                        "kind": "class",
+                                        "summary": "Routes commands deterministically.",
+                                        "anchor": "src/core/router.ts:12",
+                                        "targetId": "t-cb-sym",
+                                        "methods": [
+                                            {
+                                                "name": "dispatch",
+                                                "signature": "(cmd: Command) => Promise<void>",
+                                                "visibility": "public",
+                                                "targetId": "t-cb-method",
+                                            },
+                                            {
+                                                "name": "normalizePath",
+                                                "signature": "(raw: string) => string",
+                                                "visibility": "protected",
+                                            },
+                                        ],
+                                    }
+                                ],
+                            },
+                            {
+                                "id": "mod-api",
+                                "name": "API",
+                                "path": "src/api/",
+                                "layer": "Surface",
+                                "dependsOn": ["mod-core"],
+                                "symbols": [
+                                    {
+                                        "id": "sym-handler",
+                                        "name": "HttpHandler",
+                                        "kind": "interface",
+                                        "summary": "Public HTTP contract.",
+                                        "anchor": "src/api/handler.ts:4",
+                                        "methods": [
+                                            {
+                                                "name": "handle",
+                                                "signature": "(req: Request) => Response",
+                                            }
+                                        ],
+                                    }
+                                ],
+                            },
+                        ],
+                    },
+                }
+            )
+            sprite_with_defs = (
+                '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="display:none">'
+                '<defs><linearGradient id="wb-grad-antigravity" x1="0%" y1="0%" x2="100%" y2="100%">'
+                '<stop offset="0%" stop-color="#3186FF"/><stop offset="100%" stop-color="#00AC47"/>'
+                "</linearGradient></defs>"
+                '<symbol id="wb-ico-overview" viewBox="0 0 24 24"><rect width="20" height="20"/></symbol>'
+                '<symbol id="wb-rt-claude" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>'
+                '<symbol id="wb-rt-antigravity" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="url(#wb-grad-antigravity)"/></symbol>'
+                '<symbol id="brand-acme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>'
+                "</svg>"
+            )
+            html_ok = _write_fixture(
+                Path(tmp) / "cb-ok",
+                snapshot_json=json.dumps(snap),
+                svg_sprite=sprite_with_defs,
+                icon_href="#wb-ico-overview",
+            )
+            self.assertEqual(vw.verify_html_file(html_ok), [])
+
+            # 2) Negative cases: missing method signature, unknown dependsOn, bad symbol kind, unregistered targetId,
+            #    plus Codex F3 optional field type errors (module.layer=9, symbol.implements={}, method.kind=123)
+            bad_snap = json.loads(json.dumps(snap))
+            bad_cb = bad_snap["revisions"][1]["pages"][1]["sections"][-1]["codebaseStructure"]
+            bad_cb["modules"][1]["dependsOn"] = ["mod-nonexistent"]
+            bad_cb["modules"][0]["layer"] = 9
+            bad_cb["modules"][0]["symbols"][0]["kind"] = "wizard"
+            bad_cb["modules"][0]["symbols"][0]["implements"] = {}
+            bad_cb["modules"][0]["symbols"][0]["visibility"] = "secret"
+            bad_cb["modules"][0]["symbols"][0]["targetId"] = "t-unregistered-sym"
+            bad_cb["modules"][0]["symbols"][0]["methods"][0]["signature"] = "   "
+            bad_cb["modules"][0]["symbols"][0]["methods"][0]["kind"] = 123
+            html_bad = _write_fixture(
+                Path(tmp) / "cb-bad",
+                snapshot_json=json.dumps(bad_snap),
+                svg_sprite=sprite_with_defs,
+                icon_href="#wb-ico-overview",
+            )
+            findings = vw.verify_html_file(html_bad)
+            self.assertTrue(
+                any(f.check == "targets-and-dag" and "unknown module id 'mod-nonexistent'" in f.message for f in findings),
+                f"Expected unknown dependsOn module finding, got: {findings}",
+            )
+            self.assertTrue(
+                any(f.check == "status-enum" and "invalid kind 'wizard'" in f.message for f in findings),
+                f"Expected invalid symbol kind finding, got: {findings}",
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "missing non-empty string 'signature'" in f.message for f in findings),
+                f"Expected missing method signature finding, got: {findings}",
+            )
+            self.assertTrue(
+                any(f.check == "targets-and-dag" and "unregistered targetId 't-unregistered-sym'" in f.message for f in findings),
+                f"Expected unregistered symbol targetId finding, got: {findings}",
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "field 'layer' must be a non-empty string" in f.message for f in findings),
+                f"Expected Codex F3 module.layer=9 finding, got: {findings}",
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "field 'implements' must be an array" in f.message for f in findings),
+                f"Expected Codex F3 symbol.implements={{}} finding, got: {findings}",
+            )
+            self.assertTrue(
+                any(f.check == "status-enum" and "invalid visibility 'secret'" in f.message for f in findings),
+                f"Expected Codex F3 symbol.visibility finding, got: {findings}",
+            )
+            self.assertTrue(
+                any(f.check == "snapshot-schema" and "field 'kind' must be a non-empty string" in f.message for f in findings),
+                f"Expected Codex F3 method.kind=123 finding, got: {findings}",
+            )
+
+            # 3) Codex F7: broken local url(#wb-grad-antigravity) paint ref & missing required wb-rt-codex symbol
+            broken_grad_sprite = sprite_with_defs.replace('id="wb-grad-antigravity"', 'id="wb-grad-renamed"')
+            snap_codex = json.loads(json.dumps(snap))
+            snap_codex["revisions"][1]["pages"][3]["sections"][0]["graph"]["tasks"][0]["agent"] = {
+                "type": "developer",
+                "runtime": "codex",
+                "model": "gpt-5.4",
+                "effort": "high",
+            }
+            html_f7 = _write_fixture(
+                Path(tmp) / "f7-broken",
+                snapshot_json=json.dumps(snap_codex),
+                svg_sprite=broken_grad_sprite,
+                icon_href="#wb-ico-overview",
+            )
+            findings_f7 = vw.verify_html_file(html_f7)
+            self.assertTrue(
+                any(
+                    f.check == "svg-sprite"
+                    and "Unresolved SVG fill reference 'url(#wb-grad-antigravity)'" in f.message
+                    for f in findings_f7
+                ),
+                f"Expected Codex F7 broken url(#wb-grad-antigravity) finding, got: {findings_f7}",
+            )
+            self.assertTrue(
+                any(
+                    f.check == "svg-sprite"
+                    and "requires official runtime icon '#wb-rt-codex'" in f.message
+                    for f in findings_f7
+                ),
+                f"Expected Codex F7 missing wb-rt-codex sprite finding, got: {findings_f7}",
+            )
+
+            # 4) Codex F7 Round 2: Inspector-only target provenance (gate-mismatch-policy -> wb-rt-grok) checked against sprite
+            snap_grok_target = json.loads(json.dumps(snap))
+            snap_grok_target["revisions"][1]["targets"]["gate-mismatch-policy"] = {
+                "targetId": "gate-mismatch-policy",
+                "pageId": design_pid,
+                "artifactId": "art-gate",
+                "kind": "decision-gate",
+                "label": "Mismatch Policy",
+                "provenance": {"runtime": "grok", "model": "grok-4", "verified": True},
+            }
+            html_f7_target = _write_fixture(
+                Path(tmp) / "f7-target-grok",
+                snapshot_json=json.dumps(snap_grok_target),
+                svg_sprite=sprite_with_defs,
+                icon_href="#wb-ico-overview",
+            )
+            findings_f7_target = vw.verify_html_file(html_f7_target)
+            self.assertTrue(
+                any(
+                    f.check == "svg-sprite"
+                    and "gate-mismatch-policy" in f.message
+                    and "requires official runtime icon '#wb-rt-grok'" in f.message
+                    for f in findings_f7_target
+                ),
+                f"Expected Codex F7 Inspector target provenance wb-rt-grok finding, got: {findings_f7_target}",
+            )
+
 
 class WorkbenchEngineSmokeTests(unittest.TestCase):
     """Boot & behavioral contract tests against the compiled dist/workbench-engine.js bundle."""
+
+    def test_v5_assets_runtime_icons_and_zero_orange_css(self) -> None:
+        self.assertTrue(UI_SPRITE.is_file(), f"Missing ui-icons-sprite.svg: {UI_SPRITE}")
+        self.assertTrue(WORKBENCH_CSS.is_file(), f"Missing workbench.css: {WORKBENCH_CSS}")
+        sprite_text = UI_SPRITE.read_text(encoding="utf-8")
+        css_text = WORKBENCH_CSS.read_text(encoding="utf-8")
+
+        # All 4 official runtime icons must be declared with exact 24x24 viewBox and pass verifier
+        for rt_id in ("wb-rt-claude", "wb-rt-antigravity", "wb-rt-codex", "wb-rt-grok"):
+            self.assertIn(f'id="{rt_id}"', sprite_text, f"Missing official runtime icon #{rt_id}")
+        sprite_findings: list[vw.Finding] = []
+        declared_syms, _ = vw._check_inline_svgs(sprite_text, str(UI_SPRITE), sprite_findings)
+        self.assertEqual(sprite_findings, [], f"ui-icons-sprite.svg failed verifier: {sprite_findings}")
+        for rt_id in ("wb-rt-claude", "wb-rt-antigravity", "wb-rt-codex", "wb-rt-grok"):
+            self.assertIn(rt_id, declared_syms)
+
+        # Zero hardcoded orange hex codes anywhere in workbench.css
+        for forbidden_hex in ("#d97706", "#b45309", "#f59e0b", "#fbbf24"):
+            self.assertNotIn(
+                forbidden_hex,
+                css_text.lower(),
+                f"Forbidden orange hex {forbidden_hex} found in workbench.css",
+            )
 
     def test_real_engine_bundle_passes_verifier_and_has_clean_relative_comments(self) -> None:
         self.assertTrue(ENGINE_BUNDLE.is_file(), f"Missing built bundle: {ENGINE_BUNDLE}")
@@ -2081,7 +2330,7 @@ const context = vm.createContext({
   console,
 });
 
-const bundleCode = fs.readFileSync(process.argv[1], "utf8");
+const bundleCode = fs.readFileSync(process.argv[2], "utf8");
 vm.runInContext(bundleCode, context);
 const engine = windowObj.WorkbenchEngine;
 if (!engine) throw new Error("window.WorkbenchEngine did not register");
@@ -4129,19 +4378,680 @@ function assert(cond, msg) {
     "Plan focus bar must show Waiting state when queued tasks have unfinished prerequisites (Codex F5; got: " + (f5WaitFocus && f5WaitFocus.textContent) + ")"
   );
 
+  // 12) Request 6 (Workbench v5) Behavioral Contracts:
+  //     - Codebase Structure view (filter buttons with zero .wb-chip, dependency strip, search, Inspector click)
+  //     - Official runtime icons (#wb-rt-claude, #wb-rt-antigravity, #wb-rt-codex, #wb-rt-grok) in Provenance, Plan DAG & table, Comparison, and Reviews
+  //     - Sharp SVG rects (rx <= 3), semantic-only dashed strokes, 4-state status classes (.is-status-active/done/queued/blocked)
+  //     - Overlap-free wire routing (distinct distributed port Y coordinates + staggered parallel corridors)
+  windowObj.location.hash = "";
+  const v6Snap = {
+    schemaVersion: "3.0.0",
+    sessionId: "sess-v6",
+    topicId: "topic-v6",
+    projectTitle: "Workbench v5 Probe",
+    activeRev: "r1",
+    revisions: [
+      {
+        revId: "r1",
+        label: "r1",
+        commit: "v6head11",
+        generatedAt: "2026-12-04T04:50:00Z",
+        provenance: { runtime: "antigravity", model: "gemini-3.1-pro", effort: "high", rev: "r1", commit: "v6head11", verified: true },
+        summary: { pinnedGoal: "Verify v5 Codebase Structure, runtime icons, sharp boxes, 4-state SVG, and wire spacing." },
+        targets: {
+          "design-v6": { targetId: "design-v6", pageId: "design-v6", artifactId: "p-d", kind: "page", label: "Design" },
+          "plan-v6": { targetId: "plan-v6", pageId: "plan-v6", artifactId: "p-p", kind: "page", label: "Plan" },
+          "results-v6": { targetId: "results-v6", pageId: "results-v6", artifactId: "p-r", kind: "page", label: "Results" },
+          "t-cb-mod-core": { targetId: "t-cb-mod-core", pageId: "design-v6", artifactId: "a-cb", kind: "module", label: "Core Module" },
+          "t-cb-sym-router": { targetId: "t-cb-sym-router", pageId: "design-v6", artifactId: "a-cb", kind: "symbol", label: "Router" },
+          "t-cb-m-dispatch": { targetId: "t-cb-m-dispatch", pageId: "design-v6", artifactId: "a-cb", kind: "method", label: "dispatch()" },
+          "t-v6-t1": { targetId: "t-v6-t1", pageId: "plan-v6", artifactId: "a-p", kind: "task", label: "Build Core" },
+          "t-v6-t2": { targetId: "t-v6-t2", pageId: "plan-v6", artifactId: "a-p", kind: "task", label: "Wire Engine" },
+          "t-v6-t3": { targetId: "t-v6-t3", pageId: "plan-v6", artifactId: "a-p", kind: "task", label: "Queued Polish" },
+          "t-v6-t4": { targetId: "t-v6-t4", pageId: "plan-v6", artifactId: "a-p", kind: "task", label: "Blocked Gate" },
+          "t-v6-rev": { targetId: "t-v6-rev", pageId: "results-v6", artifactId: "a-r", kind: "verdict", label: "Codex Review" },
+          "t-v6-rv1": { targetId: "t-v6-rv1", pageId: "results-v6", artifactId: "a-r", kind: "verdict", label: "Grok Verdict" },
+        },
+        pages: [
+          {
+            pageId: "design-v6",
+            kind: "design",
+            pageCode: "D1",
+            status: "Current",
+            title: "Design v5",
+            sections: [
+              {
+                id: "s-v6-cb",
+                sheetNo: "D1.1",
+                title: "Codebase Structure",
+                kind: "codebase-structure",
+                codebaseStructure: {
+                  id: "cb-v6",
+                  title: "Codebase Structure",
+                  summary: "Public modules, classes, interfaces, and methods.",
+                  modules: [
+                    {
+                      id: "mod-core",
+                      name: "Core",
+                      path: "src/core/",
+                      layer: "Engine",
+                      targetId: "t-cb-mod-core",
+                      symbols: [
+                        {
+                          id: "sym-router",
+                          name: "Router",
+                          kind: "class",
+                          extends: "BaseDispatcher",
+                          summary: "Dispatches commands deterministically.",
+                          anchor: "src/core/router.ts:14",
+                          targetId: "t-cb-sym-router",
+                          methods: [
+                            {
+                              name: "dispatch",
+                              signature: "(cmd: Command) => Promise<void>",
+                              visibility: "public",
+                              targetId: "t-cb-m-dispatch",
+                            },
+                            {
+                              name: "resolveHook",
+                              signature: "(name: string) => Hook | null",
+                              visibility: "protected",
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                    {
+                      id: "mod-api",
+                      name: "API",
+                      path: "src/api/",
+                      layer: "Surface",
+                      dependsOn: ["mod-core"],
+                      symbols: [
+                        {
+                          id: "sym-ctrl",
+                          name: "ApiController",
+                          kind: "interface",
+                          summary: "External HTTP surface.",
+                          anchor: "src/api/controller.ts:8",
+                          methods: [
+                            { name: "serve", signature: "(req: HttpRequest) => HttpResponse" },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-v6-wires",
+                sheetNo: "D1.2",
+                title: "Multi-Wire Routing",
+                kind: "figure",
+                diagram: {
+                  id: "d-v6-wires",
+                  title: "Multi-Wire Routing",
+                  width: 720,
+                  height: 360,
+                  containers: [
+                    { id: "c-outer", label: "Outer Boundary", x: 10, y: 10, w: 680, h: 340, level: 1 },
+                    { id: "c-inner", label: "Dashed Zone", x: 24, y: 36, w: 640, h: 300, level: 2, dashed: true },
+                  ],
+                  nodes: [
+                    { id: "srcTop", label: "Scheduler", x: 40, y: 24, w: 160, h: 72, status: "done" },
+                    { id: "src", label: "Dispatcher", x: 40, y: 140, w: 160, h: 90, status: "in-progress" },
+                    { id: "dst1", label: "Worker A", x: 320, y: 40, w: 160, h: 72, status: "done" },
+                    { id: "dst2", label: "Worker B", x: 320, y: 148, w: 160, h: 72, status: "queued" },
+                    { id: "dst3", label: "Worker C", x: 320, y: 256, w: 160, h: 72, status: "blocked" },
+                    { id: "sink", label: "Sink", x: 540, y: 148, w: 120, h: 90, status: "done" },
+                  ],
+                  edges: [
+                    { id: "e-s1", from: "src", to: "dst1", fromSide: "right", toSide: "left" },
+                    { id: "e-s2", from: "src", to: "dst2", fromSide: "right", toSide: "left" },
+                    { id: "e-s3", from: "src", to: "dst3", fromSide: "right", toSide: "left" },
+                    { id: "e-cross", from: "srcTop", to: "dst3", fromSide: "right", toSide: "left" },
+                    { id: "e-1k", from: "dst1", to: "sink", fromSide: "right", toSide: "left" },
+                    { id: "e-3k", from: "dst3", to: "sink", fromSide: "right", toSide: "left" },
+                  ],
+                },
+              },
+              {
+                id: "s-v6-spec",
+                sheetNo: "D1.3",
+                title: "Runtime Comparison",
+                kind: "specimen-grid",
+                grid: {
+                  gridId: "grid-v6",
+                  title: "Runtime Comparison",
+                  tiers: [],
+                  runtimeComparisons: [
+                    {
+                      groupId: "rg-1",
+                      label: "4 Official Runtimes",
+                      variants: [
+                        { runtime: "claude", label: "Claude Run", provenance: { runtime: "claude", model: "claude-opus-4-6", verified: true } },
+                        { runtime: "antigravity", label: "Antigravity Run", provenance: { runtime: "antigravity", model: "gemini-3.1-pro", verified: true } },
+                        { runtime: "codex", label: "Codex Run", provenance: { runtime: "codex", model: "gpt-5.4", verified: true } },
+                        { runtime: "grok", label: "Grok Run", provenance: { runtime: "grok", model: "grok-4", verified: true } },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "plan-v6",
+            kind: "plan",
+            pageCode: "P",
+            status: "Current",
+            title: "Plan v5",
+            sections: [
+              {
+                id: "s-v6-plan",
+                sheetNo: "P1",
+                title: "Delivery Graph",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-v6",
+                  title: "Delivery Graph",
+                  tasks: [
+                    { taskId: "T1", targetId: "t-v6-t1", title: "Build Core", status: "done", dependsOn: [], agent: { type: "developer", runtime: "claude", model: "claude-sonnet-4-6", effort: "high", verified: true } },
+                    { taskId: "T2", targetId: "t-v6-t2", title: "Wire Engine", status: "in-progress", dependsOn: ["T1"], agent: { type: "developer", runtime: "codex", model: "gpt-5.4", effort: "high", verified: true } },
+                    { taskId: "T3", targetId: "t-v6-t3", title: "Queued Polish", status: "queued", dependsOn: ["T2"], agent: { type: "designer", runtime: "antigravity", model: "gemini-3.1-pro", effort: "medium", verified: true } },
+                    { taskId: "T4", targetId: "t-v6-t4", title: "Blocked Gate", status: "blocked", dependsOn: ["T1"], agent: { type: "partner", runtime: "grok", model: "grok-4", effort: "high", verified: true } },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "results-v6",
+            kind: "results",
+            pageCode: "R",
+            status: "Current",
+            title: "Results v5",
+            sections: [
+              {
+                id: "s-v6-reviews",
+                sheetNo: "R1",
+                title: "Review History",
+                kind: "ledger",
+                ledger: {
+                  ledgerId: "l-v6-reviews",
+                  title: "Review History",
+                  variant: "reviews",
+                  rows: [
+                    {
+                      rowId: "r-codex",
+                      targetId: "t-v6-rev",
+                      title: "Engine Audit",
+                      category: "Engine",
+                      status: "ACCEPT",
+                      commit: "v6head11",
+                      agent: { type: "reviewer", runtime: "codex", model: "gpt-5.4", effort: "high", verified: true },
+                      fields: { iterations: 1 },
+                    },
+                  ],
+                },
+              },
+              {
+                id: "s-v6-verdicts",
+                sheetNo: "R2",
+                title: "Verdicts",
+                kind: "review-verdicts",
+                subjectCommit: "v6head11",
+                verdicts: [
+                  {
+                    verdictId: "v-grok",
+                    targetId: "t-v6-rv1",
+                    reviewer: "Partner Reviewer",
+                    scope: "Security",
+                    verdict: "ACCEPT",
+                    subjectCommit: "v6head11",
+                    summary: "Looks clean.",
+                    agent: { type: "partner", runtime: "grok", model: "grok-4", effort: "high", verified: true },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        feedbackDispositions: [],
+      },
+    ],
+  };
+
+  const instV6 = engine.mount(v6Snap, host);
+
+  // 1) Provenance stamp in Title Block renders official Antigravity runtime icon (#wb-rt-antigravity)
+  const provStampV6 = host.querySelector(".wb-provenance");
+  const topbarProvUse = provStampV6 && provStampV6.querySelector(".wb-runtime-ico") && provStampV6.querySelector(".wb-runtime-ico").querySelector("use");
+  assert(topbarProvUse && topbarProvUse.getAttribute("href") === "#wb-rt-antigravity", "Provenance stamp must render #wb-rt-antigravity runtime icon");
+
+  // 2) Codebase Structure view: filter buttons (zero .wb-chip), dep strip, module->symbol->method, search & Inspector click
+  const cbRoot = host.querySelector(".wb-codebase-structure");
+  assert(cbRoot !== null, "Codebase Structure section must render .wb-codebase-structure");
+  assert(cbRoot.querySelectorAll(".wb-chip").length === 0, "Codebase Structure must emit ZERO .wb-chip elements");
+  assert(cbRoot.querySelectorAll(".wb-cb-filter-btn").length >= 3, "Codebase Structure must render plain .wb-cb-filter-btn controls");
+  assert(cbRoot.querySelector(".wb-cb-dep-strip") !== null && cbRoot.querySelector(".wb-cb-dep-strip").textContent.includes("API") && cbRoot.querySelector(".wb-cb-dep-strip").textContent.includes("Core"), "Codebase Structure must render Module Dependency Strip (API -> Core)");
+  assert(cbRoot.querySelectorAll(".wb-cb-module").length === 2, "Codebase Structure must start with 2 modules");
+  const cbMethodEls = cbRoot.querySelectorAll(".wb-cb-method");
+  assert(cbMethodEls.length === 3, "Expected 3 public/protected methods across 2 modules");
+  assert(cbMethodEls[0].textContent.includes("+") && cbMethodEls[0].textContent.includes("dispatch") && cbMethodEls[1].textContent.includes("#") && cbMethodEls[1].textContent.includes("resolveHook"), "Methods must render + (public) and # (protected) visibility prefixes with names");
+  // Search by method signature filters down to 1 module
+  const cbSearch = cbRoot.querySelector(".wb-cb-search");
+  cbSearch.value = "HttpResponse";
+  cbSearch.dispatchEvent({ type: "input" });
+  assert(cbRoot.querySelectorAll(".wb-cb-module").length === 1 && cbRoot.querySelector(".wb-cb-module").getAttribute("data-module-id") === "mod-api", "Codebase Structure search must match method signature ('HttpResponse')");
+  cbSearch.value = "";
+  cbSearch.dispatchEvent({ type: "input" });
+  // Layer filter button filters cleanly
+  const engineLayerBtn = cbRoot.querySelector('[data-cb-filter="layer:Engine"]');
+  assert(engineLayerBtn !== null, "Expected layer:Engine filter button");
+  engineLayerBtn.click();
+  assert(cbRoot.querySelectorAll(".wb-cb-module").length === 1 && cbRoot.querySelector(".wb-cb-module").getAttribute("data-module-id") === "mod-core", "Clicking Engine layer filter must show only Core module");
+  // Clicking method opens Inspector on t-cb-m-dispatch
+  cbRoot.querySelector('[data-target-id="t-cb-m-dispatch"]').click();
+  assert(instV6.store.getState().selectedTargetId === "t-cb-m-dispatch" && instV6.store.getState().inspectorOpen === true, "Clicking Codebase Structure method must select target and open Inspector");
+
+  // 3) Sharp SVG rects (rx <= 3), semantic-only dashed strokes, 4-state status classes & overlap-free wire routing!
+  const wireSec = host.querySelector('[data-wb-section="s-v6-wires"]');
+  const wireRectsV6 = wireSec.querySelectorAll("rect");
+  assert(wireRectsV6.length >= 7 && wireRectsV6.every((r) => Number(r.getAttribute("rx") || "0") <= 3), "All SVG rects must have sharp corner radius rx <= 3");
+  const outerContRect = wireSec.querySelectorAll(".wb-container-rect")[0];
+  const innerContRect = wireSec.querySelectorAll(".wb-container-rect")[1];
+  assert(outerContRect.getAttribute("rx") === "3" && !outerContRect.classList.contains("is-dashed"), "Outer level-1 container must use rx=3 and solid stroke when dashed is not set");
+  assert(innerContRect.getAttribute("rx") === "2" && innerContRect.classList.contains("is-dashed"), "Inner level-2 container with dashed=true must use rx=2 and .is-dashed");
+  const v6SrcNode = wireSec.querySelector('[data-node-id="src"]');
+  const v6Dst1Node = wireSec.querySelector('[data-node-id="dst1"]');
+  const v6Dst2Node = wireSec.querySelector('[data-node-id="dst2"]');
+  const v6Dst3Node = wireSec.querySelector('[data-node-id="dst3"]');
+  assert(v6SrcNode.classList.contains("is-status-active") && !v6SrcNode.querySelector(".wb-node-rect").classList.contains("is-dashed"), "Active node must carry .is-status-active with solid stroke");
+  assert(v6Dst1Node.classList.contains("is-status-done") && !v6Dst1Node.querySelector(".wb-node-rect").classList.contains("is-dashed"), "Done node must carry .is-status-done with solid stroke");
+  assert(v6Dst2Node.classList.contains("is-status-queued") && v6Dst2Node.querySelector(".wb-node-rect").classList.contains("is-dashed"), "Queued node must carry .is-status-queued AND semantic .is-dashed stroke");
+  assert(v6Dst3Node.classList.contains("is-status-blocked") && !v6Dst3Node.querySelector(".wb-node-rect").classList.contains("is-dashed"), "Blocked node must carry .is-status-blocked with solid stroke");
+
+  // Port-offset distribution: edges e-s1, e-s2, e-s3 exiting 'src' right side must have 3 strictly distinct exit Y coords!
+  const parseMoveY = (d) => {
+    const m = /^M\s+([0-9.-]+)\s+([0-9.-]+)/.exec(d || "");
+    return m ? Number(m[2]) : NaN;
+  };
+  const yS1 = parseMoveY(wireSec.querySelector('[data-edge-id="e-s1"]').getAttribute("d"));
+  const yS2 = parseMoveY(wireSec.querySelector('[data-edge-id="e-s2"]').getAttribute("d"));
+  const yS3 = parseMoveY(wireSec.querySelector('[data-edge-id="e-s3"]').getAttribute("d"));
+  assert(yS1 < yS2 && yS2 < yS3, "Multi-edge port-offset distribution must emit strictly ordered distinct exit Y coords (got: " + [yS1, yS2, yS3].join(", ") + ")");
+  // Parallel corridor staggering: edges e-s1 (y:[76,167]) and e-cross (y:[60,283]) share default midX=260 with overlapping Y spans -> must stagger by >= 10px!
+  const extractMidX = (d) => {
+    const nums = Array.from((d || "").matchAll(/[ML]\s+([0-9.-]+)\s+([0-9.-]+)/g)).map((m) => Number(m[1]));
+    return nums.length >= 2 ? nums[1] : NaN;
+  };
+  const mid1 = extractMidX(wireSec.querySelector('[data-edge-id="e-s1"]').getAttribute("d"));
+  const midCross = extractMidX(wireSec.querySelector('[data-edge-id="e-cross"]').getAttribute("d"));
+  assert(!Number.isNaN(mid1) && !Number.isNaN(midCross) && Math.abs(mid1 - midCross) >= 10, "Parallel overlapping orthogonal corridors must stagger midX by >= 10px (got: " + mid1 + " vs " + midCross + ")");
+
+  // 4) Specimen Multi-Runtime Comparison renders all 4 official runtime icons
+  const specSecV6 = host.querySelector('[data-wb-section="s-v6-spec"]');
+  const rtTabBtn = specSecV6.querySelectorAll("button").find((b) => b.textContent.includes("Multi-Runtime Comparison"));
+  assert(rtTabBtn !== null, "Expected Multi-Runtime Comparison tab");
+  rtTabBtn.click();
+  const compRtHrefs = specSecV6.querySelectorAll(".wb-runtime-ico").map((s) => s.querySelector("use").getAttribute("href"));
+  for (const expectedRt of ["#wb-rt-claude", "#wb-rt-antigravity", "#wb-rt-codex", "#wb-rt-grok"]) {
+    assert(compRtHrefs.includes(expectedRt), "Multi-Runtime Comparison must render official runtime icon " + expectedRt + " (got: " + JSON.stringify(compRtHrefs) + ")");
+  }
+
+  // 5) Plan page: DAG cards render official runtime icons beside .wb-node-agent-label + generous 94px height + data-task-status on table rows
+  instV6.store.navigatePage("plan-v6");
+  const planRtHrefs = host.querySelectorAll(".wb-node-runtime-ico").map((u) => u.getAttribute("href"));
+  for (const expectedRt of ["#wb-rt-claude", "#wb-rt-codex", "#wb-rt-antigravity", "#wb-rt-grok"]) {
+    assert(planRtHrefs.includes(expectedRt), "Plan DAG task cards must render " + expectedRt + " beside agent label (got: " + JSON.stringify(planRtHrefs) + ")");
+  }
+  const planRectT1 = host.querySelector('[data-node-id="T1"]').querySelector(".wb-node-rect");
+  assert(Number(planRectT1.getAttribute("height")) === 94 && planRectT1.getAttribute("rx") === "2", "Plan DAG task cards must use generous 94px height and sharp rx=2");
+  const planMatrixRowsV6 = host.querySelectorAll(".wb-matrix-row");
+  assert(
+    planMatrixRowsV6[0].getAttribute("data-task-status") === "done" &&
+      planMatrixRowsV6[1].getAttribute("data-task-status") === "in-progress" &&
+      planMatrixRowsV6[2].getAttribute("data-task-status") === "queued" &&
+      planMatrixRowsV6[3].getAttribute("data-task-status") === "blocked",
+    "Plan matrix rows must carry data-task-status attributes for 4-state styling"
+  );
+  assert(host.querySelector(".wb-delivery-matrix").querySelectorAll(".wb-runtime-ico").length === 4, "Plan delivery matrix must render runtime icons in Agent column");
+
+  // 6) Results page: Review History table & R4 Review Verdicts render official runtime icons (#wb-rt-codex, #wb-rt-grok)
+  instV6.store.navigatePage("results-v6");
+  const resRtHrefs = host.querySelectorAll(".wb-runtime-ico").map((s) => s.querySelector("use").getAttribute("href"));
+  assert(resRtHrefs.includes("#wb-rt-codex") && resRtHrefs.includes("#wb-rt-grok"), "Results reviews table & verdict cards must render official runtime icons (got: " + JSON.stringify(resRtHrefs) + ")");
+
+  // 13) review-07 Regression Probes:
+  //     - Antigravity F1: Plan DAG multi-wave obstacle bypass (T4 -> T8, T7 -> T8 around wave-3 T5) -> ZERO box intersections
+  //     - Codex F1: Narrow 390px layout -> ZERO overlapping wire labels & ZERO collinear overlapping vertical wire segments
+  //     - Codex F4: Reciprocal A <-> B parallel rails (non-superimposed) + strictly orthogonal waypoint preservation (zero diagonals)
+  //     - Codex F6: Unified active-state pulse dot on status='active' & status='wait'
+  const parseOrthogonalSegments = (d) => {
+    const segs = [];
+    const tokens = (d || "").match(/[MLQA][^MLQA]*/g) || [];
+    let cx = 0;
+    let cy = 0;
+    for (const tok of tokens) {
+      const cmd = tok[0];
+      const nums = tok.slice(1).trim().split(/[\s,]+/).map(Number);
+      if (cmd === "M") {
+        cx = nums[0];
+        cy = nums[1];
+      } else if (cmd === "L") {
+        segs.push({ x1: cx, y1: cy, x2: nums[0], y2: nums[1] });
+        cx = nums[0];
+        cy = nums[1];
+      } else if (cmd === "Q") {
+        cx = nums[2];
+        cy = nums[3];
+      } else if (cmd === "A") {
+        cx = nums[5];
+        cy = nums[6];
+      }
+    }
+    return segs;
+  };
+  const segIntersectsBox = (seg, box) => {
+    const pad = 1;
+    const minX = Math.min(seg.x1, seg.x2);
+    const maxX = Math.max(seg.x1, seg.x2);
+    const minY = Math.min(seg.y1, seg.y2);
+    const maxY = Math.max(seg.y1, seg.y2);
+    if (Math.abs(seg.y1 - seg.y2) < 0.5) {
+      // Horizontal segment strictly inside box interior
+      return seg.y1 > box.y + pad && seg.y1 < box.y + box.h - pad && maxX > box.x + pad && minX < box.x + box.w - pad;
+    }
+    if (Math.abs(seg.x1 - seg.x2) < 0.5) {
+      // Vertical segment strictly inside box interior
+      return seg.x1 > box.x + pad && seg.x1 < box.x + box.w - pad && maxY > box.y + pad && minY < box.y + box.h - pad;
+    }
+    return true; // Any diagonal segment counts as failure
+  };
+
+  windowObj.location.hash = "";
+  const r7Snap = {
+    schemaVersion: "3.0.0",
+    sessionId: "sess-r7",
+    topicId: "topic-r7",
+    projectTitle: "Review 07 Geometry Probe",
+    activeRev: "r1",
+    revisions: [
+      {
+        revId: "r1",
+        label: "r1",
+        commit: "r7head01",
+        generatedAt: "2026-12-04T05:30:00Z",
+        summary: { pinnedGoal: "Verify zero obstacle crossings, zero narrow collisions, reciprocal ports, and unified active pulse." },
+        targets: {
+          "plan-r7": { targetId: "plan-r7", pageId: "plan-r7", artifactId: "p-p", kind: "page", label: "Plan R7" },
+          "design-r7": { targetId: "design-r7", pageId: "design-r7", artifactId: "p-d", kind: "page", label: "Design R7" },
+          "t-r7-1": { targetId: "t-r7-1", pageId: "plan-r7", artifactId: "a-p", kind: "task", label: "T1" },
+          "t-r7-2": { targetId: "t-r7-2", pageId: "plan-r7", artifactId: "a-p", kind: "task", label: "T2" },
+          "t-r7-4": { targetId: "t-r7-4", pageId: "plan-r7", artifactId: "a-p", kind: "task", label: "T4" },
+          "t-r7-7": { targetId: "t-r7-7", pageId: "plan-r7", artifactId: "a-p", kind: "task", label: "T7" },
+          "t-r7-5": { targetId: "t-r7-5", pageId: "plan-r7", artifactId: "a-p", kind: "task", label: "T5" },
+          "t-r7-8": { targetId: "t-r7-8", pageId: "plan-r7", artifactId: "a-p", kind: "task", label: "T8" },
+        },
+        pages: [
+          {
+            pageId: "plan-r7",
+            kind: "plan",
+            pageCode: "P",
+            status: "Current",
+            title: "Multi-Wave Plan",
+            sections: [
+              {
+                id: "s-r7-plan",
+                sheetNo: "P1",
+                title: "Multi-Wave Bypass",
+                kind: "task-graph",
+                graph: {
+                  graphId: "g-r7",
+                  title: "Multi-Wave Bypass",
+                  tasks: [
+                    { taskId: "T1", targetId: "t-r7-1", title: "Wave 0", status: "done", dependsOn: [] },
+                    { taskId: "T2", targetId: "t-r7-2", title: "Wave 1", status: "done", dependsOn: ["T1"] },
+                    { taskId: "T4", targetId: "t-r7-4", title: "Wave 2 Top", status: "done", dependsOn: ["T2"] },
+                    { taskId: "T7", targetId: "t-r7-7", title: "Wave 2 Bot", status: "done", dependsOn: ["T2"] },
+                    { taskId: "T5", targetId: "t-r7-5", title: "Wave 3 Mid", status: "in-progress", dependsOn: ["T4"] },
+                    { taskId: "T8", targetId: "t-r7-8", title: "Wave 4 Final", status: "queued", dependsOn: ["T4", "T5", "T7"] },
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            pageId: "design-r7",
+            kind: "design",
+            pageCode: "D1",
+            status: "Current",
+            title: "Geometry & Pulse",
+            sections: [
+              {
+                id: "s-r7-recip",
+                sheetNo: "S1",
+                title: "Reciprocal & Waypoints",
+                kind: "figure",
+                diagram: {
+                  id: "d-r7-recip",
+                  title: "Reciprocal & Waypoints",
+                  width: 720,
+                  height: 320,
+                  nodes: [
+                    { id: "nA", label: "Node A", x: 40, y: 40, w: 160, h: 80, status: "active", stageIndex: 0 },
+                    { id: "nB", label: "Node B", x: 320, y: 40, w: 160, h: 80, status: "wait", stageIndex: 1 },
+                    { id: "nC", label: "Node C", x: 320, y: 180, w: 160, h: 80, status: "done", stageIndex: 2 },
+                    { id: "nD", label: "Node D", x: 540, y: 180, w: 150, h: 80, status: "fail", stageIndex: 3 },
+                  ],
+                  edges: [
+                    { id: "e-ab", from: "nA", to: "nB", fromSide: "right", toSide: "left", label: "req" },
+                    { id: "e-ba", from: "nB", to: "nA", fromSide: "left", toSide: "right", label: "ack" },
+                    { id: "e-ac-wp", from: "nA", to: "nC", fromSide: "right", toSide: "left", label: "raw", waypoints: [{ x: 260, y: 80 }, { x: 260, y: 220 }] },
+                    { id: "e-ad-skip", from: "nA", to: "nD", fromSide: "bottom", toSide: "bottom", label: "normalize" },
+                    { id: "e-bd-skip", from: "nB", to: "nD", fromSide: "right", toSide: "top", label: "pe-2" },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+        feedbackDispositions: [],
+      },
+    ],
+  };
+
+  // A) Antigravity F1: Plan DAG multi-wave obstacle bypass (zero segments cut through T5!)
+  const instR7 = engine.mount(r7Snap, host);
+  const t5RectEl = host.querySelector('[data-node-id="T5"]').querySelector(".wb-node-rect");
+  const t5Box = {
+    x: Number(t5RectEl.getAttribute("x")),
+    y: Number(t5RectEl.getAttribute("y")),
+    w: Number(t5RectEl.getAttribute("width")),
+    h: Number(t5RectEl.getAttribute("height")),
+  };
+  for (const bypassId of ["dag-T4-to-T8", "dag-T7-to-T8"]) {
+    const pathEl = host.querySelector('[data-edge-id="' + bypassId + '"]');
+    assert(pathEl !== null, "Expected multi-wave edge " + bypassId);
+    const segs = parseOrthogonalSegments(pathEl.getAttribute("d"));
+    assert(segs.length >= 3, "Expected multi-segment orthogonal bypass for " + bypassId);
+    for (const seg of segs) {
+      assert(!segIntersectsBox(seg, t5Box), "Antigravity F1: multi-wave Plan edge " + bypassId + " must NEVER intersect intermediate node T5 (seg=" + JSON.stringify(seg) + ", T5=" + JSON.stringify(t5Box) + ")");
+    }
+  }
+
+  // B) Codex F4 + Codex F6 on desktop (1280px) Design page
+  instR7.store.navigatePage("design-r7");
+  // Codex F6: status='active' and status='wait' emit pulse dot & ring; literal status='fail' maps to wb-status-stop + is-status-blocked
+  const nANode = host.querySelector('[data-node-id="nA"]');
+  const nBNode = host.querySelector('[data-node-id="nB"]');
+  const nDNode = host.querySelector('[data-node-id="nD"]');
+  assert(nANode.classList.contains("is-status-active") && nANode.querySelector(".wb-live-pulse-dot") !== null && nANode.querySelector(".wb-live-pulse-ring") !== null, "Codex F6: status='active' must emit .is-status-active + pulse dot & ring");
+  assert(nBNode.classList.contains("is-status-active") && nBNode.querySelector(".wb-live-pulse-dot") !== null && nBNode.querySelector(".wb-live-pulse-ring") !== null, "Codex F6: status='wait' must emit .is-status-active + pulse dot & ring");
+  assert(nDNode.classList.contains("wb-status-stop") && nDNode.classList.contains("is-status-blocked") && nDNode.classList.contains("is-status-stop"), "Codex F6: literal status='fail' must map to wb-status-stop + is-status-blocked");
+  // Codex F4: reciprocal A->B and B->A have distinct parallel Y coordinates (never superimposed!)
+  const abSegs = parseOrthogonalSegments(host.querySelector('[data-edge-id="e-ab"]').getAttribute("d"));
+  const baSegs = parseOrthogonalSegments(host.querySelector('[data-edge-id="e-ba"]').getAttribute("d"));
+  assert(abSegs.length >= 1 && baSegs.length >= 1 && Math.abs(abSegs[0].y1 - baSegs[0].y1) >= 6, "Codex F4: reciprocal A->B and B->A must occupy distinct parallel rails (got y=" + abSegs[0].y1 + " vs " + baSegs[0].y1 + ")");
+  // Codex F4: edge with explicit waypoints sharing port side must remain 100% strictly orthogonal (zero diagonals!)
+  const wpSegs = parseOrthogonalSegments(host.querySelector('[data-edge-id="e-ac-wp"]').getAttribute("d"));
+  assert(wpSegs.length >= 2 && wpSegs.every((s) => Math.abs(s.x1 - s.x2) < 0.5 || Math.abs(s.y1 - s.y2) < 0.5), "Codex F4: waypoint edge with port offset must produce ZERO diagonal segments (got: " + JSON.stringify(wpSegs) + ")");
+
+  // C) Codex F1: Narrow 390px layout -> zero overlapping wire labels & zero collinear overlapping vertical wire segments!
+  windowObj.innerWidth = 390;
+  windowObj.location.hash = "";
+  const instR7Narrow = engine.mount(r7Snap, host);
+  instR7Narrow.store.navigatePage("design-r7");
+  const narrowLabelBoxes = host.querySelectorAll(".wb-wire-label-bg").map((r) => ({
+    x: Number(r.getAttribute("x")),
+    y: Number(r.getAttribute("y")),
+    w: Number(r.getAttribute("width")),
+    h: Number(r.getAttribute("height")),
+  }));
+  assert(narrowLabelBoxes.length === 5, "Expected all 5 wire labels on narrow 390px layout (got " + narrowLabelBoxes.length + ")");
+  for (let i = 0; i < narrowLabelBoxes.length; i++) {
+    for (let j = i + 1; j < narrowLabelBoxes.length; j++) {
+      const a = narrowLabelBoxes[i];
+      const b = narrowLabelBoxes[j];
+      const overlapX = a.x < b.x + b.w && a.x + a.w > b.x;
+      const overlapY = a.y < b.y + b.h && a.y + a.h > b.y;
+      assert(!(overlapX && overlapY), "Codex F1: Narrow 390px wire labels must NEVER overlap (" + JSON.stringify(a) + " vs " + JSON.stringify(b) + ")");
+    }
+  }
+  const narrowVertSegs = [];
+  for (const pEl of host.querySelectorAll(".wb-edge-path")) {
+    const eid = pEl.getAttribute("data-edge-id");
+    for (const s of parseOrthogonalSegments(pEl.getAttribute("d"))) {
+      if (Math.abs(s.x1 - s.x2) < 0.5 && Math.abs(s.y1 - s.y2) > 4) {
+        narrowVertSegs.push({ eid, x: s.x1, yMin: Math.min(s.y1, s.y2), yMax: Math.max(s.y1, s.y2) });
+      }
+    }
+  }
+  for (let i = 0; i < narrowVertSegs.length; i++) {
+    for (let j = i + 1; j < narrowVertSegs.length; j++) {
+      const a = narrowVertSegs[i];
+      const b = narrowVertSegs[j];
+      if (a.eid === b.eid) continue;
+      const sameX = Math.abs(a.x - b.x) < 2;
+      const overlapY = Math.min(a.yMax, b.yMax) > Math.max(a.yMin, b.yMin) + 2;
+      assert(!(sameX && overlapY), "Codex F1: Narrow 390px vertical wire segments must NEVER overlap collinearly (" + JSON.stringify(a) + " vs " + JSON.stringify(b) + ")");
+    }
+  }
+  // D) Codex F1 Round 2: ACTUAL examples/analytics-platform r2 S1 at 390px -> ZERO label-label, label-node, collinear-wire,
+  //    AND ZERO label-to-unrelated-wire collisions (including 'ingest Parquet' vs pe-3)!
+  const exampleHtmlPath = process.argv[3];
+  if (exampleHtmlPath && fs.existsSync(exampleHtmlPath)) {
+    const exHtml = fs.readFileSync(exampleHtmlPath, "utf8");
+    const snapMatch = /<script\b[^>]*\bid="wb-snapshot-data"[^>]*>([\s\S]*?)<\/script>/.exec(exHtml);
+    assert(snapMatch !== null, "Expected #wb-snapshot-data JSON in analytics-platform example");
+    const exSnap = JSON.parse(snapMatch[1]);
+    windowObj.innerWidth = 390;
+    windowObj.location.hash = "";
+    const instEx = engine.mount(exSnap, host);
+    instEx.store.switchRevision("r2");
+    const s1Page = exSnap.revisions.find((r) => r.revId === "r2").pages.find((p) =>
+      p.sections.some((s) => s.sheetNo === "S1" && s.kind === "figure")
+    );
+    assert(s1Page !== null, "Expected S1 figure page in example r2");
+    instEx.store.navigatePage(s1Page.pageId);
+    const s1Sec = s1Page.sections.find((s) => s.sheetNo === "S1" && s.kind === "figure");
+    const s1El = host.querySelector('[data-wb-section="' + s1Sec.id + '"]');
+    assert(s1El !== null, "Expected rendered S1 section at 390px");
+
+    const s1Labels = s1El.querySelectorAll(".wb-wire-label-group").map((lg) => {
+      const r = lg.querySelector(".wb-wire-label-bg");
+      return {
+        edgeId: lg.getAttribute("data-label-edge-id"),
+        text: lg.textContent,
+        x: Number(r.getAttribute("x")),
+        y: Number(r.getAttribute("y")),
+        w: Number(r.getAttribute("width")),
+        h: Number(r.getAttribute("height")),
+      };
+    });
+    const s1Nodes = s1El.querySelectorAll(".wb-node-rect").map((r) => ({
+      x: Number(r.getAttribute("x")),
+      y: Number(r.getAttribute("y")),
+      w: Number(r.getAttribute("width")),
+      h: Number(r.getAttribute("height")),
+    }));
+    const s1Segs = [];
+    for (const pEl of s1El.querySelectorAll(".wb-edge-path")) {
+      const eid = pEl.getAttribute("data-edge-id");
+      for (const s of parseOrthogonalSegments(pEl.getAttribute("d"))) {
+        s1Segs.push({ eid, ...s });
+      }
+    }
+
+    assert(s1Labels.length >= 4, "Expected S1 wire labels on 390px example (got " + s1Labels.length + ")");
+    // 1. Zero label-to-label overlaps
+    for (let i = 0; i < s1Labels.length; i++) {
+      for (let j = i + 1; j < s1Labels.length; j++) {
+        const a = s1Labels[i];
+        const b = s1Labels[j];
+        assert(!(a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y), "Example 390px S1 label-label overlap: " + a.text + " vs " + b.text);
+      }
+    }
+    // 2. Zero label-to-node overlaps
+    for (const lbl of s1Labels) {
+      for (const nb of s1Nodes) {
+        assert(!(lbl.x < nb.x + nb.w && lbl.x + lbl.w > nb.x && lbl.y < nb.y + nb.h && lbl.y + lbl.h > nb.y), "Example 390px S1 label-node overlap: " + lbl.text + " vs " + JSON.stringify(nb));
+      }
+    }
+    // 3. Zero label-to-unrelated-wire intersections (specifically catches 'ingest Parquet' vs pe-3!)
+    for (const lbl of s1Labels) {
+      for (const seg of s1Segs) {
+        if (seg.eid === lbl.edgeId) continue;
+        const hitH =
+          Math.abs(seg.y1 - seg.y2) < 0.5 &&
+          seg.y1 >= lbl.y &&
+          seg.y1 <= lbl.y + lbl.h &&
+          Math.max(seg.x1, seg.x2) >= lbl.x &&
+          Math.min(seg.x1, seg.x2) <= lbl.x + lbl.w;
+        const hitV =
+          Math.abs(seg.x1 - seg.x2) < 0.5 &&
+          seg.x1 >= lbl.x &&
+          seg.x1 <= lbl.x + lbl.w &&
+          Math.max(seg.y1, seg.y2) >= lbl.y &&
+          Math.min(seg.y1, seg.y2) <= lbl.y + lbl.h;
+        assert(
+          !(hitH || hitV),
+          "Codex F1: Example 390px S1 label '" + lbl.text + "' (" + lbl.edgeId + ") must NOT intersect unrelated edge " + seg.eid + " (lbl=" + JSON.stringify(lbl) + ", seg=" + JSON.stringify(seg) + ")"
+        );
+      }
+    }
+    // 4. Zero collinear overlapping vertical wire segments
+    const s1Verts = s1Segs.filter((s) => Math.abs(s.x1 - s.x2) < 0.5 && Math.abs(s.y1 - s.y2) > 4);
+    for (let i = 0; i < s1Verts.length; i++) {
+      for (let j = i + 1; j < s1Verts.length; j++) {
+        const a = s1Verts[i];
+        const b = s1Verts[j];
+        if (a.eid === b.eid) continue;
+        const sameX = Math.abs(a.x1 - b.x1) < 2;
+        const overlapY = Math.min(Math.max(a.y1, a.y2), Math.max(b.y1, b.y2)) > Math.max(Math.min(a.y1, a.y2), Math.min(b.y1, b.y2)) + 2;
+        assert(!(sameX && overlapY), "Example 390px S1 vertical wire overlap: " + a.eid + " vs " + b.eid);
+      }
+    }
+  }
+  windowObj.innerWidth = 1280;
+
   console.log("ALL_ENGINE_CONTRACT_PROBES_PASSED");
 })().catch((err) => {
   console.error(err);
   process.exit(1);
 });
 """
-        proc = subprocess.run(
-            [node_bin, "-e", probe_script, str(ENGINE_BUNDLE)],
-            text=True,
-            capture_output=True,
-            timeout=20,
-            check=False,
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            probe_file = Path(tmp) / "probe.cjs"
+            probe_file.write_text(probe_script, encoding="utf-8")
+            proc = subprocess.run(
+                [node_bin, str(probe_file), str(ENGINE_BUNDLE), str(EXAMPLE_HTML)],
+                text=True,
+                capture_output=True,
+                timeout=20,
+                check=False,
+            )
         self.assertEqual(
             proc.returncode,
             0,

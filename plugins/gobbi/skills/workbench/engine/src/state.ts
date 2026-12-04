@@ -154,6 +154,7 @@ export function statusToTone(status?: string): StatusTone {
   }
   if (
     s === "stop" ||
+    s === "fail" ||
     s === "failed" ||
     s === "blocked" ||
     s === "blocker" ||
@@ -182,6 +183,51 @@ export function statusToTone(status?: string): StatusTone {
 
 export function statusClass(status?: string): string {
   return `wb-status-${statusToTone(status)}`;
+}
+
+export type RuntimeIconId =
+  | "wb-rt-claude"
+  | "wb-rt-antigravity"
+  | "wb-rt-codex"
+  | "wb-rt-grok";
+
+const RUNTIME_SVG_NS = "http://www.w3.org/2000/svg";
+
+function matchRuntimeIconToken(raw?: string): RuntimeIconId | null {
+  if (!raw || typeof raw !== "string") return null;
+  const s = raw.trim().toLowerCase();
+  if (!s) return null;
+  if (s.includes("claude") || s.includes("anthropic")) return "wb-rt-claude";
+  if (s.includes("antigravity") || s.includes("gemini")) return "wb-rt-antigravity";
+  if (s.includes("codex") || s.includes("openai") || s.includes("gpt") || /\bo[134](?:-|\b)/.test(s)) {
+    return "wb-rt-codex";
+  }
+  if (s.includes("grok") || s.includes("xai") || s.includes("x.ai")) return "wb-rt-grok";
+  return null;
+}
+
+export function runtimeIconId(value?: string, fallback?: string): RuntimeIconId | null {
+  return matchRuntimeIconToken(value) ?? matchRuntimeIconToken(fallback);
+}
+
+export function createRuntimeIcon(
+  value?: string,
+  size = 14,
+  fallback?: string
+): SVGSVGElement | null {
+  const id = runtimeIconId(value, fallback);
+  if (!id || typeof document === "undefined") return null;
+  const svg = document.createElementNS(RUNTIME_SVG_NS, "svg");
+  svg.setAttribute("class", "wb-runtime-ico");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS(RUNTIME_SVG_NS, "use");
+  use.setAttribute("href", `#${id}`);
+  svg.appendChild(use);
+  return svg;
 }
 
 export function formatAgentAttribution(
@@ -287,6 +333,26 @@ export function buildSearchIndex(revision: RevisionData): SearchEntry[] {
               status: row.status,
               keywords: `${row.rowId} ${row.title} ${row.targetId} ${row.category ?? ""} ${row.sourcePath ?? ""} ${row.evidence ?? ""}`.toLowerCase(),
             });
+          }
+        }
+      } else if (section.kind === "codebase-structure" && section.codebaseStructure) {
+        for (const mod of section.codebaseStructure.modules) {
+          for (const sym of mod.symbols) {
+            const key = `codebase:${mod.id}:${sym.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              const methodsText = sym.methods.map((m) => `${m.name} ${m.signature}`).join(" ");
+              entries.push({
+                id: key,
+                kind: "target",
+                title: `${sym.kind} ${sym.name}`,
+                subtitle: `${mod.name} · ${sym.anchor}`,
+                pageId: page.pageId,
+                targetId: sym.targetId ?? mod.targetId ?? section.codebaseStructure.targetId,
+                sectionId: section.id,
+                keywords: `${mod.name} ${mod.path} ${mod.layer ?? ""} ${sym.name} ${sym.kind} ${sym.extends ?? ""} ${sym.summary} ${sym.anchor} ${methodsText}`.toLowerCase(),
+              });
+            }
           }
         }
       }

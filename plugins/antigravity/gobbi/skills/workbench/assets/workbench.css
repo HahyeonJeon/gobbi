@@ -10,32 +10,42 @@
      data-inspector-open="true" | "false"
      data-feedback-open="true" | "false"
      data-rev="<revId>"
-   - Drafting Sheet Visual Contract (Workbench v3):
-     1. Pure achromatic Black/White/Grey palette (Light & Dark) — zero warm
-        beige/taupe tints, zero blue chrome, zero pastel card or badge fills,
-        zero colored card top borders.
-     2. Bright Stroke-Based Point-Color Status Cues (--wb-ok, --wb-wait,
-        --wb-stop, --wb-neutral + WCAG AA --wb-*-text pairings) on small
-        status glyphs, full-perimeter node strokes, segmented progress and
-        coverage bars, crisp 1px badge borders, uniform 1.5px verdict and
-        decision borders, and SVG gate paths/dots — zero left accent bars.
+   - Drafting Sheet Visual Contract (Workbench v5):
+     1. Pure achromatic Black/White/Grey palette (Light & Dark) with
+        whisper-light neutral Figure tones (--wb-el-1..4) — zero warm
+        beige/taupe tints, zero orange/amber, zero blue chrome, zero pastel
+        card or badge fills, zero colored card top borders.
+     2. High-signal stroke-based status cues (emerald --wb-ok, crimson
+        --wb-stop, pure-ink --wb-wait active, --wb-neutral + WCAG AA
+        --wb-*-text pairings) paired with a 4-state opacity & stroke
+        hierarchy across Figure nodes and Plan task rows (active/blocked 1.0,
+        done 0.80–0.82, queued/not-run/planned 0.56–0.62 flat dashed) and
+        zero left accent bars.
      3. Pure monochrome ink inversion for primary controls, active revision
-        switchers, active filter chips, playing transport buttons, and
+        switchers, active filter controls, playing transport buttons, and
         active step balloons.
      4. Square 1px ink-framed sheets (.wb-sheet) separated by neutral grey
-        ground (--wb-ground) with crisp internal hairlines (--wb-rule), ruled
-        Title Blocks (.wb-tb), boxed section numbers (.wb-sno), 4-cluster
-        monochrome summary strips (.wb-strip), 3-column sheet indexes
-        (.wb-index-grid), monochrome segmented transport (.wb-tp), operations
-        step strips (.wb-step-strip), 3-bar severity meters (.wb-sev-bars),
-        and exemplary Discussion decision matrices & cross-link chips.
+        ground (--wb-ground) with crisp internal hairlines (--wb-rule),
+        sharp 2px–3px architectural Figure rectangles, ruled Title Blocks
+        (.wb-tb), boxed section numbers (.wb-sno), monochrome summary strips
+        (.wb-strip), 3-column sheet indexes (.wb-index-grid), monochrome
+        segmented transport (.wb-tp), operations step strips (.wb-step-strip),
+        3-bar severity meters (.wb-sev-bars), collapsible Discussion
+        decision comparisons, and the Codebase Structure (.wb-codebase /
+        .wb-cb-*) interactive explorer.
      5. Always-fixed collapsible monochrome rail (>= 768px) sitting directly
         on --wb-ground + compact 44px topbar that scales cleanly to 320px.
-     6. ISO 128 semantic SVG wire grammar + unmistakable 4-level achromatic
-        surface ladder (scoped strictly to shapes so SVG text is never
-        stroked; zero SVG filter shadows) + full-color official brand icons.
-     7. WCAG AA editorial color syntax tokens (.tok-* / .wb-tok-*) and crisp
-        monochrome docked Inspector & Feedback drawers.
+     6. ISO 128 semantic SVG wire grammar (solid wires stay solid on
+        hover/live/playback; semantic-only 4 3 dashed strokes for metadata,
+        boundaries, and queued/not-run/planned states) + 4-level achromatic
+        surface ladder with subtle layered CSS drop-shadow elevation
+        (--wb-svg-shadow-*, scoped strictly to shapes so SVG text is never
+        stroked) + unconstrained Figure heights + 38-symbol UI & official
+        agent runtime sprite (Claude, Antigravity, Codex, Grok) + full-color
+        official brand icons.
+     7. WCAG AA editorial color syntax tokens (.tok-* / .wb-tok-*), crisp
+        monochrome docked Inspector & Feedback drawers, and complete
+        prefers-reduced-motion degradation.
    ========================================================================== */
 
 /* ---- 1. Typography Contract ----
@@ -60,14 +70,14 @@
   --wb-text-xl: 1.5rem;       /* 24px title block floor */
   --wb-text-2xl: 1.75rem;     /* 28px title block ceiling */
 
-  /* Pure Achromatic Black/White/Grey Palette (Bright, Clean Daylight Drafting Sheet) */
-  --wb-ground: #f2f2f2;
+  /* Pure Achromatic Black/White/Grey Palette (Whisper-Light Daylight Drafting Sheet) */
+  --wb-ground: #f6f6f6;
   --wb-paper: #ffffff;
   --wb-ink: #0f0f0f;
   --wb-mid: #555555;
   --wb-rule: #c8c8c8;
   --wb-rule-ink: #111111;
-  --wb-band: #f8f8f8;
+  --wb-band: #fafafa;
   --wb-hl: #ededed;
 
   /* Surface, Ink & Hairline Aliases (100% Pure Achromatic) */
@@ -88,29 +98,29 @@
   --wb-active-bg: #e0e0e0;
   --wb-backdrop: rgba(17, 17, 17, 0.36);
 
-  /* Bright Semantic Point Colors + WCAG AA Text Pairings (never tinted card/row fills) */
+  /* Semantic Point Colors (ZERO orange/amber — pure ink for active/wait, emerald ok, crimson stop) */
   --wb-ok: #16a34a;
   --wb-ok-text: #15803d;
-  --wb-wait: #d97706;
-  --wb-wait-text: #b45309;
+  --wb-wait: #111111;
+  --wb-wait-text: #111111;
   --wb-stop: #dc2626;
   --wb-stop-text: #dc2626;
   --wb-neutral: #737373;
   --wb-neutral-text: #595959;
 
-  /* Bright SVG Nested Layer Ladder (crisp near-white steps + dark edges) */
-  --wb-el-1: #ebebeb;
-  --wb-el-2: #f4f4f4;
-  --wb-el-3: #fafafa;
+  /* Whisper-Light SVG Nested Layer Ladder (bright airy planes + clean crisp hairlines) */
+  --wb-el-1: #f7f7f7;
+  --wb-el-2: #fafafa;
+  --wb-el-3: #fcfcfc;
   --wb-el-4: #ffffff;
-  --wb-el-well: #f3f3f3;
+  --wb-el-well: #f8f8f8;
 
-  --wb-eg-1: #595959;
-  --wb-eg-2: #454545;
-  --wb-eg-3: #303030;
-  --wb-eg-4: #141414;
-  --wb-eg-well: #787878;
-  --wb-eg-line: #333333;
+  --wb-eg-1: #c8c8c8;
+  --wb-eg-2: #a8a8a8;
+  --wb-eg-3: #858585;
+  --wb-eg-4: #242424;
+  --wb-eg-well: #b0b0b0;
+  --wb-eg-line: #2e2e2e;
 
   /* SVG Semantic Wire Ink Tokens */
   --wb-wire-cmd: #242424;
@@ -123,14 +133,14 @@
   --af-hub: var(--wb-brand-af-hub);
   --logo-ground: var(--wb-logo-ground);
 
-  /* Architectural Geometry & Nested SVG Diagram Radii */
+  /* Sharp Architectural Rectangular Radii */
   --wb-r-sheet: 0px;
   --wb-r-ctl: 0px;
-  --wb-r-1: 8px;
-  --wb-r-2: 7px;
-  --wb-r-3: 6px;
-  --wb-r-4: 4px;
-  --wb-r-w: 3px;
+  --wb-r-1: 3px;
+  --wb-r-2: 2px;
+  --wb-r-3: 2px;
+  --wb-r-4: 2px;
+  --wb-r-w: 2px;
   --wb-r-p: 2px;
   --wb-r-xl: 0px;
   --wb-r-lg: 0px;
@@ -139,7 +149,14 @@
   --wb-r-xs: 2px;
   --wb-r-pill: 999px;
 
-  /* Floating-Plane Shadows ONLY (drawers, modals, popovers, toasts; zero SVG filter shadows) */
+  /* Subtle Layered SVG Elevation Shadows (applied strictly to shape rects, NEVER to SVG text) */
+  --wb-svg-shadow-1: none;
+  --wb-svg-shadow-2: drop-shadow(0 1px 2px rgba(15, 15, 15, 0.05));
+  --wb-svg-shadow-3: drop-shadow(0 2px 4px rgba(15, 15, 15, 0.07));
+  --wb-svg-shadow-4: drop-shadow(0 2px 6px rgba(15, 15, 15, 0.09));
+  --wb-svg-shadow-focus: drop-shadow(0 4px 10px rgba(15, 15, 15, 0.14));
+
+  /* Floating-Plane Shadows (drawers, modals, popovers, toasts, elevated cards) */
   --wb-specular-rim: none;
   --wb-shadow-sm:
     0 1px 2px rgba(17, 17, 17, 0.08),
@@ -224,13 +241,13 @@
   --wb-active-bg: #323232;
   --wb-backdrop: rgba(0, 0, 0, 0.64);
 
-  /* Bright Semantic Point Colors + WCAG AA Text Pairings (Dark) */
-  --wb-ok: #4ade80;
-  --wb-ok-text: #4ade80;
-  --wb-wait: #fbbf24;
-  --wb-wait-text: #fbbf24;
-  --wb-stop: #f87171;
-  --wb-stop-text: #f87171;
+  /* Semantic Point Colors (Dark — ZERO orange/amber, pure ink active/wait) */
+  --wb-ok: #22c55e;
+  --wb-ok-text: #22c55e;
+  --wb-wait: #f2f2f2;
+  --wb-wait-text: #f2f2f2;
+  --wb-stop: #ef4444;
+  --wb-stop-text: #ef4444;
   --wb-neutral: #a3a3a3;
   --wb-neutral-text: #b5b5b5;
 
@@ -254,6 +271,12 @@
 
   --wb-brand-af-hub: #ffffff;
   --wb-logo-ground: #ffffff;
+
+  --wb-svg-shadow-1: none;
+  --wb-svg-shadow-2: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.28));
+  --wb-svg-shadow-3: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.36));
+  --wb-svg-shadow-4: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.44));
+  --wb-svg-shadow-focus: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.56));
 
   --wb-specular-rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --wb-shadow-sm:
@@ -311,12 +334,12 @@
     --wb-active-bg: #323232;
     --wb-backdrop: rgba(0, 0, 0, 0.64);
 
-    --wb-ok: #4ade80;
-    --wb-ok-text: #4ade80;
-    --wb-wait: #fbbf24;
-    --wb-wait-text: #fbbf24;
-    --wb-stop: #f87171;
-    --wb-stop-text: #f87171;
+    --wb-ok: #22c55e;
+    --wb-ok-text: #22c55e;
+    --wb-wait: #f2f2f2;
+    --wb-wait-text: #f2f2f2;
+    --wb-stop: #ef4444;
+    --wb-stop-text: #ef4444;
     --wb-neutral: #a3a3a3;
     --wb-neutral-text: #b5b5b5;
 
@@ -339,6 +362,12 @@
 
     --wb-brand-af-hub: #ffffff;
     --wb-logo-ground: #ffffff;
+
+    --wb-svg-shadow-1: none;
+    --wb-svg-shadow-2: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.28));
+    --wb-svg-shadow-3: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.36));
+    --wb-svg-shadow-4: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.44));
+    --wb-svg-shadow-focus: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.56));
 
     --wb-specular-rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     --wb-shadow-sm:
@@ -2822,6 +2851,8 @@ a.wb-strip-cell:hover,
 .wb-figure-stage {
   display: flex;
   flex-direction: column;
+  max-height: none;
+  height: auto;
   background: var(--wb-paper);
   border: 1px solid var(--wb-rule-ink);
   border-radius: 0;
@@ -2844,6 +2875,8 @@ a.wb-strip-cell:hover,
 .wb-figure-viewport {
   position: relative;
   width: 100%;
+  max-height: none;
+  height: auto;
   overflow: auto;
   padding: clamp(14px, 2vw, 24px);
   background: var(--wb-paper);
@@ -3018,30 +3051,35 @@ a.wb-strip-cell:hover,
 .wb-ground-light,
 .wb-ground-checker {
   --wb-paper: #ffffff;
-  --wb-band: #f8f8f8;
+  --wb-band: #fafafa;
   --wb-ink: #0f0f0f;
   --wb-ink-secondary: #2e2e2e;
   --wb-mid: #555555;
   --wb-rule: #c8c8c8;
   --wb-rule-ink: #111111;
-  --wb-el-1: #ebebeb;
-  --wb-el-2: #f4f4f4;
-  --wb-el-3: #fafafa;
+  --wb-el-1: #f7f7f7;
+  --wb-el-2: #fafafa;
+  --wb-el-3: #fcfcfc;
   --wb-el-4: #ffffff;
-  --wb-el-well: #f3f3f3;
-  --wb-eg-1: #595959;
-  --wb-eg-2: #454545;
-  --wb-eg-3: #303030;
-  --wb-eg-4: #141414;
-  --wb-eg-well: #787878;
+  --wb-el-well: #f8f8f8;
+  --wb-eg-1: #c8c8c8;
+  --wb-eg-2: #a8a8a8;
+  --wb-eg-3: #858585;
+  --wb-eg-4: #242424;
+  --wb-eg-well: #b0b0b0;
   --wb-ok: #16a34a;
   --wb-ok-text: #15803d;
-  --wb-wait: #d97706;
-  --wb-wait-text: #b45309;
+  --wb-wait: #111111;
+  --wb-wait-text: #111111;
   --wb-stop: #dc2626;
   --wb-stop-text: #dc2626;
   --wb-neutral: #737373;
   --wb-neutral-text: #595959;
+  --wb-svg-shadow-1: none;
+  --wb-svg-shadow-2: drop-shadow(0 1px 2px rgba(15, 15, 15, 0.05));
+  --wb-svg-shadow-3: drop-shadow(0 2px 4px rgba(15, 15, 15, 0.07));
+  --wb-svg-shadow-4: drop-shadow(0 2px 6px rgba(15, 15, 15, 0.09));
+  --wb-svg-shadow-focus: drop-shadow(0 4px 10px rgba(15, 15, 15, 0.14));
 }
 
 .wb-ground-light {
@@ -3067,14 +3105,19 @@ a.wb-strip-cell:hover,
   --wb-eg-3: #a8a8a8;
   --wb-eg-4: #e0e0e0;
   --wb-eg-well: #787878;
-  --wb-ok: #4ade80;
-  --wb-ok-text: #4ade80;
-  --wb-wait: #fbbf24;
-  --wb-wait-text: #fbbf24;
-  --wb-stop: #f87171;
-  --wb-stop-text: #f87171;
+  --wb-ok: #22c55e;
+  --wb-ok-text: #22c55e;
+  --wb-wait: #f2f2f2;
+  --wb-wait-text: #f2f2f2;
+  --wb-stop: #ef4444;
+  --wb-stop-text: #ef4444;
   --wb-neutral: #a3a3a3;
   --wb-neutral-text: #b5b5b5;
+  --wb-svg-shadow-1: none;
+  --wb-svg-shadow-2: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.28));
+  --wb-svg-shadow-3: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.36));
+  --wb-svg-shadow-4: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.44));
+  --wb-svg-shadow-focus: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.56));
   background-color: #141414;
   color: #f2f2f2;
 }
@@ -3109,14 +3152,19 @@ a.wb-strip-cell:hover,
   --wb-eg-3: #a8a8a8;
   --wb-eg-4: #e0e0e0;
   --wb-eg-well: #787878;
-  --wb-ok: #4ade80;
-  --wb-ok-text: #4ade80;
-  --wb-wait: #fbbf24;
-  --wb-wait-text: #fbbf24;
-  --wb-stop: #f87171;
-  --wb-stop-text: #f87171;
+  --wb-ok: #22c55e;
+  --wb-ok-text: #22c55e;
+  --wb-wait: #f2f2f2;
+  --wb-wait-text: #f2f2f2;
+  --wb-stop: #ef4444;
+  --wb-stop-text: #ef4444;
   --wb-neutral: #a3a3a3;
   --wb-neutral-text: #b5b5b5;
+  --wb-svg-shadow-1: none;
+  --wb-svg-shadow-2: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.28));
+  --wb-svg-shadow-3: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.36));
+  --wb-svg-shadow-4: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.44));
+  --wb-svg-shadow-focus: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.56));
   background-color: #1c1c1c;
   background-image:
     linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
@@ -3145,14 +3193,19 @@ a.wb-strip-cell:hover,
     --wb-eg-3: #a8a8a8;
     --wb-eg-4: #e0e0e0;
     --wb-eg-well: #787878;
-    --wb-ok: #4ade80;
-    --wb-ok-text: #4ade80;
-    --wb-wait: #fbbf24;
-    --wb-wait-text: #fbbf24;
-    --wb-stop: #f87171;
-    --wb-stop-text: #f87171;
+    --wb-ok: #22c55e;
+    --wb-ok-text: #22c55e;
+    --wb-wait: #f2f2f2;
+    --wb-wait-text: #f2f2f2;
+    --wb-stop: #ef4444;
+    --wb-stop-text: #ef4444;
     --wb-neutral: #a3a3a3;
     --wb-neutral-text: #b5b5b5;
+    --wb-svg-shadow-1: none;
+    --wb-svg-shadow-2: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.28));
+    --wb-svg-shadow-3: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.36));
+    --wb-svg-shadow-4: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.44));
+    --wb-svg-shadow-focus: drop-shadow(0 5px 14px rgba(0, 0, 0, 0.56));
     background-color: #1c1c1c;
     background-image:
       linear-gradient(45deg, rgba(255, 255, 255, 0.07) 25%, transparent 25%),
@@ -3392,7 +3445,7 @@ table.wb-ledger-table {
     fill var(--wb-dur-fast) var(--wb-ease-out);
 }
 
-/* Luminance-Stepped Rounded Diagram Surface Planes — STRICTLY SCOPED TO SHAPES ONLY (never <g>) */
+/* Luminance-Stepped Sharp Rectangular Diagram Surface Planes — STRICTLY SCOPED TO SHAPES ONLY (never <g> or <text>) */
 rect.wb-el-1,
 .wb-container-rect.wb-el-1,
 .wb-node-rect.wb-el-1,
@@ -3400,8 +3453,10 @@ rect.wb-el-1,
   fill: var(--wb-el-1);
   stroke: var(--wb-eg-1);
   stroke-width: 1.25;
+  stroke-dasharray: none;
   rx: var(--wb-r-1);
   ry: var(--wb-r-1);
+  filter: var(--wb-svg-shadow-1);
 }
 
 rect.wb-el-2,
@@ -3411,8 +3466,10 @@ rect.wb-el-2,
   fill: var(--wb-el-2);
   stroke: var(--wb-eg-2);
   stroke-width: 1.25;
+  stroke-dasharray: none;
   rx: var(--wb-r-2);
   ry: var(--wb-r-2);
+  filter: var(--wb-svg-shadow-2);
 }
 
 rect.wb-el-3,
@@ -3422,8 +3479,10 @@ rect.wb-el-3,
   fill: var(--wb-el-3);
   stroke: var(--wb-eg-3);
   stroke-width: 1.25;
+  stroke-dasharray: none;
   rx: var(--wb-r-3);
   ry: var(--wb-r-3);
+  filter: var(--wb-svg-shadow-3);
 }
 
 rect.wb-el-4,
@@ -3433,8 +3492,10 @@ rect.wb-el-4,
   fill: var(--wb-el-4);
   stroke: var(--wb-eg-4);
   stroke-width: 1.45;
+  stroke-dasharray: none;
   rx: var(--wb-r-4);
   ry: var(--wb-r-4);
+  filter: var(--wb-svg-shadow-4);
 }
 
 rect.wb-el-well,
@@ -3533,7 +3594,7 @@ path.wb-el-x {
   fill: none;
   stroke: var(--wb-wire-meta);
   stroke-width: 1.4;
-  stroke-dasharray: 6 4;
+  stroke-dasharray: 4 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -3576,32 +3637,34 @@ path.wb-el-x {
   transition: stroke 160ms ease, stroke-width 160ms ease, opacity 160ms ease;
 }
 
+.wb-edge-dashed,
 .wb-edge-path.is-dashed {
-  stroke-dasharray: 6 4;
+  stroke-dasharray: 4 3;
 }
 
-/* Connected-edge hover spotlight + restrained directional dash-march */
+/* Connected-edge hover spotlight: keeps solid ordinary wires solid */
 .wb-edge-path.is-hover-connected {
   stroke: var(--wb-ink);
-  stroke-width: 2.3;
-  stroke-dasharray: 8 4;
-  animation: wb-wire-flow 1.4s linear infinite;
+  stroke-width: 2.2;
   opacity: 1;
 }
 
-/* Energized Wire: Pure Monochrome Ink Flow */
+/* Energized / Active Playback Wire: Pure Monochrome Solid Ink Emphasis */
 .wb-edge-active,
-.wb-edge-path.is-energized {
+.wb-edge-path.is-energized,
+.wb-diagram-edge.is-active,
+.wb-diagram-edge.is-active .wb-edge-path {
   stroke: var(--wb-ink);
   stroke-width: 2.4;
-  stroke-dasharray: 10 4;
-  animation: wb-flow 1.2s linear infinite;
+  opacity: 1;
+  animation: wb-wire-pulse 2s ease-in-out infinite;
 }
 
-/* Calm live/pending edge directional flow */
+/* Calm live/pending solid wire emphasis (never turns solid wires dashed) */
 .wb-edge-path.is-live-flow {
-  stroke-dasharray: 8 4;
-  animation: wb-wire-flow 2.6s linear infinite;
+  stroke: var(--wb-ink);
+  stroke-width: 2.1;
+  animation: wb-wire-pulse 2.4s ease-in-out infinite;
 }
 
 /* Pinpoint SVG Gate Glyphs & Dots */
@@ -4192,9 +4255,13 @@ path.wb-el-x {
   text-align: center;
 }
 
-.wb-figure-canvas {
+.wb-figure-canvas,
+.wb-diagram-canvas,
+.wb-diagram-stage {
   position: relative;
   width: 100%;
+  max-height: none;
+  height: auto;
   overflow: auto;
   padding: clamp(14px, 2vw, 24px);
   background: var(--wb-paper);
@@ -4226,6 +4293,10 @@ path.wb-el-x {
   fill: var(--wb-el-1);
   stroke: var(--wb-eg-1);
   stroke-width: 1.25;
+  stroke-dasharray: none;
+  rx: var(--wb-r-1);
+  ry: var(--wb-r-1);
+  filter: var(--wb-svg-shadow-1);
 }
 
 .wb-container-label {
@@ -4253,15 +4324,21 @@ path.wb-el-x {
   fill: var(--wb-el-4);
   stroke: var(--wb-eg-4);
   stroke-width: 1.45;
-  transition: stroke 160ms ease, stroke-width 160ms ease, fill 160ms ease;
+  stroke-dasharray: none;
+  rx: var(--wb-r-4);
+  ry: var(--wb-r-4);
+  filter: var(--wb-svg-shadow-4);
+  transition: stroke 160ms ease, stroke-width 160ms ease, fill 160ms ease, filter 160ms ease;
 }
 
-/* Explicit 4-step SVG luminance depth overrides (crisp dark borders) */
+/* Explicit 4-step SVG luminance depth overrides (whisper-light planes + subtle layered shadows) */
 .wb-container-rect.wb-el-1,
 .wb-node-rect.wb-el-1 {
   fill: var(--wb-el-1);
   stroke: var(--wb-eg-1);
   stroke-width: 1.25;
+  stroke-dasharray: none;
+  filter: var(--wb-svg-shadow-1);
 }
 
 .wb-container-rect.wb-el-2,
@@ -4269,6 +4346,8 @@ path.wb-el-x {
   fill: var(--wb-el-2);
   stroke: var(--wb-eg-2);
   stroke-width: 1.25;
+  stroke-dasharray: none;
+  filter: var(--wb-svg-shadow-2);
 }
 
 .wb-container-rect.wb-el-3,
@@ -4276,6 +4355,8 @@ path.wb-el-x {
   fill: var(--wb-el-3);
   stroke: var(--wb-eg-3);
   stroke-width: 1.25;
+  stroke-dasharray: none;
+  filter: var(--wb-svg-shadow-3);
 }
 
 .wb-container-rect.wb-el-4,
@@ -4283,52 +4364,218 @@ path.wb-el-x {
   fill: var(--wb-el-4);
   stroke: var(--wb-eg-4);
   stroke-width: 1.45;
+  stroke-dasharray: none;
+  filter: var(--wb-svg-shadow-4);
 }
 
-/* Full-Perimeter Stroke-Based Point-Color Status Cues on SVG Nodes (Zero Left Bars, Un-Tinted Fill) */
-.wb-node-rect.wb-status-ok,
-.wb-diagram-node.wb-status-ok > .wb-node-rect {
-  stroke: var(--wb-ok);
-  stroke-width: 1.65;
+/* Semantic-Only Dashed Strokes (explicit .is-dashed or queued / not-run / planned) */
+.wb-container-rect.is-dashed,
+.wb-node-rect.is-dashed {
+  stroke-dasharray: 4 3;
+  filter: none;
+}
+
+/* Unmistakable 4-State Opacity & Stroke Hierarchy (ZERO orange — pure ink active) */
+
+/* 1. Active / Wait: Full prominence, pure ink 2px stroke, focus elevation shadow */
+.wb-node.is-status-active,
+.wb-node.is-status-wait,
+.wb-node[data-status="active"],
+.wb-node[data-status="wait"],
+.wb-diagram-node.is-status-active,
+.wb-diagram-node.is-status-wait,
+.wb-diagram-node.wb-status-wait,
+.wb-diagram-node[data-status="active"],
+.wb-diagram-node[data-status="wait"] {
+  opacity: 1;
 }
 
 .wb-node-rect.wb-status-wait,
-.wb-diagram-node.wb-status-wait > .wb-node-rect {
+.wb-node.is-status-active > .wb-node-rect,
+.wb-node.is-status-active > .wb-node-box,
+.wb-node.is-status-wait > .wb-node-rect,
+.wb-node.is-status-wait > .wb-node-box,
+.wb-node[data-status="active"] > .wb-node-rect,
+.wb-node[data-status="wait"] > .wb-node-rect,
+.wb-diagram-node.is-status-active > .wb-node-rect,
+.wb-diagram-node.is-status-wait > .wb-node-rect,
+.wb-diagram-node.wb-status-wait > .wb-node-rect,
+.wb-diagram-node[data-status="active"] > .wb-node-rect,
+.wb-diagram-node[data-status="wait"] > .wb-node-rect {
   stroke: var(--wb-wait);
-  stroke-width: 1.65;
+  stroke-width: 2px;
+  stroke-dasharray: none;
+  filter: var(--wb-svg-shadow-focus);
+}
+
+/* 2. Done / Ok: Calm completed opacity (0.80 -> 1.0 on hover/select), crisp emerald hairline */
+.wb-node.is-status-done,
+.wb-node.is-status-ok,
+.wb-node[data-status="done"],
+.wb-node[data-status="ok"],
+.wb-diagram-node.is-status-done,
+.wb-diagram-node.is-status-ok,
+.wb-diagram-node.wb-status-ok,
+.wb-diagram-node[data-status="done"],
+.wb-diagram-node[data-status="ok"] {
+  opacity: 0.80;
+}
+
+.wb-node.is-status-done:hover,
+.wb-node.is-status-done.is-selected,
+.wb-node.is-status-done.wb-selected,
+.wb-node.is-status-ok:hover,
+.wb-node.is-status-ok.is-selected,
+.wb-node.is-status-ok.wb-selected,
+.wb-node[data-status="done"]:hover,
+.wb-node[data-status="ok"]:hover,
+.wb-diagram-node.is-status-done:hover,
+.wb-diagram-node.is-status-done.is-selected,
+.wb-diagram-node.is-status-done.wb-selected,
+.wb-diagram-node.is-status-ok:hover,
+.wb-diagram-node.is-status-ok.is-selected,
+.wb-diagram-node.is-status-ok.wb-selected,
+.wb-diagram-node.wb-status-ok:hover,
+.wb-diagram-node.wb-status-ok.is-selected,
+.wb-diagram-node.wb-status-ok.wb-selected,
+.wb-diagram-node[data-status="done"]:hover,
+.wb-diagram-node[data-status="ok"]:hover {
+  opacity: 1;
+}
+
+.wb-node-rect.wb-status-ok,
+.wb-node.is-status-done > .wb-node-rect,
+.wb-node.is-status-done > .wb-node-box,
+.wb-node.is-status-ok > .wb-node-rect,
+.wb-node.is-status-ok > .wb-node-box,
+.wb-node[data-status="done"] > .wb-node-rect,
+.wb-node[data-status="ok"] > .wb-node-rect,
+.wb-diagram-node.is-status-done > .wb-node-rect,
+.wb-diagram-node.is-status-ok > .wb-node-rect,
+.wb-diagram-node.wb-status-ok > .wb-node-rect,
+.wb-diagram-node[data-status="done"] > .wb-node-rect,
+.wb-diagram-node[data-status="ok"] > .wb-node-rect {
+  stroke: var(--wb-ok);
+  stroke-width: 1.25px;
+  stroke-dasharray: none;
+}
+
+/* 3. Queued / Not-Run / Planned: Recessed flat dashed opacity (0.56 -> 0.94 on hover/select) */
+/* NOTE: Ordinary neutral architecture nodes (.wb-status-neutral without queued/not-run/planned)
+   intentionally stay opacity: 1, solid stroke, and keep their layered elevation shadows. */
+.wb-node.is-status-queued,
+.wb-node.is-status-not-run,
+.wb-node.is-status-planned,
+.wb-node[data-status="queued"],
+.wb-node[data-status="not-run"],
+.wb-node[data-status="planned"],
+.wb-diagram-node.is-status-queued,
+.wb-diagram-node.is-status-not-run,
+.wb-diagram-node.is-status-planned,
+.wb-diagram-node[data-status="queued"],
+.wb-diagram-node[data-status="not-run"],
+.wb-diagram-node[data-status="planned"] {
+  opacity: 0.56;
+}
+
+.wb-node.is-status-queued:hover,
+.wb-node.is-status-queued.is-selected,
+.wb-node.is-status-queued.wb-selected,
+.wb-node.is-status-not-run:hover,
+.wb-node.is-status-not-run.is-selected,
+.wb-node.is-status-not-run.wb-selected,
+.wb-node.is-status-planned:hover,
+.wb-node.is-status-planned.is-selected,
+.wb-node.is-status-planned.wb-selected,
+.wb-diagram-node.is-status-queued:hover,
+.wb-diagram-node.is-status-queued.is-selected,
+.wb-diagram-node.is-status-queued.wb-selected,
+.wb-diagram-node.is-status-not-run:hover,
+.wb-diagram-node.is-status-not-run.is-selected,
+.wb-diagram-node.is-status-not-run.wb-selected,
+.wb-diagram-node.is-status-planned:hover,
+.wb-diagram-node.is-status-planned.is-selected,
+.wb-diagram-node.is-status-planned.wb-selected {
+  opacity: 0.94;
+}
+
+.wb-node.is-status-queued > .wb-node-rect,
+.wb-node.is-status-queued > .wb-node-box,
+.wb-node.is-status-not-run > .wb-node-rect,
+.wb-node.is-status-not-run > .wb-node-box,
+.wb-node.is-status-planned > .wb-node-rect,
+.wb-node.is-status-planned > .wb-node-box,
+.wb-node[data-status="queued"] > .wb-node-rect,
+.wb-node[data-status="not-run"] > .wb-node-rect,
+.wb-node[data-status="planned"] > .wb-node-rect,
+.wb-diagram-node.is-status-queued > .wb-node-rect,
+.wb-diagram-node.is-status-not-run > .wb-node-rect,
+.wb-diagram-node.is-status-planned > .wb-node-rect,
+.wb-diagram-node[data-status="queued"] > .wb-node-rect,
+.wb-diagram-node[data-status="not-run"] > .wb-node-rect,
+.wb-diagram-node[data-status="planned"] > .wb-node-rect {
+  stroke: var(--wb-eg-3);
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+  filter: none;
+}
+
+/* 4. Blocked / Stop: Full prominence, crimson 1.75px stroke, focus elevation shadow */
+.wb-node.is-status-blocked,
+.wb-node.is-status-stop,
+.wb-node[data-status="blocked"],
+.wb-node[data-status="stop"],
+.wb-diagram-node.is-status-blocked,
+.wb-diagram-node.is-status-stop,
+.wb-diagram-node.wb-status-stop,
+.wb-diagram-node[data-status="blocked"],
+.wb-diagram-node[data-status="stop"] {
+  opacity: 1;
 }
 
 .wb-node-rect.wb-status-stop,
-.wb-diagram-node.wb-status-stop > .wb-node-rect {
+.wb-node.is-status-blocked > .wb-node-rect,
+.wb-node.is-status-blocked > .wb-node-box,
+.wb-node.is-status-stop > .wb-node-rect,
+.wb-node.is-status-stop > .wb-node-box,
+.wb-node[data-status="blocked"] > .wb-node-rect,
+.wb-node[data-status="stop"] > .wb-node-rect,
+.wb-diagram-node.is-status-blocked > .wb-node-rect,
+.wb-diagram-node.is-status-stop > .wb-node-rect,
+.wb-diagram-node.wb-status-stop > .wb-node-rect,
+.wb-diagram-node[data-status="blocked"] > .wb-node-rect,
+.wb-diagram-node[data-status="stop"] > .wb-node-rect {
   stroke: var(--wb-stop);
-  stroke-width: 1.75;
+  stroke-width: 1.75px;
+  stroke-dasharray: none;
+  filter: var(--wb-svg-shadow-focus);
 }
 
-.wb-node-rect.wb-status-neutral,
-.wb-diagram-node.wb-status-neutral > .wb-node-rect {
-  stroke: var(--wb-neutral);
-  stroke-width: 1.35;
-  stroke-dasharray: 4 3;
-}
-
-/* Subtle Breathing Pulse Dot ONLY on Active (in-progress / open) Figure Nodes */
+/* Subtle Breathing Pulse Dot ONLY on Active / Blocked Figure Nodes (Pure Ink --wb-wait for Active!) */
 .wb-live-pulse-dot {
   stroke: none;
   pointer-events: none;
+  fill: var(--wb-wait);
 }
 
 .wb-live-pulse-dot.wb-status-wait,
-.wb-diagram-node.wb-status-wait .wb-live-pulse-dot {
+.wb-live-pulse-dot.is-status-active,
+.wb-diagram-node.wb-status-wait .wb-live-pulse-dot,
+.wb-diagram-node.is-status-active .wb-live-pulse-dot,
+.wb-diagram-node.is-status-wait .wb-live-pulse-dot {
   fill: var(--wb-wait);
 }
 
 .wb-live-pulse-dot.wb-status-stop,
-.wb-diagram-node.wb-status-stop .wb-live-pulse-dot {
+.wb-live-pulse-dot.is-status-blocked,
+.wb-diagram-node.wb-status-stop .wb-live-pulse-dot,
+.wb-diagram-node.is-status-blocked .wb-live-pulse-dot {
   fill: var(--wb-stop);
 }
 
 .wb-live-pulse-ring {
   fill: none;
+  stroke: var(--wb-wait);
   stroke-width: 1.25;
   transform-box: fill-box;
   transform-origin: center;
@@ -4337,20 +4584,45 @@ path.wb-el-x {
 }
 
 .wb-live-pulse-ring.wb-status-wait,
-.wb-diagram-node.wb-status-wait .wb-live-pulse-ring {
+.wb-live-pulse-ring.is-status-active,
+.wb-diagram-node.wb-status-wait .wb-live-pulse-ring,
+.wb-diagram-node.is-status-active .wb-live-pulse-ring,
+.wb-diagram-node.is-status-wait .wb-live-pulse-ring {
   stroke: var(--wb-wait);
 }
 
 .wb-live-pulse-ring.wb-status-stop,
-.wb-diagram-node.wb-status-stop .wb-live-pulse-ring {
+.wb-live-pulse-ring.is-status-blocked,
+.wb-diagram-node.wb-status-stop .wb-live-pulse-ring,
+.wb-diagram-node.is-status-blocked .wb-live-pulse-ring {
   stroke: var(--wb-stop);
 }
 
 /* Smooth Hover Elevation & Monochrome Ink Selection on SVG Nodes (Zero Blue) */
-.wb-diagram-node:hover > .wb-node-rect,
-.wb-diagram-node.is-hover-source > .wb-node-rect,
-.wb-diagram-node:focus-visible > .wb-node-rect {
+.wb-diagram-node:not(.is-status-queued):not(.is-status-not-run):not(.is-status-planned):not([data-status="queued"]):not([data-status="not-run"]):not([data-status="planned"]):hover > .wb-node-rect,
+.wb-diagram-node:not(.is-status-queued):not(.is-status-not-run):not(.is-status-planned):not([data-status="queued"]):not([data-status="not-run"]):not([data-status="planned"]).is-hover-source > .wb-node-rect,
+.wb-diagram-node:not(.is-status-queued):not(.is-status-not-run):not(.is-status-planned):not([data-status="queued"]):not([data-status="not-run"]):not([data-status="planned"]):focus-visible > .wb-node-rect {
   stroke-width: 2;
+  filter: var(--wb-svg-shadow-focus);
+}
+
+/* Preserve flat dashed hairline when hovering recessed queued / not-run / planned nodes */
+.wb-node.is-status-queued:hover > .wb-node-rect,
+.wb-node.is-status-queued:hover > .wb-node-box,
+.wb-node.is-status-not-run:hover > .wb-node-rect,
+.wb-node.is-status-not-run:hover > .wb-node-box,
+.wb-node.is-status-planned:hover > .wb-node-rect,
+.wb-node.is-status-planned:hover > .wb-node-box,
+.wb-diagram-node.is-status-queued:hover > .wb-node-rect,
+.wb-diagram-node.is-status-not-run:hover > .wb-node-rect,
+.wb-diagram-node.is-status-planned:hover > .wb-node-rect,
+.wb-diagram-node[data-status="queued"]:hover > .wb-node-rect,
+.wb-diagram-node[data-status="not-run"]:hover > .wb-node-rect,
+.wb-diagram-node[data-status="planned"]:hover > .wb-node-rect {
+  stroke: var(--wb-eg-3);
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+  filter: none;
 }
 
 .wb-diagram-node.wb-selected .wb-node-rect,
@@ -4361,6 +4633,7 @@ path.wb-el-x {
   stroke: var(--wb-ink);
   stroke-width: 2.2;
   fill: var(--wb-hl);
+  filter: var(--wb-svg-shadow-focus);
 }
 
 .wb-node-label {
@@ -5155,6 +5428,11 @@ tr.wb-ontology-row {
   word-break: break-word;
 }
 
+.wb-inspector-source .wb-inline-code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .wb-inspector-quote {
   margin: 0;
   padding: 8px 12px;
@@ -5388,7 +5666,7 @@ tr.wb-ontology-row {
 .wb-metric-pill.wb-status-neutral,
 .wb-tradeoff-heading.wb-status-neutral {
   background: var(--wb-paper);
-  border: 1px dashed var(--wb-neutral);
+  border: 1px solid var(--wb-rule);
   color: var(--wb-neutral-text);
 }
 
@@ -6650,7 +6928,7 @@ tr.wb-ontology-row {
   margin-top: 2px;
 }
 
-/* ---- 12d. Workbench v3 Discussion & Design <-> Discussion Cross-Link Components ---- */
+/* ---- 12d. Discussion & Design <-> Discussion Cross-Link Components ---- */
 
 /* Outcome / Question Banner (Clean Full-Perimeter 1.5px Stroke — Zero Left Bars) */
 .wb-decision-outcome-banner {
@@ -7168,6 +7446,446 @@ table.wb-decision-criteria-table {
   color: var(--wb-mid);
 }
 
+/* ---- 12f. Request 6 (Workbench v5): Runtime Icons, Task Row Opacity & Codebase Structure ---- */
+
+/* Official Agent Runtime Icons (.wb-runtime-ico) */
+.wb-runtime-ico {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  vertical-align: -2px;
+  color: var(--wb-ink);
+}
+
+.wb-runtime-ico-sm {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  vertical-align: -1.5px;
+}
+
+.wb-runtime-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wb-agent-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+td > .wb-runtime-ico,
+td > .wb-runtime-icon,
+.wb-matrix-row td .wb-runtime-ico,
+.wb-matrix-row td .wb-runtime-icon,
+.wb-ledger-cell .wb-runtime-ico,
+.wb-ledger-cell .wb-runtime-icon,
+.wb-agent-meta .wb-runtime-ico {
+  margin-right: 6px;
+}
+
+.wb-provenance .wb-runtime-ico,
+.wb-runtime-badge .wb-runtime-ico,
+.wb-agent-cell .wb-runtime-ico,
+.wb-agent-cell .wb-runtime-icon,
+.wb-verdict-title-wrap .wb-runtime-ico {
+  margin-right: 0;
+}
+
+/* Plan Task Table Row 4-State Opacity Hierarchy (mirrors Plan DAG states) */
+tr[data-task-status="done"] {
+  opacity: 0.82;
+  transition: opacity var(--wb-dur-fast) var(--wb-ease-out), background-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+tr[data-task-status="done"]:hover,
+tr[data-task-status="done"].is-selected,
+tr[data-task-status="done"].wb-selected {
+  opacity: 1;
+}
+
+tr[data-task-status="queued"],
+tr[data-task-status="planned"],
+tr[data-task-status="not-run"] {
+  opacity: 0.62;
+  transition: opacity var(--wb-dur-fast) var(--wb-ease-out), background-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+tr[data-task-status="queued"]:hover,
+tr[data-task-status="queued"].is-selected,
+tr[data-task-status="queued"].wb-selected,
+tr[data-task-status="planned"]:hover,
+tr[data-task-status="planned"].is-selected,
+tr[data-task-status="planned"].wb-selected,
+tr[data-task-status="not-run"]:hover,
+tr[data-task-status="not-run"].is-selected,
+tr[data-task-status="not-run"].wb-selected {
+  opacity: 0.95;
+}
+
+tr[data-task-status="active"],
+tr[data-task-status="in-progress"] {
+  opacity: 1;
+}
+
+tr[data-task-status="active"] .wb-matrix-title,
+tr[data-task-status="in-progress"] .wb-matrix-title,
+tr[data-task-status="active"] td:first-child,
+tr[data-task-status="in-progress"] td:first-child {
+  font-weight: 650;
+  color: var(--wb-ink);
+}
+
+tr[data-task-status="blocked"] {
+  opacity: 1;
+}
+
+/* Codebase Structure Sheet View (.wb-codebase — sharp 2px cards, subtle shadows, pure B/W/G) */
+.wb-codebase {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.wb-cb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--wb-border);
+  border-radius: 2px;
+  background: var(--wb-band);
+}
+
+.wb-cb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.wb-cb-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border: 1px solid var(--wb-border);
+  border-radius: 2px;
+  background: var(--wb-paper);
+  color: var(--wb-ink-secondary);
+  font-family: var(--wb-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-ligatures: none;
+  cursor: pointer;
+  transition:
+    background-color var(--wb-dur-fast) var(--wb-ease-out),
+    border-color var(--wb-dur-fast) var(--wb-ease-out),
+    color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-cb-filter-btn:hover {
+  border-color: var(--wb-ink);
+  background: var(--wb-hl);
+  color: var(--wb-ink);
+}
+
+.wb-cb-filter-btn.is-active,
+.wb-cb-filter-btn[aria-pressed="true"] {
+  background: var(--wb-ink);
+  border-color: var(--wb-ink);
+  color: var(--wb-paper);
+  font-weight: 600;
+}
+
+.wb-cb-filter-btn:focus-visible {
+  outline: 2px solid var(--wb-ink);
+  outline-offset: 2px;
+}
+
+.wb-cb-search {
+  flex: 0 1 240px;
+  min-width: 160px;
+  min-height: 28px;
+  padding: 2px 9px;
+  border: 1px solid var(--wb-border);
+  border-radius: 2px;
+  background: var(--wb-paper);
+  color: var(--wb-ink);
+  font-family: var(--wb-font-mono);
+  font-size: 12px;
+  font-variant-ligatures: none;
+}
+
+.wb-cb-search:focus {
+  outline: 2px solid var(--wb-ink);
+  outline-offset: -1px;
+  border-color: var(--wb-ink);
+}
+
+.wb-cb-dep-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--wb-border);
+  border-radius: 2px;
+  background: var(--wb-el-1);
+  font-family: var(--wb-font-mono);
+  font-size: 11.5px;
+  color: var(--wb-ink-secondary);
+  font-variant-ligatures: none;
+}
+
+.wb-cb-dep-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.wb-cb-dep-arrow {
+  color: var(--wb-mid);
+  user-select: none;
+}
+
+.wb-cb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+html[data-inspector-open="true"] .wb-cb-grid,
+html[data-feedback-open="true"] .wb-cb-grid {
+  grid-template-columns: 1fr;
+}
+
+.wb-cb-module {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--wb-el-2);
+  border: 1px solid var(--wb-border);
+  border-radius: 2px;
+  box-shadow: var(--wb-shadow-sm);
+  min-width: 0;
+}
+
+.wb-cb-module-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--wb-border-subtle);
+}
+
+.wb-cb-module-path {
+  font-family: var(--wb-font-mono);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--wb-ink);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+
+.wb-cb-module-deps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wb-font-mono);
+  font-size: 11px;
+  color: var(--wb-mid);
+  font-variant-ligatures: none;
+}
+
+.wb-cb-symbols {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wb-cb-symbol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--wb-el-4);
+  border: 1px solid var(--wb-eg-3);
+  border-radius: 2px;
+  box-shadow: var(--wb-shadow-sm);
+  min-width: 0;
+  transition:
+    border-color var(--wb-dur-fast) var(--wb-ease-out),
+    box-shadow var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-cb-symbol:hover {
+  border-color: var(--wb-ink);
+}
+
+.wb-cb-symbol.is-selected,
+.wb-cb-symbol.wb-selected {
+  border-color: var(--wb-ink);
+  box-shadow: 0 0 0 1px var(--wb-ink), var(--wb-shadow-sm);
+}
+
+.wb-cb-symbol-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.wb-cb-symbol-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.wb-cb-symbol-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--wb-ink-secondary);
+}
+
+.wb-cb-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border: 1px solid var(--wb-border);
+  border-radius: 2px;
+  background: var(--wb-band);
+  color: var(--wb-mid);
+  font-family: var(--wb-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  font-variant-ligatures: none;
+  flex: none;
+}
+
+.wb-cb-extends {
+  font-family: var(--wb-font-mono);
+  font-size: 11px;
+  color: var(--wb-mid);
+  font-variant-ligatures: none;
+}
+
+.wb-cb-methods {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--wb-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.wb-cb-method {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "vis name anchor"
+    ". sig sig";
+  align-items: baseline;
+  column-gap: 6px;
+  row-gap: 2px;
+  width: 100%;
+  padding: 4px 6px;
+  margin-inline: -6px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--wb-ink);
+  font-family: var(--wb-font-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-variant-ligatures: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-cb-method:hover {
+  background: var(--wb-hl);
+}
+
+.wb-cb-method:focus-visible {
+  outline: 2px solid var(--wb-ink);
+  outline-offset: 1px;
+}
+
+.wb-cb-method-vis {
+  grid-area: vis;
+  color: var(--wb-mid);
+  font-weight: 700;
+}
+
+.wb-cb-method-name {
+  grid-area: name;
+  font-weight: 650;
+  color: var(--wb-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-cb-method-sig {
+  grid-area: sig;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wb-mid);
+  font-size: 11px;
+  line-height: 1.42;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+.wb-cb-method-params {
+  color: var(--wb-mid);
+  font-weight: 400;
+}
+
+.wb-cb-method-anchor {
+  grid-area: anchor;
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 10.5px;
+  color: var(--wb-ink-faint);
+  white-space: nowrap;
+}
+
+.wb-cb-method:hover .wb-cb-method-anchor {
+  color: var(--wb-ink);
+}
+
 /* ---- 13. Keyframes & Reduced Motion Degradation ---- */
 @keyframes wb-flow {
   from {
@@ -7184,6 +7902,15 @@ table.wb-decision-criteria-table {
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wb-wire-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.68;
   }
 }
 
@@ -7244,7 +7971,9 @@ table.wb-decision-criteria-table {
   .wb-edge-path,
   .wb-edge-path.is-energized,
   .wb-edge-path.is-hover-connected,
-  .wb-edge-path.is-live-flow {
+  .wb-edge-path.is-live-flow,
+  .wb-diagram-edge.is-active,
+  .wb-diagram-edge.is-active .wb-edge-path {
     animation: none !important;
     transition: none !important;
   }

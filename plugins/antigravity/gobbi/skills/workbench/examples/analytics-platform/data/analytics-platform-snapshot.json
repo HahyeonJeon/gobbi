@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "4.0.0",
+  "schemaVersion": "5.0.0",
   "sessionId": "2026-12-03-analytics-platform-01",
-  "topicId": "topic-analytics-platform-v4",
+  "topicId": "topic-analytics-platform-v5",
   "projectTitle": "Analytics Platform",
   "activeRev": "r2",
   "revisions": [
@@ -126,7 +126,7 @@
                         "pageCode": "D1",
                         "title": "Data Platform",
                         "readiness": "draft",
-                        "summary": "11-service lakehouse architecture and component register.",
+                        "summary": "11-service lakehouse architecture, component register, and codebase structure.",
                         "sections": [
                           {
                             "sheetNo": "S1",
@@ -151,6 +151,12 @@
                             "title": "Components",
                             "sectionId": "platform-components",
                             "targetId": "comp-cli"
+                          },
+                          {
+                            "sheetNo": "S3",
+                            "title": "Codebase structure",
+                            "sectionId": "platform-codebase",
+                            "targetId": "cb-root"
                           }
                         ]
                       },
@@ -378,65 +384,65 @@
               "diagram": {
                 "id": "fig-platform-arch",
                 "title": "Containerized Lakehouse & UI Topology",
-                "width": 1200,
-                "height": 700,
+                "width": 1360,
+                "height": 840,
                 "targetId": "fig-platform-arch",
                 "containers": [
                   {
                     "id": "c-sched",
                     "label": "SCHEDULING",
-                    "x": 18,
-                    "y": 18,
-                    "w": 248,
-                    "h": 408,
+                    "x": 20,
+                    "y": 20,
+                    "w": 260,
+                    "h": 480,
                     "level": 1,
                     "badge": "Control Plane"
                   },
                   {
                     "id": "c-host",
                     "label": "CONTAINER RUNTIME",
-                    "x": 18,
-                    "y": 446,
-                    "w": 236,
-                    "h": 234,
+                    "x": 20,
+                    "y": 536,
+                    "w": 260,
+                    "h": 284,
                     "level": 1,
                     "badge": "Docker"
                   },
                   {
                     "id": "c-compose",
                     "label": "ANALYTICS LAKEHOUSE STACK (analytics-net)",
-                    "x": 298,
-                    "y": 18,
-                    "w": 884,
-                    "h": 662,
+                    "x": 368,
+                    "y": 20,
+                    "w": 972,
+                    "h": 800,
                     "level": 1,
                     "badge": "Compose"
                   },
                   {
                     "id": "c-engines",
                     "label": "ENGINES & TRANSPORT",
-                    "x": 318,
-                    "y": 54,
-                    "w": 506,
-                    "h": 372,
+                    "x": 392,
+                    "y": 64,
+                    "w": 564,
+                    "h": 416,
                     "level": 2
                   },
                   {
                     "id": "c-catalog",
                     "label": "CATALOG & TABLE FORMAT",
-                    "x": 844,
-                    "y": 54,
-                    "w": 318,
-                    "h": 372,
+                    "x": 1036,
+                    "y": 64,
+                    "w": 280,
+                    "h": 416,
                     "level": 2
                   },
                   {
                     "id": "c-storage",
                     "label": "STORAGE & LAKEHOUSE ZONES",
-                    "x": 318,
-                    "y": 446,
-                    "w": 844,
-                    "h": 214,
+                    "x": 392,
+                    "y": 560,
+                    "w": 924,
+                    "h": 236,
                     "level": 2
                   }
                 ],
@@ -447,8 +453,8 @@
                     "sublabel": "DAG scheduler & sensors",
                     "brandIcon": "airflow",
                     "stepBalloon": 1,
-                    "x": 36,
-                    "y": 58,
+                    "x": 44,
+                    "y": 76,
                     "w": 212,
                     "h": 84,
                     "level": 3,
@@ -460,8 +466,8 @@
                     "sublabel": "Python 3.12 · analytics-core",
                     "brandIcon": "python",
                     "stepBalloon": 2,
-                    "x": 36,
-                    "y": 178,
+                    "x": 44,
+                    "y": 222,
                     "w": 212,
                     "h": 84,
                     "level": 3,
@@ -472,8 +478,8 @@
                     "label": "analytics-web / UI Kit",
                     "sublabel": "TypeScript UI engine",
                     "brandIcon": "typescript",
-                    "x": 36,
-                    "y": 298,
+                    "x": 44,
+                    "y": 368,
                     "w": 212,
                     "h": 84,
                     "level": 3,
@@ -484,10 +490,10 @@
                     "label": "Docker Compose",
                     "sublabel": "analytics-net bridge stack",
                     "brandIcon": "docker",
-                    "x": 36,
-                    "y": 484,
-                    "w": 200,
-                    "h": 80,
+                    "x": 44,
+                    "y": 600,
+                    "w": 212,
+                    "h": 84,
                     "level": 3,
                     "targetId": "comp-docker"
                   },
@@ -495,10 +501,10 @@
                     "id": "n-host-vol",
                     "label": "Host Directories",
                     "sublabel": "./data · ./dags · ./conf",
-                    "x": 36,
-                    "y": 592,
-                    "w": 200,
-                    "h": 72,
+                    "x": 44,
+                    "y": 732,
+                    "w": 212,
+                    "h": 70,
                     "level": 3,
                     "targetId": "comp-host"
                   },
@@ -508,9 +514,9 @@
                     "sublabel": "Bronze → Silver ETL",
                     "brandIcon": "spark",
                     "stepBalloon": 3,
-                    "x": 346,
-                    "y": 96,
-                    "w": 210,
+                    "x": 414,
+                    "y": 108,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-spark"
@@ -520,9 +526,9 @@
                     "label": "Apache Arrow",
                     "sublabel": "Zero-copy columnar IPC",
                     "brandIcon": "arrow",
-                    "x": 598,
-                    "y": 96,
-                    "w": 208,
+                    "x": 736,
+                    "y": 108,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-arrow"
@@ -533,9 +539,9 @@
                     "sublabel": "Federated SQL engine",
                     "brandIcon": "trino",
                     "stepBalloon": 6,
-                    "x": 346,
-                    "y": 284,
-                    "w": 210,
+                    "x": 414,
+                    "y": 368,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-trino"
@@ -545,9 +551,9 @@
                     "label": "Quality Gate Runner",
                     "sublabel": "Counts & schema checks",
                     "stepBalloon": 5,
-                    "x": 598,
-                    "y": 284,
-                    "w": 208,
+                    "x": 736,
+                    "y": 368,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-qgate"
@@ -565,10 +571,10 @@
                         "severity": "blocker"
                       }
                     ],
-                    "x": 864,
-                    "y": 116,
-                    "w": 278,
-                    "h": 74,
+                    "x": 1058,
+                    "y": 108,
+                    "w": 236,
+                    "h": 82,
                     "level": 4,
                     "targetId": "comp-polaris"
                   },
@@ -584,10 +590,10 @@
                         "severity": "blocker"
                       }
                     ],
-                    "x": 864,
-                    "y": 208,
-                    "w": 278,
-                    "h": 74,
+                    "x": 1058,
+                    "y": 238,
+                    "w": 236,
+                    "h": 82,
                     "level": 4,
                     "targetId": "comp-iceberg"
                   },
@@ -596,10 +602,10 @@
                     "label": "PostgreSQL 16",
                     "sublabel": "Catalog & audit state",
                     "brandIcon": "postgresql",
-                    "x": 864,
-                    "y": 300,
-                    "w": 278,
-                    "h": 70,
+                    "x": 1058,
+                    "y": 368,
+                    "w": 236,
+                    "h": 82,
                     "level": 3,
                     "targetId": "comp-postgres"
                   },
@@ -608,10 +614,10 @@
                     "label": "MinIO Object Store",
                     "sublabel": "s3://analytics-lakehouse",
                     "brandIcon": "minio",
-                    "x": 348,
-                    "y": 484,
-                    "w": 220,
-                    "h": 80,
+                    "x": 414,
+                    "y": 600,
+                    "w": 210,
+                    "h": 84,
                     "level": 3,
                     "targetId": "comp-minio"
                   },
@@ -619,10 +625,10 @@
                     "id": "n-bronze",
                     "label": "Bronze Zone",
                     "sublabel": "order_archive · live_stream",
-                    "x": 622,
-                    "y": 484,
-                    "w": 230,
-                    "h": 80,
+                    "x": 724,
+                    "y": 600,
+                    "w": 224,
+                    "h": 84,
                     "level": 3,
                     "targetId": "comp-bronze"
                   },
@@ -630,10 +636,10 @@
                     "id": "n-silver",
                     "label": "Silver Zone",
                     "sublabel": "silver.order_events",
-                    "x": 918,
-                    "y": 484,
-                    "w": 224,
-                    "h": 80,
+                    "x": 1066,
+                    "y": 600,
+                    "w": 220,
+                    "h": 84,
                     "level": 4,
                     "targetId": "comp-silver"
                   }
@@ -655,7 +661,17 @@
                     "fromSide": "right",
                     "toSide": "left",
                     "label": "extract",
-                    "strokeClass": "wb-edge-cmd"
+                    "strokeClass": "wb-edge-cmd",
+                    "waypoints": [
+                      {
+                        "x": 324,
+                        "y": 264
+                      },
+                      {
+                        "x": 324,
+                        "y": 150
+                      }
+                    ]
                   },
                   {
                     "id": "pe-3",
@@ -681,7 +697,25 @@
                     "fromSide": "bottom",
                     "toSide": "top",
                     "label": "ingest Parquet",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 514,
+                        "y": 264
+                      },
+                      {
+                        "x": 675,
+                        "y": 264
+                      },
+                      {
+                        "x": 675,
+                        "y": 538
+                      },
+                      {
+                        "x": 519,
+                        "y": 538
+                      }
+                    ]
                   },
                   {
                     "id": "pe-6",
@@ -709,7 +743,16 @@
                     "toSide": "left",
                     "label": "commit",
                     "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "waypoints": [
+                      {
+                        "x": 996,
+                        "y": 410
+                      },
+                      {
+                        "x": 996,
+                        "y": 149
+                      }
+                    ]
                   },
                   {
                     "id": "pe-9",
@@ -717,8 +760,7 @@
                     "to": "n-iceberg",
                     "fromSide": "bottom",
                     "toSide": "top",
-                    "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "strokeClass": "wb-edge-meta"
                   },
                   {
                     "id": "pe-10",
@@ -726,8 +768,7 @@
                     "to": "n-postgres",
                     "fromSide": "bottom",
                     "toSide": "top",
-                    "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "strokeClass": "wb-edge-meta"
                   },
                   {
                     "id": "pe-11",
@@ -736,7 +777,17 @@
                     "fromSide": "top",
                     "toSide": "bottom",
                     "label": "Iceberg scan",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 1176,
+                        "y": 508
+                      },
+                      {
+                        "x": 514,
+                        "y": 508
+                      }
+                    ]
                   },
                   {
                     "id": "pe-12",
@@ -763,8 +814,7 @@
                     "fromSide": "right",
                     "toSide": "left",
                     "label": "compose net",
-                    "strokeClass": "wb-edge-bound",
-                    "dashed": true
+                    "strokeClass": "wb-edge-bound"
                   }
                 ],
                 "steps": [
@@ -992,6 +1042,284 @@
                   }
                 ]
               }
+            },
+            {
+              "id": "platform-codebase",
+              "kind": "codebase-structure",
+              "sheetNo": "S3",
+              "title": "Codebase structure",
+              "caption": "Public module boundaries, classes/interfaces, and typed method contracts across core packages.",
+              "targetId": "cb-root",
+              "codebaseStructure": {
+                "id": "analytics-codebase-map",
+                "title": "Analytics Platform Module & Public API Map",
+                "summary": "4 modules · 6 public classes & interfaces · 18 typed public methods",
+                "targetId": "cb-root",
+                "modules": [
+                  {
+                    "id": "mod-core-ipc",
+                    "name": "analytics_core.ipc",
+                    "path": "packages/analytics-core/src/analytics_core/ipc/",
+                    "layer": "Core Transport",
+                    "brandIcon": "arrow",
+                    "summary": "Zero-copy Apache Arrow IPC encoding and schema contract enforcement.",
+                    "dependsOn": [],
+                    "targetId": "cb-mod-core-ipc",
+                    "symbols": [
+                      {
+                        "id": "sym-arrow-encoder",
+                        "name": "ArrowBatchEncoder",
+                        "kind": "class",
+                        "summary": "Encodes and validates row batches into strict Arrow IPC stream frames.",
+                        "anchor": "encoder.py:24",
+                        "targetId": "cb-sym-arrow-encoder",
+                        "methods": [
+                          {
+                            "name": "encode_batch",
+                            "signature": "(rows, schema) -> RecordBatch",
+                            "visibility": "public",
+                            "summary": "Serializes typed event mappings into an immutable Arrow RecordBatch.",
+                            "anchor": "encoder.py:42",
+                            "targetId": "cb-m-encode-batch"
+                          },
+                          {
+                            "name": "validate_schema",
+                            "signature": "(batch, expected) -> SchemaReport",
+                            "visibility": "public",
+                            "summary": "Checks column nullability, field order, and timestamp timezone invariants.",
+                            "anchor": "encoder.py:78",
+                            "targetId": "cb-m-validate-schema"
+                          },
+                          {
+                            "name": "write_ipc_stream",
+                            "signature": "(batches, sink) -> int",
+                            "visibility": "public",
+                            "summary": "Writes zero-copy Arrow IPC frames to sink and returns total row count.",
+                            "anchor": "encoder.py:114",
+                            "targetId": "cb-m-write-ipc-stream"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "mod-platform-catalog",
+                    "name": "analytics_platform.catalog",
+                    "path": "packages/analytics-platform/src/analytics_platform/catalog/",
+                    "layer": "Catalog & Table Format",
+                    "brandIcon": "polaris",
+                    "summary": "Polaris REST OAuth2 client and atomic Iceberg v2 snapshot/manifest coordination.",
+                    "dependsOn": [
+                      "mod-core-ipc"
+                    ],
+                    "targetId": "cb-mod-catalog",
+                    "symbols": [
+                      {
+                        "id": "sym-polaris-client",
+                        "name": "PolarisCatalogClient",
+                        "kind": "class",
+                        "implements": [
+                          "CatalogClientProtocol"
+                        ],
+                        "summary": "Authenticates via OAuth2 and vends short-lived MinIO S3 credentials per table.",
+                        "anchor": "polaris_auth.py:38",
+                        "targetId": "cb-sym-polaris-client",
+                        "methods": [
+                          {
+                            "name": "refresh_oauth_token",
+                            "signature": "(skew_margin_s=60) -> AccessToken",
+                            "visibility": "public",
+                            "summary": "Refreshes Polaris OAuth2 bearer token under single-flight lock (tracks blocker R1).",
+                            "anchor": "polaris_auth.py:142",
+                            "targetId": "cb-m-refresh-oauth"
+                          },
+                          {
+                            "name": "vend_s3_credentials",
+                            "signature": "(ns, table) -> ScopedS3Creds",
+                            "visibility": "public",
+                            "summary": "Requests table-scoped temporary S3 credentials for Spark and Trino workers.",
+                            "anchor": "polaris_auth.py:176",
+                            "targetId": "cb-m-vend-s3"
+                          },
+                          {
+                            "name": "load_table_metadata",
+                            "signature": "(table_id) -> TableMetadata",
+                            "visibility": "public",
+                            "summary": "Fetches current Iceberg v2 manifest pointer and schema version from Polaris REST.",
+                            "anchor": "polaris_auth.py:210",
+                            "targetId": "cb-m-load-meta"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "sym-iceberg-manager",
+                        "name": "IcebergSnapshotManager",
+                        "kind": "class",
+                        "summary": "Commits atomic Bronze/Silver snapshots and manages manifest compaction leases.",
+                        "anchor": "compaction.py:44",
+                        "targetId": "cb-sym-iceberg-manager",
+                        "methods": [
+                          {
+                            "name": "commit_snapshot",
+                            "signature": "(table_id, files) -> SnapshotId",
+                            "visibility": "public",
+                            "summary": "Appends immutable Parquet files atomically with optimistic snapshot concurrency.",
+                            "anchor": "compaction.py:98",
+                            "targetId": "cb-m-commit-snap"
+                          },
+                          {
+                            "name": "compact_manifests",
+                            "signature": "(table_id, ttl_s=30) -> Receipt",
+                            "visibility": "public",
+                            "summary": "Rewrites small Iceberg manifests with table-level lease retry (tracks blocker R2).",
+                            "anchor": "compaction.py:218",
+                            "targetId": "cb-m-compact-manifests"
+                          },
+                          {
+                            "name": "expire_snapshots",
+                            "signature": "(table_id, older_than) -> int",
+                            "visibility": "public",
+                            "summary": "Prunes expired snapshots while honoring protected audit tags.",
+                            "anchor": "compaction.py:264",
+                            "targetId": "cb-m-expire-snaps"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "mod-eventsync",
+                    "name": "analytics_platform.domains.event_sync",
+                    "path": "packages/analytics-platform/src/analytics_platform/domains/event_sync/",
+                    "layer": "Domain Reconciliation",
+                    "brandIcon": "python",
+                    "summary": "Deterministic window-recount reconciliation engine and recount_exhausted audit writer.",
+                    "dependsOn": [
+                      "mod-core-ipc",
+                      "mod-platform-catalog"
+                    ],
+                    "targetId": "cb-mod-eventsync",
+                    "symbols": [
+                      {
+                        "id": "sym-window-reconciler",
+                        "name": "WindowReconciler",
+                        "kind": "class",
+                        "summary": "Compares upstream manifest counts against Bronze rows and executes one bounded re-read.",
+                        "anchor": "recount.py:68",
+                        "targetId": "cb-sym-window-reconciler",
+                        "methods": [
+                          {
+                            "name": "run",
+                            "signature": "(unit, reread=None) -> Outcome",
+                            "visibility": "public",
+                            "summary": "Promotes matching units to Silver or routes second mismatch to 4b due hold.",
+                            "anchor": "recount.py:102",
+                            "targetId": "cb-m-reconciler-run"
+                          },
+                          {
+                            "name": "compare_counts",
+                            "signature": "(expected, landed) -> CountDelta",
+                            "visibility": "public",
+                            "summary": "Computes exact row drift and triggers bounded scoped re-read when non-zero.",
+                            "anchor": "recount.py:124",
+                            "targetId": "cb-m-compare-counts"
+                          },
+                          {
+                            "name": "hold_unit_as_due",
+                            "signature": "(unit, delta) -> Outcome",
+                            "visibility": "public",
+                            "summary": "Halts cursor advancement and schedules jittered retry without silent data drop.",
+                            "anchor": "recount.py:136",
+                            "targetId": "cb-m-hold-due"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "sym-audit-writer",
+                        "name": "RecountAuditWriter",
+                        "kind": "interface",
+                        "summary": "Append-only persistence contract recording recount_exhausted events into bronze.recount_audit.",
+                        "anchor": "audit.py:26",
+                        "targetId": "cb-sym-audit-writer",
+                        "methods": [
+                          {
+                            "name": "append_exhausted",
+                            "signature": "(win_id, exp, landed) -> Record",
+                            "visibility": "public",
+                            "summary": "Writes immutable recount_exhausted event after the second consecutive mismatch.",
+                            "anchor": "audit.py:52",
+                            "targetId": "cb-m-append-exhausted"
+                          },
+                          {
+                            "name": "latest",
+                            "signature": "(window_id) -> AuditRecord | None",
+                            "visibility": "public",
+                            "summary": "Returns most recent recount audit entry for unit verification assertions.",
+                            "anchor": "audit.py:74",
+                            "targetId": "cb-m-audit-latest"
+                          },
+                          {
+                            "name": "list_due_windows",
+                            "signature": "(feed, limit=100) -> list[str]",
+                            "visibility": "public",
+                            "summary": "Lists window IDs held in due state awaiting retry pickup.",
+                            "anchor": "audit.py:92",
+                            "targetId": "cb-m-list-due"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "mod-ui-components",
+                    "name": "analytics_ui.components",
+                    "path": "packages/analytics-ui/src/components/",
+                    "layer": "Presentation Toolkit",
+                    "brandIcon": "typescript",
+                    "summary": "Domain-agnostic TypeScript UI primitives rendering SurfaceCard and sync specimens.",
+                    "dependsOn": [
+                      "mod-eventsync"
+                    ],
+                    "targetId": "cb-mod-ui",
+                    "symbols": [
+                      {
+                        "id": "sym-surface-card",
+                        "name": "SurfaceCard",
+                        "kind": "interface",
+                        "summary": "Neutral drafting card specification with radius, elevation ladder, and 0.14 dark rim.",
+                        "anchor": "SurfaceCard.tsx:42",
+                        "targetId": "cb-sym-surface-card",
+                        "methods": [
+                          {
+                            "name": "renderSyncSurface",
+                            "signature": "(spec: SurfaceSpec): HTMLElement",
+                            "visibility": "public",
+                            "summary": "Renders a token-synced architectural SurfaceCard bound to live geometry controls.",
+                            "anchor": "SurfaceCard.tsx:54",
+                            "targetId": "cb-m-render-surface"
+                          },
+                          {
+                            "name": "resolveElevationTokens",
+                            "signature": "(mode, theme): SurfaceTokens",
+                            "visibility": "public",
+                            "summary": "Maps elevation step to pure neutral light (#eb..#ff) or dark (#16..#3a) tokens.",
+                            "anchor": "SurfaceCard.tsx:86",
+                            "targetId": "cb-m-resolve-tokens"
+                          },
+                          {
+                            "name": "measureContrastRatio",
+                            "signature": "(fg: string, bg: string): number",
+                            "visibility": "public",
+                            "summary": "Verifies WCAG contrast ratio (>= 10:1 target) across specimen grounds.",
+                            "anchor": "SurfaceCard.tsx:118",
+                            "targetId": "cb-m-measure-contrast"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           ]
         },
@@ -1029,17 +1357,17 @@
               "diagram": {
                 "id": "fig-event-sync-r1",
                 "title": "Scoped Recount Reconciliation Flow (window-recount)",
-                "width": 1100,
-                "height": 412,
+                "width": 1230,
+                "height": 540,
                 "targetId": "window-recount",
                 "containers": [
                   {
                     "id": "rc-bound",
                     "label": "EVENT SYNC RECONCILIATION BOUNDARY (ORDERS-2026-Q4)",
-                    "x": 14,
-                    "y": 14,
-                    "w": 1072,
-                    "h": 384,
+                    "x": 20,
+                    "y": 20,
+                    "w": 1190,
+                    "h": 500,
                     "level": 1,
                     "badge": "C2 open"
                   }
@@ -1051,10 +1379,10 @@
                     "sublabel": "orders-2026-q4 bronze",
                     "brandIcon": "airflow",
                     "stepBalloon": "1",
-                    "x": 28,
-                    "y": 146,
-                    "w": 208,
-                    "h": 80,
+                    "x": 44,
+                    "y": 234,
+                    "w": 196,
+                    "h": 84,
                     "level": 3,
                     "targetId": "sync-window-extract"
                   },
@@ -1064,10 +1392,10 @@
                     "sublabel": "source vs. landed rows",
                     "brandIcon": "python",
                     "stepBalloon": "2",
-                    "x": 286,
-                    "y": 146,
-                    "w": 208,
-                    "h": 80,
+                    "x": 332,
+                    "y": 234,
+                    "w": 196,
+                    "h": 84,
                     "level": 3,
                     "targetId": "sync-count-compare"
                   },
@@ -1077,10 +1405,10 @@
                     "sublabel": "window-recount · retry ×1",
                     "brandIcon": "spark",
                     "stepBalloon": "3",
-                    "x": 546,
-                    "y": 146,
-                    "w": 228,
-                    "h": 82,
+                    "x": 648,
+                    "y": 234,
+                    "w": 204,
+                    "h": 84,
                     "level": 4,
                     "issueChips": [
                       {
@@ -1097,10 +1425,10 @@
                     "sublabel": "silver.order_events",
                     "brandIcon": "iceberg",
                     "stepBalloon": "4a",
-                    "x": 844,
-                    "y": 48,
-                    "w": 224,
-                    "h": 80,
+                    "x": 982,
+                    "y": 94,
+                    "w": 204,
+                    "h": 84,
                     "level": 4,
                     "status": "ok",
                     "targetId": "sync-promote-silver"
@@ -1110,10 +1438,10 @@
                     "label": "4b. Unspecified Path",
                     "sublabel": "fb-recount-01 open",
                     "stepBalloon": "4b",
-                    "x": 844,
-                    "y": 218,
-                    "w": 224,
-                    "h": 82,
+                    "x": 982,
+                    "y": 234,
+                    "w": 204,
+                    "h": 84,
                     "level": 2,
                     "status": "stop",
                     "targetId": "gate-mismatch-policy"
@@ -1134,9 +1462,19 @@
                     "from": "t-compare",
                     "to": "t-silver",
                     "fromSide": "top",
-                    "toSide": "left",
+                    "toSide": "top",
                     "label": "exact match",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 430,
+                        "y": 66
+                      },
+                      {
+                        "x": 1084,
+                        "y": 66
+                      }
+                    ]
                   },
                   {
                     "id": "e-cmp-recount",
@@ -1154,7 +1492,13 @@
                     "fromSide": "top",
                     "toSide": "left",
                     "label": "re-read matches",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 750,
+                        "y": 136
+                      }
+                    ]
                   },
                   {
                     "id": "e-recount-gap",
@@ -1510,45 +1854,45 @@
                 "id": "fig-eventsync-scope",
                 "title": "Request Budgets & Dataset Scope (orders-2026-q4)",
                 "chartKind": "rate-scope",
-                "width": 1140,
-                "height": 336,
+                "width": 1240,
+                "height": 510,
                 "targetId": "sec-sync-scope",
                 "containers": [
                   {
                     "id": "sc-budget",
                     "label": "UPSTREAM BUDGETS",
-                    "x": 18,
-                    "y": 18,
-                    "w": 292,
-                    "h": 296,
+                    "x": 20,
+                    "y": 22,
+                    "w": 288,
+                    "h": 466,
                     "level": 1,
                     "badge": "24h window"
                   },
                   {
                     "id": "sc-runwide",
                     "label": "RUN-WIDE DATASETS",
-                    "x": 368,
-                    "y": 18,
-                    "w": 236,
-                    "h": 296,
+                    "x": 360,
+                    "y": 22,
+                    "w": 244,
+                    "h": 466,
                     "level": 2
                   },
                   {
                     "id": "sc-window",
                     "label": "PER-WINDOW DATASETS",
-                    "x": 626,
-                    "y": 18,
-                    "w": 244,
-                    "h": 296,
+                    "x": 656,
+                    "y": 22,
+                    "w": 256,
+                    "h": 466,
                     "level": 2
                   },
                   {
                     "id": "sc-audit",
                     "label": "AUDIT & CONTROL",
-                    "x": 892,
-                    "y": 18,
-                    "w": 230,
-                    "h": 296,
+                    "x": 988,
+                    "y": 22,
+                    "w": 232,
+                    "h": 466,
                     "level": 2
                   }
                 ],
@@ -1558,10 +1902,10 @@
                     "label": "API Requests / Day",
                     "sublabel": "Token bucket · 12 req/s cap",
                     "brandIcon": "python",
-                    "x": 36,
-                    "y": 64,
-                    "w": 256,
-                    "h": 92,
+                    "x": 38,
+                    "y": 112,
+                    "w": 252,
+                    "h": 96,
                     "level": 3,
                     "kind": "gauge",
                     "status": "ok",
@@ -1574,10 +1918,10 @@
                     "label": "Payload Ingress / Day",
                     "sublabel": "Gzipped JSON → Arrow IPC",
                     "brandIcon": "arrow",
-                    "x": 36,
-                    "y": 182,
-                    "w": 256,
-                    "h": 92,
+                    "x": 38,
+                    "y": 294,
+                    "w": 252,
+                    "h": 96,
                     "level": 3,
                     "kind": "gauge",
                     "status": "ok",
@@ -1590,8 +1934,8 @@
                     "label": "catalog_schedule",
                     "sublabel": "1×/day · partition calendar",
                     "brandIcon": "minio",
-                    "x": 386,
-                    "y": 66,
+                    "x": 382,
+                    "y": 118,
                     "w": 200,
                     "h": 84,
                     "level": 3,
@@ -1606,8 +1950,8 @@
                     "label": "merchant_accounts",
                     "sublabel": "1×/day · dimension table",
                     "brandIcon": "minio",
-                    "x": 386,
-                    "y": 184,
+                    "x": 382,
+                    "y": 300,
                     "w": 200,
                     "h": 84,
                     "level": 3,
@@ -1622,10 +1966,10 @@
                     "label": "bronze.order_archive",
                     "sublabel": "Immutable batch chunks",
                     "brandIcon": "iceberg",
-                    "x": 644,
-                    "y": 56,
+                    "x": 680,
+                    "y": 100,
                     "w": 208,
-                    "h": 72,
+                    "h": 78,
                     "level": 3,
                     "kind": "dataset",
                     "status": "ok",
@@ -1638,10 +1982,10 @@
                     "label": "bronze.live_stream",
                     "sublabel": "15m rolling window",
                     "brandIcon": "iceberg",
-                    "x": 644,
-                    "y": 140,
+                    "x": 680,
+                    "y": 216,
                     "w": 208,
-                    "h": 72,
+                    "h": 78,
                     "level": 3,
                     "kind": "dataset",
                     "status": "ok",
@@ -1654,10 +1998,10 @@
                     "label": "silver.order_events",
                     "sublabel": "Iceberg v2 partitioned",
                     "brandIcon": "iceberg",
-                    "x": 644,
-                    "y": 224,
+                    "x": 680,
+                    "y": 332,
                     "w": 208,
-                    "h": 72,
+                    "h": 78,
                     "level": 4,
                     "kind": "dataset",
                     "status": "ok",
@@ -1670,9 +2014,9 @@
                     "label": "recount_audit",
                     "sublabel": "pending C2 decision",
                     "brandIcon": "postgresql",
-                    "x": 910,
-                    "y": 134,
-                    "w": 194,
+                    "x": 1012,
+                    "y": 213,
+                    "w": 184,
                     "h": 84,
                     "level": 3,
                     "kind": "dataset",
@@ -1695,9 +2039,19 @@
                     "id": "sc-e2",
                     "from": "g-req",
                     "to": "ds-arch",
-                    "fromSide": "right",
-                    "toSide": "left",
-                    "strokeClass": "wb-edge-data"
+                    "fromSide": "top",
+                    "toSide": "top",
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 164,
+                        "y": 72
+                      },
+                      {
+                        "x": 784,
+                        "y": 72
+                      }
+                    ]
                   },
                   {
                     "id": "sc-e3",
@@ -1711,9 +2065,23 @@
                     "id": "sc-e4",
                     "from": "g-mib",
                     "to": "ds-live",
-                    "fromSide": "right",
+                    "fromSide": "bottom",
                     "toSide": "left",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 164,
+                        "y": 446
+                      },
+                      {
+                        "x": 632,
+                        "y": 446
+                      },
+                      {
+                        "x": 632,
+                        "y": 255
+                      }
+                    ]
                   },
                   {
                     "id": "sc-e5",
@@ -1967,7 +2335,7 @@
                           "point-color",
                           "tabular-nums"
                         ],
-                        "previewSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Status Badge 2D\"><rect x=\"16\" y=\"24\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"44\" fill=\"var(--wb-ok)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">✓</text><text x=\"44\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">passed</text><rect x=\"126\" y=\"24\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"44\" fill=\"var(--wb-wait)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">○</text><text x=\"154\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">not run</text><rect x=\"16\" y=\"72\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"92\" fill=\"var(--wb-stop)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◇</text><text x=\"44\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">blocker</text><rect x=\"126\" y=\"72\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"92\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◌</text><text x=\"154\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">576 / 577</text></svg>",
+                        "previewSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Status Badge 2D\"><rect x=\"16\" y=\"24\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"44\" fill=\"var(--wb-ok)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">✓</text><text x=\"44\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">passed</text><rect x=\"126\" y=\"24\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"44\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">○</text><text x=\"154\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">not run</text><rect x=\"16\" y=\"72\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"92\" fill=\"var(--wb-stop)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◇</text><text x=\"44\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">blocker</text><rect x=\"126\" y=\"72\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"92\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◌</text><text x=\"154\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">576 / 577</text></svg>",
                         "preview25DSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Status Badge 2.5D\"><rect x=\"28\" y=\"34\" width=\"184\" height=\"64\" rx=\"2\" fill=\"var(--wb-band)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><rect x=\"20\" y=\"26\" width=\"184\" height=\"64\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule-ink)\" stroke-width=\"1.2\"/><text x=\"42\" y=\"54\" fill=\"var(--wb-ok)\" font-family=\"var(--wb-font-mono)\" font-size=\"12\" font-weight=\"700\">✓</text><text x=\"58\" y=\"54\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"600\">point-color glyph</text><text x=\"42\" y=\"74\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">neutral ground · 1px rule</text></svg>"
                       },
                       {
@@ -2253,7 +2621,7 @@
                     "recommended": true,
                     "targetId": "opt-isolated-polaris",
                     "previewKind": "svg",
-                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Isolated Polaris REST Catalog topology\"><rect x=\"8\" y=\"16\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-spark\" x=\"13\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-trino\" x=\"13\" y=\"66\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 84 31 L 102 31 L 102 52 L 114 52 M 84 73 L 102 73 L 102 52\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.4\"/><rect x=\"114\" y=\"26\" width=\"88\" height=\"52\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.8\"/><use href=\"#brand-polaris\" x=\"120\" y=\"35\" width=\"14\" height=\"14\"/><text x=\"165\" y=\"46\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"var(--wb-ink)\">Polaris</text><text x=\"158\" y=\"64\" text-anchor=\"middle\" font-size=\"8.5\" fill=\"var(--wb-mid)\">OAuth2 · RBAC</text><path d=\"M 202 42 L 222 31 M 202 62 L 222 73\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><rect x=\"222\" y=\"16\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">Postgres</text><rect x=\"222\" y=\"58\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3</text></svg>",
+                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Isolated Polaris REST Catalog topology\"><rect x=\"8\" y=\"16\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-spark\" x=\"13\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-trino\" x=\"13\" y=\"66\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 84 31 L 102 31 L 102 52 L 114 52 M 84 73 L 102 73 L 102 52\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.4\"/><rect x=\"114\" y=\"26\" width=\"88\" height=\"52\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.8\"/><use href=\"#brand-polaris\" x=\"120\" y=\"35\" width=\"14\" height=\"14\"/><text x=\"165\" y=\"46\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"var(--wb-ink)\">Polaris</text><text x=\"158\" y=\"64\" text-anchor=\"middle\" font-size=\"8.5\" fill=\"var(--wb-mid)\">OAuth2 · RBAC</text><path d=\"M 202 42 L 222 31 M 202 62 L 222 73\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.3\"/><rect x=\"222\" y=\"16\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">Postgres</text><rect x=\"222\" y=\"58\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3</text></svg>",
                     "pros": [
                       "Short-lived OAuth2 vended credentials keep raw MinIO keys off compute engines.",
                       "Single Iceberg REST catalog mediates Spark 3.5 and Trino atomically."
@@ -2269,7 +2637,7 @@
                     "brandIcon": "postgresql",
                     "targetId": "opt-embedded-catalog",
                     "previewKind": "svg",
-                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Embedded JDBC Catalog topology\"><rect x=\"8\" y=\"16\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 82 31 L 194 31 M 82 73 L 194 37\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\" stroke-dasharray=\"5 3\"/><path d=\"M 82 38 L 194 73 M 82 73 L 194 73\" fill=\"none\" stroke=\"var(--wb-mid)\" stroke-width=\"1.1\"/><rect x=\"112\" y=\"42\" width=\"68\" height=\"20\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-stop)\" stroke-width=\"1\"/><text x=\"146\" y=\"55\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"600\" fill=\"var(--wb-stop)\">direct creds</text><rect x=\"194\" y=\"16\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><use href=\"#brand-postgresql\" x=\"200\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"252\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">JDBC Postgres</text><rect x=\"194\" y=\"58\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"243\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3 (raw)</text></svg>",
+                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Embedded JDBC Catalog topology\"><rect x=\"8\" y=\"16\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 82 31 L 194 31 M 82 73 L 194 37\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><path d=\"M 82 38 L 194 73 M 82 73 L 194 73\" fill=\"none\" stroke=\"var(--wb-mid)\" stroke-width=\"1.1\"/><rect x=\"112\" y=\"42\" width=\"68\" height=\"20\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-stop)\" stroke-width=\"1\"/><text x=\"146\" y=\"55\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"600\" fill=\"var(--wb-stop)\">direct creds</text><rect x=\"194\" y=\"16\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><use href=\"#brand-postgresql\" x=\"200\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"252\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">JDBC Postgres</text><rect x=\"194\" y=\"58\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"243\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3 (raw)</text></svg>",
                     "pros": [
                       "Drops one Compose container and saves ~320 MiB local RAM."
                     ],
@@ -2709,8 +3077,8 @@
                     "owner": "platform-eng",
                     "agent": {
                       "type": "developer",
-                      "runtime": "antigravity",
-                      "model": "gemini-3.1-pro",
+                      "runtime": "grok",
+                      "model": "grok-4",
                       "effort": "high",
                       "verified": true,
                       "source": "3-execution/task-02.md"
@@ -2723,8 +3091,8 @@
                     "summary": "Recorded in 3-execution/task-02.md dispatch receipt.",
                     "provenance": {
                       "label": "dispatch",
-                      "runtime": "antigravity",
-                      "model": "gemini-3.1-pro",
+                      "runtime": "grok",
+                      "model": "grok-4",
                       "effort": "high",
                       "commit": "6c42b18e",
                       "rev": "r1",
@@ -3098,8 +3466,8 @@
                 "id": "fig-verif-pipeline",
                 "title": "8-Tier Verification Pipeline → Cutover Gate",
                 "chartKind": "pipeline",
-                "width": 1372,
-                "height": 158,
+                "width": 1466,
+                "height": 236,
                 "targetId": "sec-verif-pipeline",
                 "nodes": [
                   {
@@ -3107,10 +3475,10 @@
                     "label": "Static",
                     "sublabel": "3 passed ✓",
                     "brandIcon": "python",
-                    "x": 20,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 24,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -3124,10 +3492,10 @@
                     "label": "Unit",
                     "sublabel": "475/476 · 1 fail ×",
                     "brandIcon": "typescript",
-                    "x": 170,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 184,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "failed",
@@ -3141,10 +3509,10 @@
                     "label": "Packaging",
                     "sublabel": "3 passed ✓",
                     "brandIcon": "docker",
-                    "x": 320,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 344,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -3158,10 +3526,10 @@
                     "label": "Spark",
                     "sublabel": "3 passed ✓",
                     "brandIcon": "spark",
-                    "x": 470,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 504,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -3175,10 +3543,10 @@
                     "label": "Iceberg",
                     "sublabel": "48 passed ✓",
                     "brandIcon": "iceberg",
-                    "x": 620,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 664,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -3192,10 +3560,10 @@
                     "label": "Airflow",
                     "sublabel": "1 passed ✓",
                     "brandIcon": "airflow",
-                    "x": 770,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 824,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -3209,10 +3577,10 @@
                     "label": "Service",
                     "sublabel": "42 passed ✓",
                     "brandIcon": "trino",
-                    "x": 920,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 984,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -3226,10 +3594,10 @@
                     "label": "Live",
                     "sublabel": "◌ not run",
                     "brandIcon": "minio",
-                    "x": 1070,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 1144,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "not run",
@@ -3242,10 +3610,10 @@
                     "id": "rp-cutover",
                     "label": "Cutover Gate",
                     "sublabel": "3 blockers — hold",
-                    "x": 1220,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 1304,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 4,
                     "status": "blocked",
                     "cutoverPin": "R0 · R1 · R2",
@@ -4667,16 +5035,16 @@
           "notes": "Recorded in 3-execution/task-02.md dispatch receipt.",
           "agent": {
             "type": "developer",
-            "runtime": "antigravity",
-            "model": "gemini-3.1-pro",
+            "runtime": "grok",
+            "model": "grok-4",
             "effort": "high",
             "verified": true,
             "source": "3-execution/task-02.md"
           },
           "provenance": {
             "label": "dispatch",
-            "runtime": "antigravity",
-            "model": "gemini-3.1-pro",
+            "runtime": "grok",
+            "model": "grok-4",
             "effort": "high",
             "commit": "6c42b18e",
             "rev": "r1",
@@ -5119,6 +5487,290 @@
           "sourcePath": "packages/analytics-ui/src/styles/print.css",
           "sourceLine": 19,
           "status": "open"
+        },
+        "cb-root": {
+          "targetId": "cb-root",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "codebase",
+          "label": "Codebase structure",
+          "notes": "4 modules, 6 public classes/interfaces, 18 typed public methods."
+        },
+        "cb-mod-core-ipc": {
+          "targetId": "cb-mod-core-ipc",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_core.ipc",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/",
+          "notes": "Zero-copy Apache Arrow IPC encoding and schema contract enforcement."
+        },
+        "cb-sym-arrow-encoder": {
+          "targetId": "cb-sym-arrow-encoder",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "ArrowBatchEncoder",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 24,
+          "notes": "Encodes and validates row batches into strict Arrow IPC stream frames."
+        },
+        "cb-m-encode-batch": {
+          "targetId": "cb-m-encode-batch",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "ArrowBatchEncoder.encode_batch",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 42,
+          "notes": "encode_batch(rows, schema) -> RecordBatch — Serializes typed event mappings into an immutable Arrow RecordBatch."
+        },
+        "cb-m-validate-schema": {
+          "targetId": "cb-m-validate-schema",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "ArrowBatchEncoder.validate_schema",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 78,
+          "notes": "validate_schema(batch, expected) -> SchemaReport — Checks column nullability, field order, and timestamp timezone invariants."
+        },
+        "cb-m-write-ipc-stream": {
+          "targetId": "cb-m-write-ipc-stream",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "ArrowBatchEncoder.write_ipc_stream",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 114,
+          "notes": "write_ipc_stream(batches, sink) -> int — Writes zero-copy Arrow IPC frames to sink and returns total row count."
+        },
+        "cb-mod-catalog": {
+          "targetId": "cb-mod-catalog",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_platform.catalog",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/",
+          "notes": "Polaris REST OAuth2 client and atomic Iceberg v2 snapshot/manifest coordination."
+        },
+        "cb-sym-polaris-client": {
+          "targetId": "cb-sym-polaris-client",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "PolarisCatalogClient",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 38,
+          "notes": "Authenticates via OAuth2 and vends short-lived MinIO S3 credentials per table."
+        },
+        "cb-m-refresh-oauth": {
+          "targetId": "cb-m-refresh-oauth",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "PolarisCatalogClient.refresh_oauth_token",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 142,
+          "notes": "refresh_oauth_token(skew_margin_s=60) -> AccessToken — Refreshes Polaris OAuth2 bearer token under single-flight lock (tracks blocker R1)."
+        },
+        "cb-m-vend-s3": {
+          "targetId": "cb-m-vend-s3",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "PolarisCatalogClient.vend_s3_credentials",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 176,
+          "notes": "vend_s3_credentials(ns, table) -> ScopedS3Creds — Requests table-scoped temporary S3 credentials for Spark and Trino workers."
+        },
+        "cb-m-load-meta": {
+          "targetId": "cb-m-load-meta",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "PolarisCatalogClient.load_table_metadata",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 210,
+          "notes": "load_table_metadata(table_id) -> TableMetadata — Fetches current Iceberg v2 manifest pointer and schema version from Polaris REST."
+        },
+        "cb-sym-iceberg-manager": {
+          "targetId": "cb-sym-iceberg-manager",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "IcebergSnapshotManager",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 44,
+          "notes": "Commits atomic Bronze/Silver snapshots and manages manifest compaction leases."
+        },
+        "cb-m-commit-snap": {
+          "targetId": "cb-m-commit-snap",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "IcebergSnapshotManager.commit_snapshot",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 98,
+          "notes": "commit_snapshot(table_id, files) -> SnapshotId — Appends immutable Parquet files atomically with optimistic snapshot concurrency."
+        },
+        "cb-m-compact-manifests": {
+          "targetId": "cb-m-compact-manifests",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "IcebergSnapshotManager.compact_manifests",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 218,
+          "notes": "compact_manifests(table_id, ttl_s=30) -> Receipt — Rewrites small Iceberg manifests with table-level lease retry (tracks blocker R2)."
+        },
+        "cb-m-expire-snaps": {
+          "targetId": "cb-m-expire-snaps",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "IcebergSnapshotManager.expire_snapshots",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 264,
+          "notes": "expire_snapshots(table_id, older_than) -> int — Prunes expired snapshots while honoring protected audit tags."
+        },
+        "cb-mod-eventsync": {
+          "targetId": "cb-mod-eventsync",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_platform.domains.event_sync",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/",
+          "notes": "Deterministic window-recount reconciliation engine and recount_exhausted audit writer."
+        },
+        "cb-sym-window-reconciler": {
+          "targetId": "cb-sym-window-reconciler",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "WindowReconciler",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 68,
+          "notes": "Compares upstream manifest counts against Bronze rows and executes one bounded re-read."
+        },
+        "cb-m-reconciler-run": {
+          "targetId": "cb-m-reconciler-run",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "WindowReconciler.run",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 102,
+          "notes": "run(unit, reread=None) -> Outcome — Promotes matching units to Silver or routes second mismatch to 4b due hold."
+        },
+        "cb-m-compare-counts": {
+          "targetId": "cb-m-compare-counts",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "WindowReconciler.compare_counts",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 124,
+          "notes": "compare_counts(expected, landed) -> CountDelta — Computes exact row drift and triggers bounded scoped re-read when non-zero."
+        },
+        "cb-m-hold-due": {
+          "targetId": "cb-m-hold-due",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "WindowReconciler.hold_unit_as_due",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 136,
+          "notes": "hold_unit_as_due(unit, delta) -> Outcome — Halts cursor advancement and schedules jittered retry without silent data drop."
+        },
+        "cb-sym-audit-writer": {
+          "targetId": "cb-sym-audit-writer",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "interface",
+          "label": "RecountAuditWriter",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 26,
+          "notes": "Append-only persistence contract recording recount_exhausted events into bronze.recount_audit."
+        },
+        "cb-m-append-exhausted": {
+          "targetId": "cb-m-append-exhausted",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "RecountAuditWriter.append_exhausted",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 52,
+          "notes": "append_exhausted(win_id, exp, landed) -> Record — Writes immutable recount_exhausted event after the second consecutive mismatch."
+        },
+        "cb-m-audit-latest": {
+          "targetId": "cb-m-audit-latest",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "RecountAuditWriter.latest",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 74,
+          "notes": "latest(window_id) -> AuditRecord | None — Returns most recent recount audit entry for unit verification assertions."
+        },
+        "cb-m-list-due": {
+          "targetId": "cb-m-list-due",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "RecountAuditWriter.list_due_windows",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 92,
+          "notes": "list_due_windows(feed, limit=100) -> list[str] — Lists window IDs held in due state awaiting retry pickup."
+        },
+        "cb-mod-ui": {
+          "targetId": "cb-mod-ui",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_ui.components",
+          "sourcePath": "packages/analytics-ui/src/components/",
+          "notes": "Domain-agnostic TypeScript UI primitives rendering SurfaceCard and sync specimens."
+        },
+        "cb-sym-surface-card": {
+          "targetId": "cb-sym-surface-card",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "interface",
+          "label": "SurfaceCard",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 42,
+          "notes": "Neutral drafting card specification with radius, elevation ladder, and 0.14 dark rim."
+        },
+        "cb-m-render-surface": {
+          "targetId": "cb-m-render-surface",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "SurfaceCard.renderSyncSurface",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 54,
+          "notes": "renderSyncSurface(spec: SurfaceSpec): HTMLElement — Renders a token-synced architectural SurfaceCard bound to live geometry controls."
+        },
+        "cb-m-resolve-tokens": {
+          "targetId": "cb-m-resolve-tokens",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "SurfaceCard.resolveElevationTokens",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 86,
+          "notes": "resolveElevationTokens(mode, theme): SurfaceTokens — Maps elevation step to pure neutral light (#eb..#ff) or dark (#16..#3a) tokens."
+        },
+        "cb-m-measure-contrast": {
+          "targetId": "cb-m-measure-contrast",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "SurfaceCard.measureContrastRatio",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 118,
+          "notes": "measureContrastRatio(fg: string, bg: string): number — Verifies WCAG contrast ratio (>= 10:1 target) across specimen grounds."
         }
       },
       "feedbackDispositions": [
@@ -5287,7 +5939,7 @@
                         "pageCode": "D1",
                         "title": "Data Platform",
                         "readiness": "draft",
-                        "summary": "11-service lakehouse architecture and component register.",
+                        "summary": "11-service lakehouse architecture, component register, and codebase structure.",
                         "sections": [
                           {
                             "sheetNo": "S1",
@@ -5312,6 +5964,12 @@
                             "title": "Components",
                             "sectionId": "platform-components",
                             "targetId": "comp-cli"
+                          },
+                          {
+                            "sheetNo": "S3",
+                            "title": "Codebase structure",
+                            "sectionId": "platform-codebase",
+                            "targetId": "cb-root"
                           }
                         ]
                       },
@@ -5528,65 +6186,65 @@
               "diagram": {
                 "id": "fig-platform-arch",
                 "title": "Containerized Lakehouse & UI Topology",
-                "width": 1200,
-                "height": 700,
+                "width": 1360,
+                "height": 840,
                 "targetId": "fig-platform-arch",
                 "containers": [
                   {
                     "id": "c-sched",
                     "label": "SCHEDULING",
-                    "x": 18,
-                    "y": 18,
-                    "w": 248,
-                    "h": 408,
+                    "x": 20,
+                    "y": 20,
+                    "w": 260,
+                    "h": 480,
                     "level": 1,
                     "badge": "Control Plane"
                   },
                   {
                     "id": "c-host",
                     "label": "CONTAINER RUNTIME",
-                    "x": 18,
-                    "y": 446,
-                    "w": 236,
-                    "h": 234,
+                    "x": 20,
+                    "y": 536,
+                    "w": 260,
+                    "h": 284,
                     "level": 1,
                     "badge": "Docker"
                   },
                   {
                     "id": "c-compose",
                     "label": "ANALYTICS LAKEHOUSE STACK (analytics-net)",
-                    "x": 298,
-                    "y": 18,
-                    "w": 884,
-                    "h": 662,
+                    "x": 368,
+                    "y": 20,
+                    "w": 972,
+                    "h": 800,
                     "level": 1,
                     "badge": "Compose"
                   },
                   {
                     "id": "c-engines",
                     "label": "ENGINES & TRANSPORT",
-                    "x": 318,
-                    "y": 54,
-                    "w": 506,
-                    "h": 372,
+                    "x": 392,
+                    "y": 64,
+                    "w": 564,
+                    "h": 416,
                     "level": 2
                   },
                   {
                     "id": "c-catalog",
                     "label": "CATALOG & TABLE FORMAT",
-                    "x": 844,
-                    "y": 54,
-                    "w": 318,
-                    "h": 372,
+                    "x": 1036,
+                    "y": 64,
+                    "w": 280,
+                    "h": 416,
                     "level": 2
                   },
                   {
                     "id": "c-storage",
                     "label": "STORAGE & LAKEHOUSE ZONES",
-                    "x": 318,
-                    "y": 446,
-                    "w": 844,
-                    "h": 214,
+                    "x": 392,
+                    "y": 560,
+                    "w": 924,
+                    "h": 236,
                     "level": 2
                   }
                 ],
@@ -5597,8 +6255,8 @@
                     "sublabel": "DAG scheduler & sensors",
                     "brandIcon": "airflow",
                     "stepBalloon": 1,
-                    "x": 36,
-                    "y": 58,
+                    "x": 44,
+                    "y": 76,
                     "w": 212,
                     "h": 84,
                     "level": 3,
@@ -5610,8 +6268,8 @@
                     "sublabel": "Python 3.12 · analytics-core",
                     "brandIcon": "python",
                     "stepBalloon": 2,
-                    "x": 36,
-                    "y": 178,
+                    "x": 44,
+                    "y": 222,
                     "w": 212,
                     "h": 84,
                     "level": 3,
@@ -5622,8 +6280,8 @@
                     "label": "analytics-web / UI Kit",
                     "sublabel": "TypeScript UI engine",
                     "brandIcon": "typescript",
-                    "x": 36,
-                    "y": 298,
+                    "x": 44,
+                    "y": 368,
                     "w": 212,
                     "h": 84,
                     "level": 3,
@@ -5634,10 +6292,10 @@
                     "label": "Docker Compose",
                     "sublabel": "analytics-net bridge stack",
                     "brandIcon": "docker",
-                    "x": 36,
-                    "y": 484,
-                    "w": 200,
-                    "h": 80,
+                    "x": 44,
+                    "y": 600,
+                    "w": 212,
+                    "h": 84,
                     "level": 3,
                     "targetId": "comp-docker"
                   },
@@ -5645,10 +6303,10 @@
                     "id": "n-host-vol",
                     "label": "Host Directories",
                     "sublabel": "./data · ./dags · ./conf",
-                    "x": 36,
-                    "y": 592,
-                    "w": 200,
-                    "h": 72,
+                    "x": 44,
+                    "y": 732,
+                    "w": 212,
+                    "h": 70,
                     "level": 3,
                     "targetId": "comp-host"
                   },
@@ -5658,9 +6316,9 @@
                     "sublabel": "Bronze → Silver ETL",
                     "brandIcon": "spark",
                     "stepBalloon": 3,
-                    "x": 346,
-                    "y": 96,
-                    "w": 210,
+                    "x": 414,
+                    "y": 108,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-spark"
@@ -5670,9 +6328,9 @@
                     "label": "Apache Arrow",
                     "sublabel": "Zero-copy columnar IPC",
                     "brandIcon": "arrow",
-                    "x": 598,
-                    "y": 96,
-                    "w": 208,
+                    "x": 736,
+                    "y": 108,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-arrow"
@@ -5683,9 +6341,9 @@
                     "sublabel": "Federated SQL engine",
                     "brandIcon": "trino",
                     "stepBalloon": 6,
-                    "x": 346,
-                    "y": 284,
-                    "w": 210,
+                    "x": 414,
+                    "y": 368,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-trino"
@@ -5695,9 +6353,9 @@
                     "label": "Quality Gate Runner",
                     "sublabel": "Counts & schema checks",
                     "stepBalloon": 5,
-                    "x": 598,
-                    "y": 284,
-                    "w": 208,
+                    "x": 736,
+                    "y": 368,
+                    "w": 200,
                     "h": 84,
                     "level": 3,
                     "targetId": "comp-qgate"
@@ -5715,10 +6373,10 @@
                         "severity": "blocker"
                       }
                     ],
-                    "x": 864,
-                    "y": 116,
-                    "w": 278,
-                    "h": 74,
+                    "x": 1058,
+                    "y": 108,
+                    "w": 236,
+                    "h": 82,
                     "level": 4,
                     "targetId": "comp-polaris"
                   },
@@ -5734,10 +6392,10 @@
                         "severity": "blocker"
                       }
                     ],
-                    "x": 864,
-                    "y": 208,
-                    "w": 278,
-                    "h": 74,
+                    "x": 1058,
+                    "y": 238,
+                    "w": 236,
+                    "h": 82,
                     "level": 4,
                     "targetId": "comp-iceberg"
                   },
@@ -5746,10 +6404,10 @@
                     "label": "PostgreSQL 16",
                     "sublabel": "Catalog & audit state",
                     "brandIcon": "postgresql",
-                    "x": 864,
-                    "y": 300,
-                    "w": 278,
-                    "h": 70,
+                    "x": 1058,
+                    "y": 368,
+                    "w": 236,
+                    "h": 82,
                     "level": 3,
                     "targetId": "comp-postgres"
                   },
@@ -5758,10 +6416,10 @@
                     "label": "MinIO Object Store",
                     "sublabel": "s3://analytics-lakehouse",
                     "brandIcon": "minio",
-                    "x": 348,
-                    "y": 484,
-                    "w": 220,
-                    "h": 80,
+                    "x": 414,
+                    "y": 600,
+                    "w": 210,
+                    "h": 84,
                     "level": 3,
                     "targetId": "comp-minio"
                   },
@@ -5769,10 +6427,10 @@
                     "id": "n-bronze",
                     "label": "Bronze Zone",
                     "sublabel": "order_archive · live_stream",
-                    "x": 622,
-                    "y": 484,
-                    "w": 230,
-                    "h": 80,
+                    "x": 724,
+                    "y": 600,
+                    "w": 224,
+                    "h": 84,
                     "level": 3,
                     "targetId": "comp-bronze"
                   },
@@ -5780,10 +6438,10 @@
                     "id": "n-silver",
                     "label": "Silver Zone",
                     "sublabel": "silver.order_events",
-                    "x": 918,
-                    "y": 484,
-                    "w": 224,
-                    "h": 80,
+                    "x": 1066,
+                    "y": 600,
+                    "w": 220,
+                    "h": 84,
                     "level": 4,
                     "targetId": "comp-silver"
                   }
@@ -5805,7 +6463,17 @@
                     "fromSide": "right",
                     "toSide": "left",
                     "label": "extract",
-                    "strokeClass": "wb-edge-cmd"
+                    "strokeClass": "wb-edge-cmd",
+                    "waypoints": [
+                      {
+                        "x": 324,
+                        "y": 264
+                      },
+                      {
+                        "x": 324,
+                        "y": 150
+                      }
+                    ]
                   },
                   {
                     "id": "pe-3",
@@ -5831,7 +6499,25 @@
                     "fromSide": "bottom",
                     "toSide": "top",
                     "label": "ingest Parquet",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 514,
+                        "y": 264
+                      },
+                      {
+                        "x": 675,
+                        "y": 264
+                      },
+                      {
+                        "x": 675,
+                        "y": 538
+                      },
+                      {
+                        "x": 519,
+                        "y": 538
+                      }
+                    ]
                   },
                   {
                     "id": "pe-6",
@@ -5859,7 +6545,16 @@
                     "toSide": "left",
                     "label": "commit",
                     "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "waypoints": [
+                      {
+                        "x": 996,
+                        "y": 410
+                      },
+                      {
+                        "x": 996,
+                        "y": 149
+                      }
+                    ]
                   },
                   {
                     "id": "pe-9",
@@ -5867,8 +6562,7 @@
                     "to": "n-iceberg",
                     "fromSide": "bottom",
                     "toSide": "top",
-                    "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "strokeClass": "wb-edge-meta"
                   },
                   {
                     "id": "pe-10",
@@ -5876,8 +6570,7 @@
                     "to": "n-postgres",
                     "fromSide": "bottom",
                     "toSide": "top",
-                    "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "strokeClass": "wb-edge-meta"
                   },
                   {
                     "id": "pe-11",
@@ -5886,7 +6579,17 @@
                     "fromSide": "top",
                     "toSide": "bottom",
                     "label": "Iceberg scan",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 1176,
+                        "y": 508
+                      },
+                      {
+                        "x": 514,
+                        "y": 508
+                      }
+                    ]
                   },
                   {
                     "id": "pe-12",
@@ -5913,8 +6616,7 @@
                     "fromSide": "right",
                     "toSide": "left",
                     "label": "compose net",
-                    "strokeClass": "wb-edge-bound",
-                    "dashed": true
+                    "strokeClass": "wb-edge-bound"
                   }
                 ],
                 "steps": [
@@ -6142,6 +6844,284 @@
                   }
                 ]
               }
+            },
+            {
+              "id": "platform-codebase",
+              "kind": "codebase-structure",
+              "sheetNo": "S3",
+              "title": "Codebase structure",
+              "caption": "Public module boundaries, classes/interfaces, and typed method contracts across core packages.",
+              "targetId": "cb-root",
+              "codebaseStructure": {
+                "id": "analytics-codebase-map",
+                "title": "Analytics Platform Module & Public API Map",
+                "summary": "4 modules · 6 public classes & interfaces · 18 typed public methods",
+                "targetId": "cb-root",
+                "modules": [
+                  {
+                    "id": "mod-core-ipc",
+                    "name": "analytics_core.ipc",
+                    "path": "packages/analytics-core/src/analytics_core/ipc/",
+                    "layer": "Core Transport",
+                    "brandIcon": "arrow",
+                    "summary": "Zero-copy Apache Arrow IPC encoding and schema contract enforcement.",
+                    "dependsOn": [],
+                    "targetId": "cb-mod-core-ipc",
+                    "symbols": [
+                      {
+                        "id": "sym-arrow-encoder",
+                        "name": "ArrowBatchEncoder",
+                        "kind": "class",
+                        "summary": "Encodes and validates row batches into strict Arrow IPC stream frames.",
+                        "anchor": "encoder.py:24",
+                        "targetId": "cb-sym-arrow-encoder",
+                        "methods": [
+                          {
+                            "name": "encode_batch",
+                            "signature": "(rows, schema) -> RecordBatch",
+                            "visibility": "public",
+                            "summary": "Serializes typed event mappings into an immutable Arrow RecordBatch.",
+                            "anchor": "encoder.py:42",
+                            "targetId": "cb-m-encode-batch"
+                          },
+                          {
+                            "name": "validate_schema",
+                            "signature": "(batch, expected) -> SchemaReport",
+                            "visibility": "public",
+                            "summary": "Checks column nullability, field order, and timestamp timezone invariants.",
+                            "anchor": "encoder.py:78",
+                            "targetId": "cb-m-validate-schema"
+                          },
+                          {
+                            "name": "write_ipc_stream",
+                            "signature": "(batches, sink) -> int",
+                            "visibility": "public",
+                            "summary": "Writes zero-copy Arrow IPC frames to sink and returns total row count.",
+                            "anchor": "encoder.py:114",
+                            "targetId": "cb-m-write-ipc-stream"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "mod-platform-catalog",
+                    "name": "analytics_platform.catalog",
+                    "path": "packages/analytics-platform/src/analytics_platform/catalog/",
+                    "layer": "Catalog & Table Format",
+                    "brandIcon": "polaris",
+                    "summary": "Polaris REST OAuth2 client and atomic Iceberg v2 snapshot/manifest coordination.",
+                    "dependsOn": [
+                      "mod-core-ipc"
+                    ],
+                    "targetId": "cb-mod-catalog",
+                    "symbols": [
+                      {
+                        "id": "sym-polaris-client",
+                        "name": "PolarisCatalogClient",
+                        "kind": "class",
+                        "implements": [
+                          "CatalogClientProtocol"
+                        ],
+                        "summary": "Authenticates via OAuth2 and vends short-lived MinIO S3 credentials per table.",
+                        "anchor": "polaris_auth.py:38",
+                        "targetId": "cb-sym-polaris-client",
+                        "methods": [
+                          {
+                            "name": "refresh_oauth_token",
+                            "signature": "(skew_margin_s=60) -> AccessToken",
+                            "visibility": "public",
+                            "summary": "Refreshes Polaris OAuth2 bearer token under single-flight lock (tracks blocker R1).",
+                            "anchor": "polaris_auth.py:142",
+                            "targetId": "cb-m-refresh-oauth"
+                          },
+                          {
+                            "name": "vend_s3_credentials",
+                            "signature": "(ns, table) -> ScopedS3Creds",
+                            "visibility": "public",
+                            "summary": "Requests table-scoped temporary S3 credentials for Spark and Trino workers.",
+                            "anchor": "polaris_auth.py:176",
+                            "targetId": "cb-m-vend-s3"
+                          },
+                          {
+                            "name": "load_table_metadata",
+                            "signature": "(table_id) -> TableMetadata",
+                            "visibility": "public",
+                            "summary": "Fetches current Iceberg v2 manifest pointer and schema version from Polaris REST.",
+                            "anchor": "polaris_auth.py:210",
+                            "targetId": "cb-m-load-meta"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "sym-iceberg-manager",
+                        "name": "IcebergSnapshotManager",
+                        "kind": "class",
+                        "summary": "Commits atomic Bronze/Silver snapshots and manages manifest compaction leases.",
+                        "anchor": "compaction.py:44",
+                        "targetId": "cb-sym-iceberg-manager",
+                        "methods": [
+                          {
+                            "name": "commit_snapshot",
+                            "signature": "(table_id, files) -> SnapshotId",
+                            "visibility": "public",
+                            "summary": "Appends immutable Parquet files atomically with optimistic snapshot concurrency.",
+                            "anchor": "compaction.py:98",
+                            "targetId": "cb-m-commit-snap"
+                          },
+                          {
+                            "name": "compact_manifests",
+                            "signature": "(table_id, ttl_s=30) -> Receipt",
+                            "visibility": "public",
+                            "summary": "Rewrites small Iceberg manifests with table-level lease retry (tracks blocker R2).",
+                            "anchor": "compaction.py:218",
+                            "targetId": "cb-m-compact-manifests"
+                          },
+                          {
+                            "name": "expire_snapshots",
+                            "signature": "(table_id, older_than) -> int",
+                            "visibility": "public",
+                            "summary": "Prunes expired snapshots while honoring protected audit tags.",
+                            "anchor": "compaction.py:264",
+                            "targetId": "cb-m-expire-snaps"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "mod-eventsync",
+                    "name": "analytics_platform.domains.event_sync",
+                    "path": "packages/analytics-platform/src/analytics_platform/domains/event_sync/",
+                    "layer": "Domain Reconciliation",
+                    "brandIcon": "python",
+                    "summary": "Deterministic window-recount reconciliation engine and recount_exhausted audit writer.",
+                    "dependsOn": [
+                      "mod-core-ipc",
+                      "mod-platform-catalog"
+                    ],
+                    "targetId": "cb-mod-eventsync",
+                    "symbols": [
+                      {
+                        "id": "sym-window-reconciler",
+                        "name": "WindowReconciler",
+                        "kind": "class",
+                        "summary": "Compares upstream manifest counts against Bronze rows and executes one bounded re-read.",
+                        "anchor": "recount.py:68",
+                        "targetId": "cb-sym-window-reconciler",
+                        "methods": [
+                          {
+                            "name": "run",
+                            "signature": "(unit, reread=None) -> Outcome",
+                            "visibility": "public",
+                            "summary": "Promotes matching units to Silver or routes second mismatch to 4b due hold.",
+                            "anchor": "recount.py:102",
+                            "targetId": "cb-m-reconciler-run"
+                          },
+                          {
+                            "name": "compare_counts",
+                            "signature": "(expected, landed) -> CountDelta",
+                            "visibility": "public",
+                            "summary": "Computes exact row drift and triggers bounded scoped re-read when non-zero.",
+                            "anchor": "recount.py:124",
+                            "targetId": "cb-m-compare-counts"
+                          },
+                          {
+                            "name": "hold_unit_as_due",
+                            "signature": "(unit, delta) -> Outcome",
+                            "visibility": "public",
+                            "summary": "Halts cursor advancement and schedules jittered retry without silent data drop.",
+                            "anchor": "recount.py:136",
+                            "targetId": "cb-m-hold-due"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "sym-audit-writer",
+                        "name": "RecountAuditWriter",
+                        "kind": "interface",
+                        "summary": "Append-only persistence contract recording recount_exhausted events into bronze.recount_audit.",
+                        "anchor": "audit.py:26",
+                        "targetId": "cb-sym-audit-writer",
+                        "methods": [
+                          {
+                            "name": "append_exhausted",
+                            "signature": "(win_id, exp, landed) -> Record",
+                            "visibility": "public",
+                            "summary": "Writes immutable recount_exhausted event after the second consecutive mismatch.",
+                            "anchor": "audit.py:52",
+                            "targetId": "cb-m-append-exhausted"
+                          },
+                          {
+                            "name": "latest",
+                            "signature": "(window_id) -> AuditRecord | None",
+                            "visibility": "public",
+                            "summary": "Returns most recent recount audit entry for unit verification assertions.",
+                            "anchor": "audit.py:74",
+                            "targetId": "cb-m-audit-latest"
+                          },
+                          {
+                            "name": "list_due_windows",
+                            "signature": "(feed, limit=100) -> list[str]",
+                            "visibility": "public",
+                            "summary": "Lists window IDs held in due state awaiting retry pickup.",
+                            "anchor": "audit.py:92",
+                            "targetId": "cb-m-list-due"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "mod-ui-components",
+                    "name": "analytics_ui.components",
+                    "path": "packages/analytics-ui/src/components/",
+                    "layer": "Presentation Toolkit",
+                    "brandIcon": "typescript",
+                    "summary": "Domain-agnostic TypeScript UI primitives rendering SurfaceCard and sync specimens.",
+                    "dependsOn": [
+                      "mod-eventsync"
+                    ],
+                    "targetId": "cb-mod-ui",
+                    "symbols": [
+                      {
+                        "id": "sym-surface-card",
+                        "name": "SurfaceCard",
+                        "kind": "interface",
+                        "summary": "Neutral drafting card specification with radius, elevation ladder, and 0.14 dark rim.",
+                        "anchor": "SurfaceCard.tsx:42",
+                        "targetId": "cb-sym-surface-card",
+                        "methods": [
+                          {
+                            "name": "renderSyncSurface",
+                            "signature": "(spec: SurfaceSpec): HTMLElement",
+                            "visibility": "public",
+                            "summary": "Renders a token-synced architectural SurfaceCard bound to live geometry controls.",
+                            "anchor": "SurfaceCard.tsx:54",
+                            "targetId": "cb-m-render-surface"
+                          },
+                          {
+                            "name": "resolveElevationTokens",
+                            "signature": "(mode, theme): SurfaceTokens",
+                            "visibility": "public",
+                            "summary": "Maps elevation step to pure neutral light (#eb..#ff) or dark (#16..#3a) tokens.",
+                            "anchor": "SurfaceCard.tsx:86",
+                            "targetId": "cb-m-resolve-tokens"
+                          },
+                          {
+                            "name": "measureContrastRatio",
+                            "signature": "(fg: string, bg: string): number",
+                            "visibility": "public",
+                            "summary": "Verifies WCAG contrast ratio (>= 10:1 target) across specimen grounds.",
+                            "anchor": "SurfaceCard.tsx:118",
+                            "targetId": "cb-m-measure-contrast"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           ]
         },
@@ -6179,17 +7159,17 @@
               "diagram": {
                 "id": "fig-event-sync-r2",
                 "title": "Scoped Recount Reconciliation Flow (window-recount)",
-                "width": 1100,
-                "height": 412,
+                "width": 1230,
+                "height": 540,
                 "targetId": "window-recount",
                 "containers": [
                   {
                     "id": "rc-bound",
                     "label": "EVENT SYNC RECONCILIATION BOUNDARY (ORDERS-2026-Q4)",
-                    "x": 14,
-                    "y": 14,
-                    "w": 1072,
-                    "h": 384,
+                    "x": 20,
+                    "y": 20,
+                    "w": 1190,
+                    "h": 500,
                     "level": 1,
                     "badge": "C2 decided"
                   }
@@ -6201,10 +7181,10 @@
                     "sublabel": "orders-2026-q4 bronze",
                     "brandIcon": "airflow",
                     "stepBalloon": "1",
-                    "x": 28,
-                    "y": 146,
-                    "w": 208,
-                    "h": 80,
+                    "x": 44,
+                    "y": 234,
+                    "w": 196,
+                    "h": 84,
                     "level": 3,
                     "targetId": "sync-window-extract"
                   },
@@ -6214,10 +7194,10 @@
                     "sublabel": "source vs. landed rows",
                     "brandIcon": "python",
                     "stepBalloon": "2",
-                    "x": 286,
-                    "y": 146,
-                    "w": 208,
-                    "h": 80,
+                    "x": 332,
+                    "y": 234,
+                    "w": 196,
+                    "h": 84,
                     "level": 3,
                     "targetId": "sync-count-compare"
                   },
@@ -6227,10 +7207,10 @@
                     "sublabel": "window-recount · retry ×1",
                     "brandIcon": "spark",
                     "stepBalloon": "3",
-                    "x": 546,
-                    "y": 146,
-                    "w": 228,
-                    "h": 82,
+                    "x": 648,
+                    "y": 234,
+                    "w": 204,
+                    "h": 84,
                     "level": 4,
                     "issueChips": [],
                     "targetId": "window-recount"
@@ -6241,10 +7221,10 @@
                     "sublabel": "silver.order_events",
                     "brandIcon": "iceberg",
                     "stepBalloon": "4a",
-                    "x": 844,
-                    "y": 48,
-                    "w": 224,
-                    "h": 80,
+                    "x": 982,
+                    "y": 94,
+                    "w": 204,
+                    "h": 84,
                     "level": 4,
                     "status": "ok",
                     "targetId": "sync-promote-silver"
@@ -6255,10 +7235,10 @@
                     "sublabel": "leave due for retry queue",
                     "brandIcon": "postgresql",
                     "stepBalloon": "4b",
-                    "x": 844,
-                    "y": 218,
-                    "w": 224,
-                    "h": 82,
+                    "x": 982,
+                    "y": 234,
+                    "w": 204,
+                    "h": 84,
                     "level": 4,
                     "status": "wait",
                     "targetId": "window-recount-due"
@@ -6269,10 +7249,10 @@
                     "sublabel": "bronze.recount_audit",
                     "brandIcon": "iceberg",
                     "stepBalloon": "5",
-                    "x": 546,
-                    "y": 304,
-                    "w": 228,
-                    "h": 80,
+                    "x": 648,
+                    "y": 410,
+                    "w": 204,
+                    "h": 84,
                     "level": 3,
                     "status": "ok",
                     "targetId": "window-recount-audit"
@@ -6293,9 +7273,19 @@
                     "from": "t-compare",
                     "to": "t-silver",
                     "fromSide": "top",
-                    "toSide": "left",
+                    "toSide": "top",
                     "label": "exact match",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 430,
+                        "y": 66
+                      },
+                      {
+                        "x": 1084,
+                        "y": 66
+                      }
+                    ]
                   },
                   {
                     "id": "e-cmp-recount",
@@ -6313,7 +7303,13 @@
                     "fromSide": "top",
                     "toSide": "left",
                     "label": "re-read matches",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 750,
+                        "y": 136
+                      }
+                    ]
                   },
                   {
                     "id": "e-recount-due",
@@ -6321,7 +7317,7 @@
                     "to": "t-due",
                     "fromSide": "right",
                     "toSide": "left",
-                    "label": "2nd mismatch → due",
+                    "label": "2nd mismatch",
                     "strokeClass": "wb-edge-cmd"
                   },
                   {
@@ -6332,7 +7328,12 @@
                     "toSide": "right",
                     "label": "recount_exhausted",
                     "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "waypoints": [
+                      {
+                        "x": 1084,
+                        "y": 452
+                      }
+                    ]
                   }
                 ],
                 "steps": [
@@ -6718,45 +7719,45 @@
                 "id": "fig-eventsync-scope",
                 "title": "Request Budgets & Dataset Scope (orders-2026-q4)",
                 "chartKind": "rate-scope",
-                "width": 1140,
-                "height": 336,
+                "width": 1240,
+                "height": 510,
                 "targetId": "sec-sync-scope",
                 "containers": [
                   {
                     "id": "sc-budget",
                     "label": "UPSTREAM BUDGETS",
-                    "x": 18,
-                    "y": 18,
-                    "w": 292,
-                    "h": 296,
+                    "x": 20,
+                    "y": 22,
+                    "w": 288,
+                    "h": 466,
                     "level": 1,
                     "badge": "24h window"
                   },
                   {
                     "id": "sc-runwide",
                     "label": "RUN-WIDE DATASETS",
-                    "x": 368,
-                    "y": 18,
-                    "w": 236,
-                    "h": 296,
+                    "x": 360,
+                    "y": 22,
+                    "w": 244,
+                    "h": 466,
                     "level": 2
                   },
                   {
                     "id": "sc-window",
                     "label": "PER-WINDOW DATASETS",
-                    "x": 626,
-                    "y": 18,
-                    "w": 244,
-                    "h": 296,
+                    "x": 656,
+                    "y": 22,
+                    "w": 256,
+                    "h": 466,
                     "level": 2
                   },
                   {
                     "id": "sc-audit",
                     "label": "AUDIT & CONTROL",
-                    "x": 892,
-                    "y": 18,
-                    "w": 230,
-                    "h": 296,
+                    "x": 988,
+                    "y": 22,
+                    "w": 232,
+                    "h": 466,
                     "level": 2
                   }
                 ],
@@ -6766,10 +7767,10 @@
                     "label": "API Requests / Day",
                     "sublabel": "Token bucket · 12 req/s cap",
                     "brandIcon": "python",
-                    "x": 36,
-                    "y": 64,
-                    "w": 256,
-                    "h": 92,
+                    "x": 38,
+                    "y": 112,
+                    "w": 252,
+                    "h": 96,
                     "level": 3,
                     "kind": "gauge",
                     "status": "ok",
@@ -6782,10 +7783,10 @@
                     "label": "Payload Ingress / Day",
                     "sublabel": "Gzipped JSON → Arrow IPC",
                     "brandIcon": "arrow",
-                    "x": 36,
-                    "y": 182,
-                    "w": 256,
-                    "h": 92,
+                    "x": 38,
+                    "y": 294,
+                    "w": 252,
+                    "h": 96,
                     "level": 3,
                     "kind": "gauge",
                     "status": "ok",
@@ -6798,8 +7799,8 @@
                     "label": "catalog_schedule",
                     "sublabel": "1×/day · partition calendar",
                     "brandIcon": "minio",
-                    "x": 386,
-                    "y": 66,
+                    "x": 382,
+                    "y": 118,
                     "w": 200,
                     "h": 84,
                     "level": 3,
@@ -6814,8 +7815,8 @@
                     "label": "merchant_accounts",
                     "sublabel": "1×/day · dimension table",
                     "brandIcon": "minio",
-                    "x": 386,
-                    "y": 184,
+                    "x": 382,
+                    "y": 300,
                     "w": 200,
                     "h": 84,
                     "level": 3,
@@ -6830,10 +7831,10 @@
                     "label": "bronze.order_archive",
                     "sublabel": "Immutable batch chunks",
                     "brandIcon": "iceberg",
-                    "x": 644,
-                    "y": 56,
+                    "x": 680,
+                    "y": 100,
                     "w": 208,
-                    "h": 72,
+                    "h": 78,
                     "level": 3,
                     "kind": "dataset",
                     "status": "ok",
@@ -6846,10 +7847,10 @@
                     "label": "bronze.live_stream",
                     "sublabel": "15m rolling window",
                     "brandIcon": "iceberg",
-                    "x": 644,
-                    "y": 140,
+                    "x": 680,
+                    "y": 216,
                     "w": 208,
-                    "h": 72,
+                    "h": 78,
                     "level": 3,
                     "kind": "dataset",
                     "status": "ok",
@@ -6862,10 +7863,10 @@
                     "label": "silver.order_events",
                     "sublabel": "Iceberg v2 partitioned",
                     "brandIcon": "iceberg",
-                    "x": 644,
-                    "y": 224,
+                    "x": 680,
+                    "y": 332,
                     "w": 208,
-                    "h": 72,
+                    "h": 78,
                     "level": 4,
                     "kind": "dataset",
                     "status": "ok",
@@ -6878,9 +7879,9 @@
                     "label": "recount_audit",
                     "sublabel": "recount_exhausted",
                     "brandIcon": "postgresql",
-                    "x": 910,
-                    "y": 134,
-                    "w": 194,
+                    "x": 1012,
+                    "y": 213,
+                    "w": 184,
                     "h": 84,
                     "level": 3,
                     "kind": "dataset",
@@ -6903,9 +7904,19 @@
                     "id": "sc-e2",
                     "from": "g-req",
                     "to": "ds-arch",
-                    "fromSide": "right",
-                    "toSide": "left",
-                    "strokeClass": "wb-edge-data"
+                    "fromSide": "top",
+                    "toSide": "top",
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 164,
+                        "y": 72
+                      },
+                      {
+                        "x": 784,
+                        "y": 72
+                      }
+                    ]
                   },
                   {
                     "id": "sc-e3",
@@ -6919,9 +7930,23 @@
                     "id": "sc-e4",
                     "from": "g-mib",
                     "to": "ds-live",
-                    "fromSide": "right",
+                    "fromSide": "bottom",
                     "toSide": "left",
-                    "strokeClass": "wb-edge-data"
+                    "strokeClass": "wb-edge-data",
+                    "waypoints": [
+                      {
+                        "x": 164,
+                        "y": 446
+                      },
+                      {
+                        "x": 632,
+                        "y": 446
+                      },
+                      {
+                        "x": 632,
+                        "y": 255
+                      }
+                    ]
                   },
                   {
                     "id": "sc-e5",
@@ -6931,7 +7956,7 @@
                     "toSide": "left",
                     "label": "retry ×1",
                     "strokeClass": "wb-edge-meta",
-                    "dashed": true
+                    "dashed": false
                   }
                 ],
                 "legend": [
@@ -7175,7 +8200,7 @@
                           "point-color",
                           "tabular-nums"
                         ],
-                        "previewSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Status Badge 2D\"><rect x=\"16\" y=\"24\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"44\" fill=\"var(--wb-ok)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">✓</text><text x=\"44\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">passed</text><rect x=\"126\" y=\"24\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"44\" fill=\"var(--wb-wait)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">○</text><text x=\"154\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">not run</text><rect x=\"16\" y=\"72\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"92\" fill=\"var(--wb-stop)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◇</text><text x=\"44\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">blocker</text><rect x=\"126\" y=\"72\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"92\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◌</text><text x=\"154\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">576 / 577</text></svg>",
+                        "previewSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Status Badge 2D\"><rect x=\"16\" y=\"24\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"44\" fill=\"var(--wb-ok)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">✓</text><text x=\"44\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">passed</text><rect x=\"126\" y=\"24\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"44\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">○</text><text x=\"154\" y=\"44\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">not run</text><rect x=\"16\" y=\"72\" width=\"96\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"30\" y=\"92\" fill=\"var(--wb-stop)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◇</text><text x=\"44\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">blocker</text><rect x=\"126\" y=\"72\" width=\"98\" height=\"32\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><text x=\"140\" y=\"92\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"700\">◌</text><text x=\"154\" y=\"92\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"10.5\">576 / 577</text></svg>",
                         "preview25DSvg": "<svg viewBox=\"0 0 240 132\" width=\"100%\" height=\"132\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Status Badge 2.5D\"><rect x=\"28\" y=\"34\" width=\"184\" height=\"64\" rx=\"2\" fill=\"var(--wb-band)\" stroke=\"var(--wb-rule)\" stroke-width=\"1\"/><rect x=\"20\" y=\"26\" width=\"184\" height=\"64\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-rule-ink)\" stroke-width=\"1.2\"/><text x=\"42\" y=\"54\" fill=\"var(--wb-ok)\" font-family=\"var(--wb-font-mono)\" font-size=\"12\" font-weight=\"700\">✓</text><text x=\"58\" y=\"54\" fill=\"var(--wb-ink)\" font-family=\"var(--wb-font-mono)\" font-size=\"11\" font-weight=\"600\">point-color glyph</text><text x=\"42\" y=\"74\" fill=\"var(--wb-mid)\" font-family=\"var(--wb-font-mono)\" font-size=\"9.5\">neutral ground · 1px rule</text></svg>"
                       },
                       {
@@ -7461,7 +8486,7 @@
                     "recommended": true,
                     "targetId": "opt-isolated-polaris",
                     "previewKind": "svg",
-                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Isolated Polaris REST Catalog topology\"><rect x=\"8\" y=\"16\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-spark\" x=\"13\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-trino\" x=\"13\" y=\"66\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 84 31 L 102 31 L 102 52 L 114 52 M 84 73 L 102 73 L 102 52\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.4\"/><rect x=\"114\" y=\"26\" width=\"88\" height=\"52\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.8\"/><use href=\"#brand-polaris\" x=\"120\" y=\"35\" width=\"14\" height=\"14\"/><text x=\"165\" y=\"46\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"var(--wb-ink)\">Polaris</text><text x=\"158\" y=\"64\" text-anchor=\"middle\" font-size=\"8.5\" fill=\"var(--wb-mid)\">OAuth2 · RBAC</text><path d=\"M 202 42 L 222 31 M 202 62 L 222 73\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.3\" stroke-dasharray=\"4 3\"/><rect x=\"222\" y=\"16\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">Postgres</text><rect x=\"222\" y=\"58\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3</text></svg>",
+                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Isolated Polaris REST Catalog topology\"><rect x=\"8\" y=\"16\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-spark\" x=\"13\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"76\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><use href=\"#brand-trino\" x=\"13\" y=\"66\" width=\"14\" height=\"14\"/><text x=\"53\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 84 31 L 102 31 L 102 52 L 114 52 M 84 73 L 102 73 L 102 52\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.4\"/><rect x=\"114\" y=\"26\" width=\"88\" height=\"52\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.8\"/><use href=\"#brand-polaris\" x=\"120\" y=\"35\" width=\"14\" height=\"14\"/><text x=\"165\" y=\"46\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"700\" fill=\"var(--wb-ink)\">Polaris</text><text x=\"158\" y=\"64\" text-anchor=\"middle\" font-size=\"8.5\" fill=\"var(--wb-mid)\">OAuth2 · RBAC</text><path d=\"M 202 42 L 222 31 M 202 62 L 222 73\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.3\"/><rect x=\"222\" y=\"16\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">Postgres</text><rect x=\"222\" y=\"58\" width=\"70\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"257\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3</text></svg>",
                     "pros": [
                       "Short-lived OAuth2 vended credentials keep raw MinIO keys off compute engines.",
                       "Single Iceberg REST catalog mediates Spark 3.5 and Trino atomically."
@@ -7477,7 +8502,7 @@
                     "brandIcon": "postgresql",
                     "targetId": "opt-embedded-catalog",
                     "previewKind": "svg",
-                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Embedded JDBC Catalog topology\"><rect x=\"8\" y=\"16\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 82 31 L 194 31 M 82 73 L 194 37\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\" stroke-dasharray=\"5 3\"/><path d=\"M 82 38 L 194 73 M 82 73 L 194 73\" fill=\"none\" stroke=\"var(--wb-mid)\" stroke-width=\"1.1\"/><rect x=\"112\" y=\"42\" width=\"68\" height=\"20\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-stop)\" stroke-width=\"1\"/><text x=\"146\" y=\"55\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"600\" fill=\"var(--wb-stop)\">direct creds</text><rect x=\"194\" y=\"16\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><use href=\"#brand-postgresql\" x=\"200\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"252\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">JDBC Postgres</text><rect x=\"194\" y=\"58\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"243\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3 (raw)</text></svg>",
+                    "optionSvg": "<svg viewBox=\"0 0 300 104\" width=\"300\" height=\"104\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"Embedded JDBC Catalog topology\"><rect x=\"8\" y=\"16\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"35\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Spark 3.5</text><rect x=\"8\" y=\"58\" width=\"74\" height=\"30\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><text x=\"45\" y=\"77\" text-anchor=\"middle\" font-size=\"10\" font-weight=\"600\" fill=\"var(--wb-ink)\">Trino</text><path d=\"M 82 31 L 194 31 M 82 73 L 194 37\" fill=\"none\" stroke=\"var(--wb-ink)\" stroke-width=\"1.2\"/><path d=\"M 82 38 L 194 73 M 82 73 L 194 73\" fill=\"none\" stroke=\"var(--wb-mid)\" stroke-width=\"1.1\"/><rect x=\"112\" y=\"42\" width=\"68\" height=\"20\" rx=\"2\" fill=\"var(--wb-paper)\" stroke=\"var(--wb-stop)\" stroke-width=\"1\"/><text x=\"146\" y=\"55\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"600\" fill=\"var(--wb-stop)\">direct creds</text><rect x=\"194\" y=\"16\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><use href=\"#brand-postgresql\" x=\"200\" y=\"24\" width=\"14\" height=\"14\"/><text x=\"252\" y=\"35\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">JDBC Postgres</text><rect x=\"194\" y=\"58\" width=\"98\" height=\"30\" rx=\"2\" fill=\"var(--wb-el-3)\" stroke=\"var(--wb-eg-3)\" stroke-width=\"1.1\"/><text x=\"243\" y=\"77\" text-anchor=\"middle\" font-size=\"9.5\" fill=\"var(--wb-ink)\">MinIO S3 (raw)</text></svg>",
                     "pros": [
                       "Drops one Compose container and saves ~320 MiB local RAM."
                     ],
@@ -7921,8 +8946,8 @@
                     "owner": "platform-eng",
                     "agent": {
                       "type": "developer",
-                      "runtime": "antigravity",
-                      "model": "gemini-3.1-pro",
+                      "runtime": "grok",
+                      "model": "grok-4",
                       "effort": "high",
                       "verified": true,
                       "source": "3-execution/task-02.md"
@@ -7935,8 +8960,8 @@
                     "summary": "Recorded in 3-execution/task-02.md dispatch receipt.",
                     "provenance": {
                       "label": "dispatch",
-                      "runtime": "antigravity",
-                      "model": "gemini-3.1-pro",
+                      "runtime": "grok",
+                      "model": "grok-4",
                       "effort": "high",
                       "commit": "6c42b18e",
                       "rev": "r2",
@@ -8327,8 +9352,8 @@
                 "id": "fig-verif-pipeline",
                 "title": "8-Tier Verification Pipeline → Cutover Gate",
                 "chartKind": "pipeline",
-                "width": 1372,
-                "height": 158,
+                "width": 1466,
+                "height": 236,
                 "targetId": "sec-verif-pipeline",
                 "nodes": [
                   {
@@ -8336,10 +9361,10 @@
                     "label": "Static",
                     "sublabel": "3 passed ✓",
                     "brandIcon": "python",
-                    "x": 20,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 24,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -8353,10 +9378,10 @@
                     "label": "Unit",
                     "sublabel": "476 passed ✓",
                     "brandIcon": "typescript",
-                    "x": 170,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 184,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -8370,10 +9395,10 @@
                     "label": "Packaging",
                     "sublabel": "3 passed ✓",
                     "brandIcon": "docker",
-                    "x": 320,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 344,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -8387,10 +9412,10 @@
                     "label": "Spark",
                     "sublabel": "3 passed ✓",
                     "brandIcon": "spark",
-                    "x": 470,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 504,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -8404,10 +9429,10 @@
                     "label": "Iceberg",
                     "sublabel": "48 passed ✓",
                     "brandIcon": "iceberg",
-                    "x": 620,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 664,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -8421,10 +9446,10 @@
                     "label": "Airflow",
                     "sublabel": "1 passed ✓",
                     "brandIcon": "airflow",
-                    "x": 770,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 824,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -8438,10 +9463,10 @@
                     "label": "Service",
                     "sublabel": "42 passed ✓",
                     "brandIcon": "trino",
-                    "x": 920,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 984,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "passed",
@@ -8455,10 +9480,10 @@
                     "label": "Live",
                     "sublabel": "◌ not run",
                     "brandIcon": "minio",
-                    "x": 1070,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 1144,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 3,
                     "kind": "bar",
                     "status": "not run",
@@ -8471,10 +9496,10 @@
                     "id": "rp-cutover",
                     "label": "Cutover Gate",
                     "sublabel": "2 blockers — hold",
-                    "x": 1220,
-                    "y": 46,
-                    "w": 132,
-                    "h": 92,
+                    "x": 1304,
+                    "y": 72,
+                    "w": 138,
+                    "h": 96,
                     "level": 4,
                     "status": "blocked",
                     "cutoverPin": "R1 · R2",
@@ -9899,16 +10924,16 @@
           "notes": "Recorded in 3-execution/task-02.md dispatch receipt.",
           "agent": {
             "type": "developer",
-            "runtime": "antigravity",
-            "model": "gemini-3.1-pro",
+            "runtime": "grok",
+            "model": "grok-4",
             "effort": "high",
             "verified": true,
             "source": "3-execution/task-02.md"
           },
           "provenance": {
             "label": "dispatch",
-            "runtime": "antigravity",
-            "model": "gemini-3.1-pro",
+            "runtime": "grok",
+            "model": "grok-4",
             "effort": "high",
             "commit": "6c42b18e",
             "rev": "r2",
@@ -10384,6 +11409,290 @@
           "sourcePath": "packages/analytics-ui/src/styles/print.css",
           "sourceLine": 19,
           "status": "open"
+        },
+        "cb-root": {
+          "targetId": "cb-root",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "codebase",
+          "label": "Codebase structure",
+          "notes": "4 modules, 6 public classes/interfaces, 18 typed public methods."
+        },
+        "cb-mod-core-ipc": {
+          "targetId": "cb-mod-core-ipc",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_core.ipc",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/",
+          "notes": "Zero-copy Apache Arrow IPC encoding and schema contract enforcement."
+        },
+        "cb-sym-arrow-encoder": {
+          "targetId": "cb-sym-arrow-encoder",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "ArrowBatchEncoder",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 24,
+          "notes": "Encodes and validates row batches into strict Arrow IPC stream frames."
+        },
+        "cb-m-encode-batch": {
+          "targetId": "cb-m-encode-batch",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "ArrowBatchEncoder.encode_batch",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 42,
+          "notes": "encode_batch(rows, schema) -> RecordBatch — Serializes typed event mappings into an immutable Arrow RecordBatch."
+        },
+        "cb-m-validate-schema": {
+          "targetId": "cb-m-validate-schema",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "ArrowBatchEncoder.validate_schema",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 78,
+          "notes": "validate_schema(batch, expected) -> SchemaReport — Checks column nullability, field order, and timestamp timezone invariants."
+        },
+        "cb-m-write-ipc-stream": {
+          "targetId": "cb-m-write-ipc-stream",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "ArrowBatchEncoder.write_ipc_stream",
+          "sourcePath": "packages/analytics-core/src/analytics_core/ipc/encoder.py",
+          "sourceLine": 114,
+          "notes": "write_ipc_stream(batches, sink) -> int — Writes zero-copy Arrow IPC frames to sink and returns total row count."
+        },
+        "cb-mod-catalog": {
+          "targetId": "cb-mod-catalog",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_platform.catalog",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/",
+          "notes": "Polaris REST OAuth2 client and atomic Iceberg v2 snapshot/manifest coordination."
+        },
+        "cb-sym-polaris-client": {
+          "targetId": "cb-sym-polaris-client",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "PolarisCatalogClient",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 38,
+          "notes": "Authenticates via OAuth2 and vends short-lived MinIO S3 credentials per table."
+        },
+        "cb-m-refresh-oauth": {
+          "targetId": "cb-m-refresh-oauth",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "PolarisCatalogClient.refresh_oauth_token",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 142,
+          "notes": "refresh_oauth_token(skew_margin_s=60) -> AccessToken — Refreshes Polaris OAuth2 bearer token under single-flight lock (tracks blocker R1)."
+        },
+        "cb-m-vend-s3": {
+          "targetId": "cb-m-vend-s3",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "PolarisCatalogClient.vend_s3_credentials",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 176,
+          "notes": "vend_s3_credentials(ns, table) -> ScopedS3Creds — Requests table-scoped temporary S3 credentials for Spark and Trino workers."
+        },
+        "cb-m-load-meta": {
+          "targetId": "cb-m-load-meta",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "PolarisCatalogClient.load_table_metadata",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/catalog/polaris_auth.py",
+          "sourceLine": 210,
+          "notes": "load_table_metadata(table_id) -> TableMetadata — Fetches current Iceberg v2 manifest pointer and schema version from Polaris REST."
+        },
+        "cb-sym-iceberg-manager": {
+          "targetId": "cb-sym-iceberg-manager",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "IcebergSnapshotManager",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 44,
+          "notes": "Commits atomic Bronze/Silver snapshots and manages manifest compaction leases."
+        },
+        "cb-m-commit-snap": {
+          "targetId": "cb-m-commit-snap",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "IcebergSnapshotManager.commit_snapshot",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 98,
+          "notes": "commit_snapshot(table_id, files) -> SnapshotId — Appends immutable Parquet files atomically with optimistic snapshot concurrency."
+        },
+        "cb-m-compact-manifests": {
+          "targetId": "cb-m-compact-manifests",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "IcebergSnapshotManager.compact_manifests",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 218,
+          "notes": "compact_manifests(table_id, ttl_s=30) -> Receipt — Rewrites small Iceberg manifests with table-level lease retry (tracks blocker R2)."
+        },
+        "cb-m-expire-snaps": {
+          "targetId": "cb-m-expire-snaps",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "IcebergSnapshotManager.expire_snapshots",
+          "sourcePath": "packages/analytics-core/src/analytics_core/iceberg/compaction.py",
+          "sourceLine": 264,
+          "notes": "expire_snapshots(table_id, older_than) -> int — Prunes expired snapshots while honoring protected audit tags."
+        },
+        "cb-mod-eventsync": {
+          "targetId": "cb-mod-eventsync",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_platform.domains.event_sync",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/",
+          "notes": "Deterministic window-recount reconciliation engine and recount_exhausted audit writer."
+        },
+        "cb-sym-window-reconciler": {
+          "targetId": "cb-sym-window-reconciler",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "class",
+          "label": "WindowReconciler",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 68,
+          "notes": "Compares upstream manifest counts against Bronze rows and executes one bounded re-read."
+        },
+        "cb-m-reconciler-run": {
+          "targetId": "cb-m-reconciler-run",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "WindowReconciler.run",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 102,
+          "notes": "run(unit, reread=None) -> Outcome — Promotes matching units to Silver or routes second mismatch to 4b due hold."
+        },
+        "cb-m-compare-counts": {
+          "targetId": "cb-m-compare-counts",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "WindowReconciler.compare_counts",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 124,
+          "notes": "compare_counts(expected, landed) -> CountDelta — Computes exact row drift and triggers bounded scoped re-read when non-zero."
+        },
+        "cb-m-hold-due": {
+          "targetId": "cb-m-hold-due",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "WindowReconciler.hold_unit_as_due",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/recount.py",
+          "sourceLine": 136,
+          "notes": "hold_unit_as_due(unit, delta) -> Outcome — Halts cursor advancement and schedules jittered retry without silent data drop."
+        },
+        "cb-sym-audit-writer": {
+          "targetId": "cb-sym-audit-writer",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "interface",
+          "label": "RecountAuditWriter",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 26,
+          "notes": "Append-only persistence contract recording recount_exhausted events into bronze.recount_audit."
+        },
+        "cb-m-append-exhausted": {
+          "targetId": "cb-m-append-exhausted",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "RecountAuditWriter.append_exhausted",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 52,
+          "notes": "append_exhausted(win_id, exp, landed) -> Record — Writes immutable recount_exhausted event after the second consecutive mismatch."
+        },
+        "cb-m-audit-latest": {
+          "targetId": "cb-m-audit-latest",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "RecountAuditWriter.latest",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 74,
+          "notes": "latest(window_id) -> AuditRecord | None — Returns most recent recount audit entry for unit verification assertions."
+        },
+        "cb-m-list-due": {
+          "targetId": "cb-m-list-due",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "RecountAuditWriter.list_due_windows",
+          "sourcePath": "packages/analytics-platform/src/analytics_platform/domains/event_sync/audit.py",
+          "sourceLine": 92,
+          "notes": "list_due_windows(feed, limit=100) -> list[str] — Lists window IDs held in due state awaiting retry pickup."
+        },
+        "cb-mod-ui": {
+          "targetId": "cb-mod-ui",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "module",
+          "label": "analytics_ui.components",
+          "sourcePath": "packages/analytics-ui/src/components/",
+          "notes": "Domain-agnostic TypeScript UI primitives rendering SurfaceCard and sync specimens."
+        },
+        "cb-sym-surface-card": {
+          "targetId": "cb-sym-surface-card",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "interface",
+          "label": "SurfaceCard",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 42,
+          "notes": "Neutral drafting card specification with radius, elevation ladder, and 0.14 dark rim."
+        },
+        "cb-m-render-surface": {
+          "targetId": "cb-m-render-surface",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "SurfaceCard.renderSyncSurface",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 54,
+          "notes": "renderSyncSurface(spec: SurfaceSpec): HTMLElement — Renders a token-synced architectural SurfaceCard bound to live geometry controls."
+        },
+        "cb-m-resolve-tokens": {
+          "targetId": "cb-m-resolve-tokens",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "SurfaceCard.resolveElevationTokens",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 86,
+          "notes": "resolveElevationTokens(mode, theme): SurfaceTokens — Maps elevation step to pure neutral light (#eb..#ff) or dark (#16..#3a) tokens."
+        },
+        "cb-m-measure-contrast": {
+          "targetId": "cb-m-measure-contrast",
+          "pageId": "design-platform",
+          "artifactId": "analytics-platform-codebase",
+          "kind": "method",
+          "label": "SurfaceCard.measureContrastRatio",
+          "sourcePath": "packages/analytics-ui/src/components/SurfaceCard.tsx",
+          "sourceLine": 118,
+          "notes": "measureContrastRatio(fg: string, bg: string): number — Verifies WCAG contrast ratio (>= 10:1 target) across specimen grounds."
         }
       },
       "feedbackDispositions": [

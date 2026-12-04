@@ -11,7 +11,7 @@
  * - Opt-in causal step playback (Prev / Play / Next, keyboard shortcuts, reduced-motion safe)
  */
 
-import { formatAgentAttribution, statusClass, statusToTone } from "./state";
+import { formatAgentAttribution, runtimeIconId, statusClass, statusToTone } from "./state";
 import type {
   EdgeStrokeClass,
   FigureContainer,
@@ -59,12 +59,12 @@ interface Anchor {
   side: "left" | "right" | "top" | "bottom";
 }
 
-function chooseSides(
+function resolveSideNames(
   from: FigureNode,
   to: FigureNode,
-  fromSide?: "left" | "right" | "top" | "bottom",
-  toSide?: "left" | "right" | "top" | "bottom"
-): { from: Anchor; to: Anchor } {
+  fromSide?: Anchor["side"],
+  toSide?: Anchor["side"]
+): { fromSide: Anchor["side"]; toSide: Anchor["side"] } {
   const fcx = from.x + from.w / 2;
   const fcy = from.y + from.h / 2;
   const tcx = to.x + to.w / 2;
@@ -92,22 +92,32 @@ function chooseSides(
         ? "top"
         : "bottom");
 
+  return { fromSide: resolvedFrom, toSide: resolvedTo };
+}
+
+function chooseSides(
+  from: FigureNode,
+  to: FigureNode,
+  fromSide?: "left" | "right" | "top" | "bottom",
+  toSide?: "left" | "right" | "top" | "bottom"
+): { from: Anchor; to: Anchor } {
+  const sides = resolveSideNames(from, to, fromSide, toSide);
   return {
-    from: anchorPoint(from, resolvedFrom),
-    to: anchorPoint(to, resolvedTo),
+    from: anchorPoint(from, sides.fromSide),
+    to: anchorPoint(to, sides.toSide),
   };
 }
 
-function anchorPoint(node: FigureNode, side: Anchor["side"]): Anchor {
+function anchorPoint(node: FigureNode, side: Anchor["side"], offset = 0): Anchor {
   switch (side) {
     case "left":
-      return { x: node.x, y: node.y + node.h / 2, side };
+      return { x: node.x, y: node.y + node.h / 2 + offset, side };
     case "right":
-      return { x: node.x + node.w, y: node.y + node.h / 2, side };
+      return { x: node.x + node.w, y: node.y + node.h / 2 + offset, side };
     case "top":
-      return { x: node.x + node.w / 2, y: node.y, side };
+      return { x: node.x + node.w / 2 + offset, y: node.y, side };
     case "bottom":
-      return { x: node.x + node.w / 2, y: node.y + node.h, side };
+      return { x: node.x + node.w / 2 + offset, y: node.y + node.h, side };
   }
 }
 
@@ -139,11 +149,31 @@ function simplifyCollinear(points: FigurePoint[]): FigurePoint[] {
 export function computeOrthogonalPoints(
   from: FigureNode,
   to: FigureNode,
-  edge: FigureEdge
+  edge: FigureEdge,
+  fromOverride?: Anchor,
+  toOverride?: Anchor
 ): FigurePoint[] {
-  const { from: a, to: b } = chooseSides(from, to, edge.fromSide, edge.toSide);
+  const defaultAnchors = chooseSides(from, to, edge.fromSide, edge.toSide);
+  const a = fromOverride ?? defaultAnchors.from;
+  const b = toOverride ?? defaultAnchors.to;
   if (edge.waypoints && edge.waypoints.length > 0) {
-    return simplifyCollinear([{ x: a.x, y: a.y }, ...edge.waypoints, { x: b.x, y: b.y }]);
+    const wp = edge.waypoints;
+    const pts: FigurePoint[] = [{ x: a.x, y: a.y }];
+    const isFromH = a.side === "left" || a.side === "right";
+    const isToH = b.side === "left" || b.side === "right";
+    const wp0 = wp[0]!;
+    if (Math.abs(a.x - wp0.x) > 0.5 && Math.abs(a.y - wp0.y) > 0.5) {
+      pts.push(isFromH ? { x: wp0.x, y: a.y } : { x: a.x, y: wp0.y });
+    }
+    for (const p of wp) {
+      pts.push({ x: p.x, y: p.y });
+    }
+    const wpLast = wp[wp.length - 1]!;
+    if (Math.abs(wpLast.x - b.x) > 0.5 && Math.abs(wpLast.y - b.y) > 0.5) {
+      pts.push(isToH ? { x: wpLast.x, y: b.y } : { x: b.x, y: wpLast.y });
+    }
+    pts.push({ x: b.x, y: b.y });
+    return simplifyCollinear(pts);
   }
 
   const pts: FigurePoint[] = [{ x: a.x, y: a.y }];
@@ -193,6 +223,212 @@ export function computeOrthogonalPoints(
 
   pts.push({ x: b.x, y: b.y });
   return simplifyCollinear(pts);
+}
+
+/**
+ * Computes overlap-free orthogonal polylines for all edges in a diagram:
+ * 1. Distributes exit/entry ports symmetrically whenever multiple edges share a `(nodeId, side)`.
+ * 2. Staggers parallel auto-routed `midX`/`midY` corridors (±12px) whenever vertical or horizontal
+ *    middle spans would otherwise overlap within 4px.
+ */
+export function computeAllEdgePolylines(
+  edges: FigureEdge[],
+  nodeMap: Map<string, FigureNode>
+): FigurePoint[][] {
+  interface PortSlot {
+    edgeIdx: number;
+    isFrom: boolean;
+    otherCoord: number;
+    dirRank: number;
+  }
+
+  const resolved: Array<{
+    from: FigureNode;
+    to: FigureNode;
+    fromSide: Anchor["side"];
+    toSide: Anchor["side"];
+  } | null> = edges.map((e) => {
+    const fn = nodeMap.get(e.from);
+    const tn = nodeMap.get(e.to);
+    if (!fn || !tn) return null;
+    const sides = resolveSideNames(fn, tn, e.fromSide, e.toSide);
+    return { from: fn, to: tn, fromSide: sides.fromSide, toSide: sides.toSide };
+  });
+
+  // Joint port allocation across BOTH outgoing & incoming endpoints per (nodeId, side)
+  // so reciprocal A -> B and B -> A edges occupy distinct parallel slots and never superimpose.
+  const portGroups = new Map<string, PortSlot[]>();
+
+  resolved.forEach((info, idx) => {
+    if (!info) return;
+    const e = edges[idx]!;
+    const fcx = info.from.x + info.from.w / 2;
+    const fcy = info.from.y + info.from.h / 2;
+    const tcx = info.to.x + info.to.w / 2;
+    const tcy = info.to.y + info.to.h / 2;
+    const fromH = info.fromSide === "left" || info.fromSide === "right";
+    const toH = info.toSide === "left" || info.toSide === "right";
+    // Canonical edge direction rank keeps reciprocal A->B (top/left rail) & B->A (bottom/right rail) parallel without crossing
+    const dirRank =
+      Math.abs(tcx - fcx) >= Math.abs(tcy - fcy)
+        ? tcx >= fcx
+          ? -1
+          : 1
+        : tcy >= fcy
+          ? -1
+          : 1;
+
+    const outKey = `${e.from}:${info.fromSide}`;
+    const outList = portGroups.get(outKey) ?? [];
+    outList.push({
+      edgeIdx: idx,
+      isFrom: true,
+      otherCoord: fromH ? tcy : tcx,
+      dirRank,
+    });
+    portGroups.set(outKey, outList);
+
+    const inKey = `${e.to}:${info.toSide}`;
+    const inList = portGroups.get(inKey) ?? [];
+    inList.push({
+      edgeIdx: idx,
+      isFrom: false,
+      otherCoord: toH ? fcy : fcx,
+      dirRank,
+    });
+    portGroups.set(inKey, inList);
+  });
+
+  const fromAnchors: Array<Anchor | undefined> = new Array(edges.length);
+  const toAnchors: Array<Anchor | undefined> = new Array(edges.length);
+
+  for (const slots of portGroups.values()) {
+    slots.sort((a, b) => {
+      if (Math.abs(a.otherCoord - b.otherCoord) > 0.5) return a.otherCoord - b.otherCoord;
+      if (a.dirRank !== b.dirRank) return a.dirRank - b.dirRank;
+      if (a.isFrom !== b.isFrom) return a.isFrom ? -1 : 1;
+      return a.edgeIdx - b.edgeIdx;
+    });
+    const count = slots.length;
+    slots.forEach((slot, rank) => {
+      const info = resolved[slot.edgeIdx];
+      if (!info) return;
+      const node = slot.isFrom ? info.from : info.to;
+      const side = slot.isFrom ? info.fromSide : info.toSide;
+      let offset = 0;
+      if (count > 1) {
+        const sideLen = side === "left" || side === "right" ? node.h : node.w;
+        const usable = Math.max(12, sideLen - 28);
+        const step = Math.min(18, usable / (count - 1));
+        offset = Math.round((rank - (count - 1) / 2) * step * 10) / 10;
+      }
+      const pt = anchorPoint(node, side, offset);
+      if (slot.isFrom) {
+        fromAnchors[slot.edgeIdx] = pt;
+      } else {
+        toAnchors[slot.edgeIdx] = pt;
+      }
+    });
+  }
+
+  const placedVCorridors: Array<{ x: number; yMin: number; yMax: number }> = [];
+  const placedHCorridors: Array<{ y: number; xMin: number; xMax: number }> = [];
+  const CORRIDOR_STEP = 12;
+
+  return edges.map((edge, idx) => {
+    const info = resolved[idx];
+    if (!info) return [];
+    const pts = computeOrthogonalPoints(
+      info.from,
+      info.to,
+      edge,
+      fromAnchors[idx],
+      toAnchors[idx]
+    );
+    if (edge.waypoints && edge.waypoints.length > 0) {
+      return pts;
+    }
+
+    // Stagger parallel auto-routed mid-corridors so orthogonal wires never overlap
+    if (pts.length === 4) {
+      const p0 = pts[0]!;
+      const p1 = pts[1]!;
+      const p2 = pts[2]!;
+      const p3 = pts[3]!;
+      const isMidVertical =
+        Math.abs(p1.x - p2.x) < 0.5 && Math.abs(p1.y - p2.y) > 2;
+      const isMidHorizontal =
+        Math.abs(p1.y - p2.y) < 0.5 && Math.abs(p1.x - p2.x) > 2;
+
+      if (isMidVertical) {
+        const yMin = Math.min(p1.y, p2.y);
+        const yMax = Math.max(p1.y, p2.y);
+        const minBound = Math.min(p0.x, p3.x) + 10;
+        const maxBound = Math.max(p0.x, p3.x) - 10;
+        const overlapsV = (cx: number): boolean =>
+          placedVCorridors.some(
+            (c) =>
+              Math.abs(c.x - cx) <= 4 &&
+              Math.min(yMax, c.yMax) > Math.max(yMin, c.yMin) + 2
+          );
+        let chosenX = p1.x;
+        if (overlapsV(chosenX)) {
+          for (let k = 1; k <= 8; k++) {
+            const delta = Math.ceil(k / 2) * CORRIDOR_STEP * (k % 2 === 1 ? 1 : -1);
+            const cand = Math.round((p1.x + delta) * 10) / 10;
+            if (maxBound > minBound && (cand < minBound || cand > maxBound)) continue;
+            if (!overlapsV(cand)) {
+              chosenX = cand;
+              break;
+            }
+          }
+        }
+        placedVCorridors.push({ x: chosenX, yMin, yMax });
+        if (chosenX !== p1.x) {
+          return simplifyCollinear([
+            p0,
+            { x: chosenX, y: p1.y },
+            { x: chosenX, y: p2.y },
+            p3,
+          ]);
+        }
+      } else if (isMidHorizontal) {
+        const xMin = Math.min(p1.x, p2.x);
+        const xMax = Math.max(p1.x, p2.x);
+        const minBound = Math.min(p0.y, p3.y) + 10;
+        const maxBound = Math.max(p0.y, p3.y) - 10;
+        const overlapsH = (cy: number): boolean =>
+          placedHCorridors.some(
+            (c) =>
+              Math.abs(c.y - cy) <= 4 &&
+              Math.min(xMax, c.xMax) > Math.max(xMin, c.xMin) + 2
+          );
+        let chosenY = p1.y;
+        if (overlapsH(chosenY)) {
+          for (let k = 1; k <= 8; k++) {
+            const delta = Math.ceil(k / 2) * CORRIDOR_STEP * (k % 2 === 1 ? 1 : -1);
+            const cand = Math.round((p1.y + delta) * 10) / 10;
+            if (maxBound > minBound && (cand < minBound || cand > maxBound)) continue;
+            if (!overlapsH(cand)) {
+              chosenY = cand;
+              break;
+            }
+          }
+        }
+        placedHCorridors.push({ y: chosenY, xMin, xMax });
+        if (chosenY !== p1.y) {
+          return simplifyCollinear([
+            p0,
+            { x: p1.x, y: chosenY },
+            { x: p2.x, y: chosenY },
+            p3,
+          ]);
+        }
+      }
+    }
+
+    return pts;
+  });
 }
 
 interface VerticalSegment {
@@ -353,7 +589,7 @@ function recomposeDiagramVertical(spec: FigureDiagramSpec): FigureDiagramSpec {
   const padX = 24;
   const padY = 20;
   const cardW = 312;
-  const gapY = 42;
+  const gapY = 44;
   let y = padY;
 
   const nodes: FigureNode[] = ordered.map((n) => {
@@ -364,24 +600,53 @@ function recomposeDiagramVertical(spec: FigureDiagramSpec): FigureDiagramSpec {
   });
 
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const rowIndexById = new Map(nodes.map((n, idx) => [n.id, idx]));
+  const nodeRight = padX + cardW;
+  let bypassLaneIdx = 0;
+  let maxBypassLabelHalf = 36;
+
   const edges: FigureEdge[] = spec.edges.map((e) => {
     const fromNode = nodeMap.get(e.from);
     const toNode = nodeMap.get(e.to);
-    if (fromNode && toNode) {
-      const goingDown = toNode.y >= fromNode.y;
+    const fromRow = rowIndexById.get(e.from);
+    const toRow = rowIndexById.get(e.to);
+    if (fromNode && toNode && fromRow !== undefined && toRow !== undefined) {
+      // Keep adjacent downward edges centered down the spine; route every non-adjacent
+      // or upward edge into its own dedicated right-gutter bypass lane so wires & labels never stack.
+      if (toRow === fromRow + 1) {
+        return {
+          ...e,
+          waypoints: undefined,
+          fromSide: "bottom",
+          toSide: "top",
+        };
+      }
+      const laneX = nodeRight + 28 + bypassLaneIdx * 28;
+      bypassLaneIdx += 1;
+      if (e.label) {
+        const half = Math.max(24, (e.label.length * 6.5 + 16) / 2);
+        if (half > maxBypassLabelHalf) maxBypassLabelHalf = half;
+      }
+      const midY = Math.round(((fromNode.y + fromNode.h / 2) + (toNode.y + toNode.h / 2)) / 2);
       return {
         ...e,
-        waypoints: undefined,
-        fromSide: goingDown ? "bottom" : "right",
-        toSide: goingDown ? "top" : "right",
+        fromSide: "right",
+        toSide: "right",
+        waypoints: [{ x: laneX, y: midY }],
       };
     }
     return { ...e, waypoints: undefined };
   });
 
+  const rightmostLaneX = bypassLaneIdx > 0 ? nodeRight + 28 + (bypassLaneIdx - 1) * 28 : nodeRight;
+  const totalWidth =
+    bypassLaneIdx > 0
+      ? Math.max(cardW + padX * 2 + 24, Math.ceil(rightmostLaneX + maxBypassLabelHalf + 18))
+      : cardW + padX * 2 + 24;
+
   return {
     ...spec,
-    width: cardW + padX * 2 + 24,
+    width: totalWidth,
     height: Math.max(240, y + padY - gapY + 16),
     containers: [],
     nodes,
@@ -716,8 +981,8 @@ export function createInteractiveFigureStage(
           y: c.y,
           width: c.w,
           height: c.h,
-          rx: 2,
-          class: `wb-container-rect wb-el-${c.level}`,
+          rx: c.level === 1 ? 3 : 2,
+          class: `wb-container-rect wb-el-${c.level}${c.dashed === true ? " is-dashed" : ""}`,
         })
       );
       const badgeReserve = c.badge ? Math.max(36, c.badge.length * 6.5 + 14) : 0;
@@ -759,14 +1024,9 @@ export function createInteractiveFigureStage(
     }
     vp.appendChild(containersLayer);
 
-    // 2. Orthogonal edges with 5px filleted elbows + wire-crossing bridges
+    // 2. Overlap-free orthogonal edges with port-offset distribution, corridor staggering & bridges
     const nodeMap = new Map<string, FigureNode>(activeSpec.nodes.map((n) => [n.id, n]));
-    const polylines: FigurePoint[][] = activeSpec.edges.map((e) => {
-      const fn = nodeMap.get(e.from);
-      const tn = nodeMap.get(e.to);
-      if (!fn || !tn) return [];
-      return computeOrthogonalPoints(fn, tn, e);
-    });
+    const polylines: FigurePoint[][] = computeAllEdgePolylines(activeSpec.edges, nodeMap);
     const verticalSegments = collectVerticalSegments(polylines);
 
     const edgesLayer = svgEl("g", { class: "wb-layer-edges" });
@@ -779,12 +1039,85 @@ export function createInteractiveFigureStage(
 
     const isLiveNodeStatus = (status?: string): boolean => {
       const s = (status ?? "").trim().toLowerCase();
-      return s === "in-progress" || s === "in progress" || s === "open";
+      return s === "in-progress" || s === "in progress" || s === "active" || s === "wait" || s === "open";
     };
     const nodeStatusById = new Map<string, string | undefined>(
       activeSpec.nodes.map((n) => [n.id, n.status])
     );
     const incidentEdgeIds = new Map<string, string[]>();
+    const placedLabels: Array<{ x: number; y: number; w: number; h: number }> = [];
+
+    interface EdgeSegBox {
+      edgeIdx: number;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }
+    const allEdgeSegments: EdgeSegBox[] = [];
+    polylines.forEach((pts, ei) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p1 = pts[i]!;
+        const p2 = pts[i + 1]!;
+        allEdgeSegments.push({ edgeIdx: ei, x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+      }
+    });
+    const maxNodeRight = activeSpec.nodes.reduce((acc, n) => Math.max(acc, n.x + n.w), 0);
+    const maxGeomRight = Math.max(maxNodeRight, ...allEdgeSegments.map((s) => Math.max(s.x1, s.x2)));
+    let effectiveW = w;
+
+    const labelCollides = (
+      cx: number,
+      cy: number,
+      lw: number,
+      lh: number,
+      ownEdgeIdx: number,
+      checkNodes: boolean
+    ): boolean => {
+      const lx1 = cx - lw / 2;
+      const lx2 = cx + lw / 2;
+      const ly1 = cy - lh / 2;
+      const ly2 = cy + lh / 2;
+
+      // 1. Check against previously placed wire labels
+      if (
+        placedLabels.some(
+          (b) => Math.abs(cx - b.x) < (lw + b.w) / 2 + 4 && Math.abs(cy - b.y) < (lh + b.h) / 2 + 2
+        )
+      ) {
+        return true;
+      }
+
+      // 2. Check against all diagram node bounding boxes
+      if (
+        checkNodes &&
+        activeSpec.nodes.some(
+          (n) => lx1 < n.x + n.w + 3 && lx2 > n.x - 3 && ly1 < n.y + n.h + 3 && ly2 > n.y - 3
+        )
+      ) {
+        return true;
+      }
+
+      // 3. Check against ALL OTHER edges' vertical & horizontal wire segments (4px clearance)
+      const pad = 4;
+      for (const seg of allEdgeSegments) {
+        if (seg.edgeIdx === ownEdgeIdx) continue;
+        if (Math.abs(seg.y1 - seg.y2) < 0.5) {
+          const minX = Math.min(seg.x1, seg.x2);
+          const maxX = Math.max(seg.x1, seg.x2);
+          if (seg.y1 >= ly1 - pad && seg.y1 <= ly2 + pad && maxX >= lx1 - pad && minX <= lx2 + pad) {
+            return true;
+          }
+        } else if (Math.abs(seg.x1 - seg.x2) < 0.5) {
+          const minY = Math.min(seg.y1, seg.y2);
+          const maxY = Math.max(seg.y1, seg.y2);
+          if (seg.x1 >= lx1 - pad && seg.x1 <= lx2 + pad && maxY >= ly1 - pad && minY <= ly2 + pad) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
 
     activeSpec.edges.forEach((edge, idx) => {
       const fromList = incidentEdgeIds.get(edge.from) ?? [];
@@ -817,9 +1150,72 @@ export function createInteractiveFigureStage(
       edgePathMap.set(edge.id, path);
 
       if (edge.label) {
-        const anchor = labelAnchorForPolyline(pts);
-        const lg = svgEl("g", { class: "wb-wire-label-group" });
+        const baseAnchor = labelAnchorForPolyline(pts);
         const estW = Math.max(36, edge.label.length * 6.5 + 14);
+        const estH = 22;
+
+        const candidates: FigurePoint[] = [];
+        const pushCand = (cx: number, cy: number): void => {
+          candidates.push({
+            x: Math.round(Math.max(estW / 2 + 6, cx) * 10) / 10,
+            y: Math.round(Math.max(16, Math.min(h - 16, cy)) * 10) / 10,
+          });
+        };
+
+        // 1) Primary anchor on longest segment
+        pushCand(Math.min(w - estW / 2 - 6, baseAnchor.x), baseAnchor.y);
+
+        // 2) Points along every segment of this edge's own polyline (horizontal legs + fractional vertical offsets)
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p1 = pts[i]!;
+          const p2 = pts[i + 1]!;
+          const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          if (segLen < 24) continue;
+          for (const t of [0.5, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]) {
+            pushCand(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t);
+          }
+        }
+
+        // 3) Vertical stagger along primary lane X (clears flanking vertical segments above/below their spans)
+        for (let k = 1; k <= 14; k++) {
+          const delta = Math.ceil(k / 2) * 26 * (k % 2 === 1 ? 1 : -1);
+          pushCand(Math.min(w - estW / 2 - 6, baseAnchor.x), baseAnchor.y + delta);
+        }
+
+        // 4) Clean outer right-gutter callout strictly past every bypass wire (guaranteed zero wire/node overlap)
+        const outerX = maxGeomRight + estW / 2 + 12;
+        pushCand(outerX, baseAnchor.y);
+        for (let k = 1; k <= 16; k++) {
+          const delta = Math.ceil(k / 2) * 26 * (k % 2 === 1 ? 1 : -1);
+          pushCand(outerX, baseAnchor.y + delta);
+        }
+
+        let chosen = candidates[0]!;
+        let found = false;
+        for (const cand of candidates) {
+          if (!labelCollides(cand.x, cand.y, estW, estH, idx, true)) {
+            chosen = cand;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          // Relax node-clearance only if diagram is completely saturated; still forbid label & unrelated-wire overlap
+          for (const cand of candidates) {
+            if (!labelCollides(cand.x, cand.y, estW, estH, idx, false)) {
+              chosen = cand;
+              break;
+            }
+          }
+        }
+
+        const anchor = chosen;
+        placedLabels.push({ x: anchor.x, y: anchor.y, w: estW, h: estH });
+        if (anchor.x + estW / 2 + 12 > effectiveW) {
+          effectiveW = Math.ceil(anchor.x + estW / 2 + 12);
+        }
+
+        const lg = svgEl("g", { class: "wb-wire-label-group", "data-label-edge-id": edge.id });
         const bg = svgEl("rect", {
           x: anchor.x - estW / 2,
           y: anchor.y - 11,
@@ -842,6 +1238,11 @@ export function createInteractiveFigureStage(
       }
     });
 
+    if (effectiveW > w) {
+      svg.setAttribute("viewBox", `0 0 ${effectiveW} ${h}`);
+      svg.setAttribute("width", String(effectiveW));
+    }
+
     vp.appendChild(edgesLayer);
 
     // 3. Nodes with official icons, chips, and status tones
@@ -859,12 +1260,59 @@ export function createInteractiveFigureStage(
       return line2 ? [line1, line2] : [line1];
     };
 
+    const nodeStatusSemanticClasses = (status?: string): string => {
+      const s = (status ?? "").trim().toLowerCase();
+      if (!s) return "";
+      if (s === "in-progress" || s === "in progress" || s === "active" || s === "wait" || s === "open") {
+        return "is-status-active is-status-wait";
+      }
+      if (
+        s === "done" ||
+        s === "complete" ||
+        s === "passed" ||
+        s === "ready" ||
+        s === "locked" ||
+        s === "accepted" ||
+        s === "accept" ||
+        s === "resolved" ||
+        s === "fixed"
+      ) {
+        return "is-status-done is-status-ok";
+      }
+      if (s === "queued" || s === "planned") {
+        return "is-status-queued";
+      }
+      if (s === "not run" || s === "not-run" || s === "skipped" || s === "deferred") {
+        return "is-status-not-run";
+      }
+      if (
+        s === "blocked" ||
+        s === "blocker" ||
+        s === "fail" ||
+        s === "failed" ||
+        s === "rejected" ||
+        s === "reject" ||
+        s === "stale-needs-rerun"
+      ) {
+        return "is-status-blocked is-status-stop";
+      }
+      return "";
+    };
+
     for (const node of activeSpec.nodes) {
       const level = node.level ?? 2;
       const isStaleNode = node.status === "stale-needs-rerun";
       const nodeTone = statusToTone(node.status);
+      const statusLower = (node.status ?? "").trim().toLowerCase();
+      const semanticStatusCls = nodeStatusSemanticClasses(node.status);
+      const isDashedNode =
+        node.dashed === true ||
+        statusLower === "queued" ||
+        statusLower === "planned" ||
+        statusLower === "not run" ||
+        statusLower === "not-run";
       const g = svgEl("g", {
-        class: `wb-diagram-node ${statusClass(node.status)}${isStaleNode ? " is-stale" : ""}`,
+        class: `wb-diagram-node wb-node ${statusClass(node.status)}${semanticStatusCls ? ` ${semanticStatusCls}` : ""}${isStaleNode ? " is-stale" : ""}`,
         "data-node-id": node.id,
         "data-wb-target": node.targetId,
         "data-wb-stale": isStaleNode ? "true" : undefined,
@@ -885,7 +1333,7 @@ export function createInteractiveFigureStage(
           width: node.w,
           height: node.h,
           rx: 2,
-          class: `wb-node-rect wb-el-${level}${hasNodeStatus ? ` wb-status-${nodeTone}` : ""}${node.kind ? ` wb-node-${node.kind}` : ""}`,
+          class: `wb-node-rect wb-el-${level}${hasNodeStatus ? ` wb-status-${nodeTone}` : ""}${isDashedNode ? " is-dashed" : ""}${node.kind ? ` wb-node-${node.kind}` : ""}`,
         })
       );
 
@@ -897,7 +1345,7 @@ export function createInteractiveFigureStage(
             cx: px,
             cy: py,
             r: 3,
-            class: "wb-live-pulse-ring wb-status-wait",
+            class: "wb-live-pulse-ring is-status-active wb-status-wait",
             "aria-hidden": "true",
           })
         );
@@ -906,7 +1354,7 @@ export function createInteractiveFigureStage(
             cx: px,
             cy: py,
             r: 3,
-            class: "wb-live-pulse-dot wb-status-wait",
+            class: "wb-live-pulse-dot is-status-active wb-status-wait",
             "aria-hidden": "true",
           })
         );
@@ -1005,14 +1453,32 @@ export function createInteractiveFigureStage(
       }
 
       if (hasAgentLabel && node.agentLabel) {
+        const rtIconId = runtimeIconId(node.runtime, node.agentLabel);
+        let agentTextX = textStartX;
+        let agentMaxW = maxLabelW;
+        if (rtIconId) {
+          g.appendChild(
+            svgEl("use", {
+              href: `#${rtIconId}`,
+              x: textStartX,
+              y: node.y + node.h - 24,
+              width: 12,
+              height: 12,
+              class: "wb-runtime-ico wb-node-runtime-ico",
+              "aria-hidden": "true",
+            })
+          );
+          agentTextX = textStartX + 16;
+          agentMaxW = Math.max(32, maxLabelW - 16);
+        }
         const agentEl = svgEl("text", {
-          x: textStartX,
+          x: agentTextX,
           y: node.y + node.h - 14,
           class: "wb-node-agent-label",
         });
         agentEl.textContent = node.agentLabel;
         g.appendChild(agentEl);
-        nodeLabelsToRefine.push({ text: agentEl, maxW: maxLabelW, fullText: node.agentLabel });
+        nodeLabelsToRefine.push({ text: agentEl, maxW: agentMaxW, fullText: node.agentLabel });
       }
 
       // Proportional volume bar / rate-limit gauge (V1 Coverage Pipeline, T2 Source Scope)
@@ -1324,7 +1790,7 @@ export function createInteractiveFigureStage(
           const padW = measured + 14;
           const clampedX = Math.max(
             6,
-            Math.min(w - padW - 6, item.anchor.x - padW / 2)
+            Math.min(effectiveW - padW - 6, item.anchor.x - padW / 2)
           );
           item.bg.setAttribute("x", String(clampedX));
           item.bg.setAttribute("width", String(padW));
@@ -1706,12 +2172,12 @@ export function buildTaskDagSpec(graph: TaskGraphSpec): FigureDiagramSpec {
     waves.set(wave, list);
   }
 
-  const nodeW = 244;
-  const nodeH = 84;
-  const colGap = 56;
-  const rowGap = 20;
-  const padX = 24;
-  const padY = 24;
+  const nodeW = 256;
+  const nodeH = 94;
+  const colGap = 76;
+  const rowGap = 28;
+  const padX = 32;
+  const padY = 32;
 
   const taskStatusGlyph = (status: string): string => {
     const s = status.trim().toLowerCase();
@@ -1743,6 +2209,7 @@ export function buildTaskDagSpec(graph: TaskGraphSpec): FigureDiagramSpec {
         label: `${taskStatusGlyph(task.status)} ${task.title}`,
         sublabel: `${task.taskId}${commitTag}`,
         agentLabel: agentText || undefined,
+        runtime: task.agent?.runtime ?? task.agent?.model ?? task.owner,
         x: cx,
         y: padY + rowIdx * (nodeH + rowGap),
         w: nodeW,
@@ -1756,18 +2223,117 @@ export function buildTaskDagSpec(graph: TaskGraphSpec): FigureDiagramSpec {
     });
   }
 
-  const edges: FigureEdge[] = [];
+  // Multi-wave obstacle bypass: detect any edge spanning >= 2 waves whose direct horizontal
+  // path would intersect an intermediate-wave task card, and route it cleanly around obstacles
+  // via dedicated top (above row 0) or bottom (below lowest obstacle) orthogonal bypass lanes.
+  const nodeById = new Map<string, FigureNode>(nodes.map((n) => [n.id, n]));
+  const waveOfTask = new Map<string, number>();
+  for (let wIdx = 0; wIdx < waveCount; wIdx++) {
+    for (const t of waves.get(wIdx) ?? []) {
+      waveOfTask.set(t.taskId, wIdx);
+    }
+  }
+
+  interface RawDagEdge {
+    id: string;
+    from: string;
+    to: string;
+    strokeClass: EdgeStrokeClass;
+    bypass?: "top" | "bottom";
+    bypassLane?: number;
+  }
+
+  const rawEdges: RawDagEdge[] = [];
+  let topLaneCount = 0;
+  let bottomLaneCount = 0;
+
   for (const task of graph.tasks) {
     for (const dep of task.dependsOn ?? []) {
       if (!taskById.has(dep) || dep === task.taskId) continue;
-      edges.push({
+      const fn = nodeById.get(dep);
+      const tn = nodeById.get(task.taskId);
+      const wFrom = waveOfTask.get(dep) ?? 0;
+      const wTo = waveOfTask.get(task.taskId) ?? 0;
+      const rec: RawDagEdge = {
         id: `dag-${dep}-to-${task.taskId}`,
         from: dep,
         to: task.taskId,
         strokeClass: task.status === "blocked" ? "wb-edge-cmd" : "wb-edge-data",
-      });
+      };
+
+      if (fn && tn && wTo - wFrom > 1) {
+        const y1 = fn.y + fn.h / 2;
+        const y2 = tn.y + tn.h / 2;
+        const spanMinY = Math.min(y1, y2) - 22;
+        const spanMaxY = Math.max(y1, y2) + 22;
+        const collidesIntermediate = nodes.some((cand) => {
+          const cw = waveOfTask.get(cand.id) ?? -1;
+          if (cw <= wFrom || cw >= wTo) return false;
+          return cand.y - 8 <= spanMaxY && cand.y + cand.h + 8 >= spanMinY;
+        });
+        if (collidesIntermediate) {
+          if (fn.y === padY && tn.y === padY) {
+            rec.bypass = "top";
+            rec.bypassLane = topLaneCount++;
+          } else {
+            rec.bypass = "bottom";
+            rec.bypassLane = bottomLaneCount++;
+          }
+        }
+      }
+      rawEdges.push(rec);
     }
   }
+
+  const lanePitch = 18;
+  const topShift = topLaneCount > 0 ? topLaneCount * lanePitch + 12 : 0;
+  if (topShift > 0) {
+    for (const n of nodes) {
+      n.y += topShift;
+    }
+    maxH += topShift;
+  }
+
+  const maxNodeBottom = nodes.reduce((acc, n) => Math.max(acc, n.y + n.h), padY + nodeH);
+  const bottomBaseY = maxNodeBottom + 20;
+  if (bottomLaneCount > 0) {
+    maxH = Math.max(maxH, bottomBaseY + (bottomLaneCount - 1) * lanePitch + 24);
+  }
+
+  const edges: FigureEdge[] = rawEdges.map((rec) => {
+    if (!rec.bypass) {
+      return {
+        id: rec.id,
+        from: rec.from,
+        to: rec.to,
+        fromSide: "right",
+        toSide: "left",
+        strokeClass: rec.strokeClass,
+      };
+    }
+    const fn = nodeById.get(rec.from)!;
+    const tn = nodeById.get(rec.to)!;
+    const laneIdx = rec.bypassLane ?? 0;
+    const laneY =
+      rec.bypass === "top"
+        ? padY + topShift - 18 - laneIdx * lanePitch
+        : bottomBaseY + laneIdx * lanePitch;
+    // Stay strictly inside the 76px horizontal gutters immediately after wFrom and before wTo
+    const exitX = fn.x + fn.w + 20 + (laneIdx % 3) * 12;
+    const entryX = tn.x - 20 - (laneIdx % 3) * 12;
+    return {
+      id: rec.id,
+      from: rec.from,
+      to: rec.to,
+      fromSide: "right",
+      toSide: "left",
+      strokeClass: rec.strokeClass,
+      waypoints: [
+        { x: exitX, y: laneY },
+        { x: entryX, y: laneY },
+      ],
+    };
+  });
 
   const totalW = Math.max(
     560,
