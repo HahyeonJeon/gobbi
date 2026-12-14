@@ -20,6 +20,7 @@ Recursive navigation across design memory, grouped by category.
 - [Python skill family](feature/python-skill-family.md)
 - [Session hooks (removed)](feature/stop-reminder.md)
 - [Socratic Method skill](feature/socratic-method-skill.md)
+- [Workbench skill](feature/workbench-skill.md)
 
 ## Process
 

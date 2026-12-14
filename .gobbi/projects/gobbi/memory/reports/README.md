@@ -4,6 +4,7 @@ Link-only navigation grouped by report category, newest first within each catego
 
 ## Note
 
+- [Workbench operation skill and showcase](note/2026-12-14-workbench-skill.md)
 - [Gobbi v1.4.1 release](note/2026-11-16-gobbi-v1-4-1-release.md)
 - [Gobbi v1.4.0 release](note/2026-11-12-gobbi-v1-4-0-release.md)
 - [Gobbi skills refactor](note/2026-11-12-gobbi-skills-refactor.md)
