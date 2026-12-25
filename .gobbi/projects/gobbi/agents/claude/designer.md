@@ -2,7 +2,7 @@
 name: designer
 description: Designer who changes work with a visual element, including HTML and web UI and UX, images, video, presentations, and reports, in Execution.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, NotebookEdit, WebSearch, WebFetch, Skill, ToolSearch, LSP, Monitor, ReportFindings
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: xhigh
 ---
 

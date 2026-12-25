@@ -50,4 +50,5 @@ each group. Order implies no priority, readiness, or sequence.
 - `Step versus change wording` → `project.md#step-versus-change-wording`
 - `Treat an ellipsis as no sentence end in the sentences check` → `project.md#treat-an-ellipsis-as-no-sentence-end-in-the-sentences-check`
 - `Unattended liveness of long runs` → `project.md#unattended-liveness-of-long-runs`
+- `Wire tests/workbench into guard CI workflow` → `project.md#wire-testsworkbench-into-guard-ci-workflow`
 

@@ -1,6 +1,6 @@
 name = "assistant"
 description = "Locates sources, compares revisions, extracts evidence from tool results, and handles authorized records."
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 developer_instructions = '''
 # Assistant — Support

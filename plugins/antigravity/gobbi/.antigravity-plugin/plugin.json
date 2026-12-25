@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "gobbi",
   "displayName": "Gobbi",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "description": "Structured orchestration, planning, execution, review, and durable handoffs for Antigravity.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 1.4.5 - 2026-12-25
+
+Refresh the plugin to pick up the new specialist models and the Workbench skill. Codex projects also refresh their
+copied role files. See the [upgrade guidance](README.md#update-to-145).
+
+### Changed
+
+- Claude Code and Cursor specialists move from `claude-opus-5-5` to `claude-opus-5-6` (leader, designer) and from
+  `claude-sonnet-5-5` to `claude-sonnet-5-6` (developer, author, reviewer). Efforts, the Claude Code assistant
+  (`claude-haiku-5-5`), and the Cursor assistant (`grok-4.7`) are unchanged.
+- The Codex assistant moves to `gpt-6.2-sol`, and the other five Codex specialists move to `gpt-6.3-astra`. All six
+  stay at `high` effort.
+
+### Added
+
+- Cross-domain `workbench` `operation` skill (`.gobbi/projects/gobbi/skills/workbench/`) that composes Coding,
+  Authoring, and Design session records under Cowork or Workflow into evidence-driven, self-contained,
+  revision-scoped HTML, CSS, and TypeScript drafting workspaces (`file://`-safe classic bundle at
+  `engine/dist/workbench-engine.js`, zero-dependency neutral `assets/workbench.css` with system `Inter` and
+  `JetBrains Mono` fallbacks, and build-validated 38-symbol `24x24` `assets/ui-icons-sprite.svg` including
+  official Claude, Antigravity, Codex, and Grok runtime icons). Defines a normalized 26-unit Ontology
+  (`schema.md`: 1 System, 6 optional canonical page kinds—`Overview`, `Topic` for multi-topic Cowork sessions,
+  pure `Design` with clickable `Discussion` cross-link chips, `Codebase Structure` views, and opt-in ontology
+  tables, `Discussion` with expanded open decisions and compact decided summaries, task-centric `Plan` as a pure
+  topological `dependsOn` graph with optional `milestones`, and `Results` covering Deliverables, `Checks`,
+  `Reviews` with latest verdicts plus historical `variant: "reviews"` tables, Mirrors, and concise `Open Risks`—
+  5 Shell Chrome units, 3 Drafting Framing Primitives, 6 Sheet Views adding `Codebase Structure`, 3 Records with
+  structured `AgentAttribution`, and 2 Assets), a 10-factor Craft Contract (`craft-contract.md`) enforcing a
+  brighter near-white neutral Figure ladder with subtle layered SVG elevation shadows and sharp `rx=2..3`
+  rectangular corners, semantic-only dashed strokes, pure-ink active focus with emerald green and crimson red
+  4-state opacity hierarchy (zero orange), high-signal minimalism with plain natural vocabulary (`Index`,
+  `Changes since r1`, `Tasks`, `Checks`, `Reviews`, `Revisit if`), unconstrained overlap-free tall Figures,
+  unstroked crisp SVG typography, editorial color syntax highlighting in code viewers, restrained
+  reduced-motion-safe figure micro-motion, optional strictly semantic official service brand icons, concise
+  noun-phrase titles, and viewport-fixed navigation, target-addressed `Feedback Request` round-trip
+  reconciliation (`received`, `resolved`, `deferred`), and an automated standard-library verifier
+  (`scripts/verify_workbench.py`) with unit tests under `tests/workbench/`.
+- Plugin-distributable multi-domain `Analytics Platform` reference showcase inside the canonical skill at
+  `.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/` (synced into
+  `plugins/gobbi/skills/workbench/examples/analytics-platform/` and
+  `plugins/antigravity/gobbi/skills/workbench/examples/analytics-platform/` with zero bundled font binaries,
+  linking `../../assets/workbench.css` and `../../engine/dist/workbench-engine.js`). Illustrates seven pages
+  across five page kinds, containing 21 numbered sheets (`01–02` on `Overview` plus 19 across `Design`,
+  `Discussion`, `Plan`, and `Results`), semantic official open-source icons on architecture nodes and specimens,
+  official runtime icons beside agent attribution, 8 verification check tiers (`576` executed checks plus `1` live
+  tier explicitly marked `not run`), historical reviews, and an end-to-end `r1` to `r2` reconciliation proof,
+  opening directly over `file://` or via
+  `python3 -m http.server 4040 --bind 0.0.0.0 --directory .gobbi/projects/gobbi/skills/workbench` at
+  `http://<host>:4040/examples/analytics-platform/`.
+
 ## 1.4.4 - 2026-11-22
 
 Install the Antigravity plugin from `plugins/antigravity/gobbi` and refresh `plugins/gobbi` on other runtimes to

@@ -2,7 +2,7 @@
 name: reviewer
 description: Reviewer of another agent's work. Does not change that work.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, WebSearch, WebFetch, Skill, ToolSearch, LSP, Monitor, ReportFindings
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: xhigh
 ---
 

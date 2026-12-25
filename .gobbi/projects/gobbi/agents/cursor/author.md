@@ -1,7 +1,7 @@
 ---
 name: author
 description: Author who changes durable docs, skills, and changelog in Execution.
-model: claude-sonnet-5-5[effort=medium]
+model: claude-sonnet-5-6[effort=medium]
 ---
 
 # Author — Execution

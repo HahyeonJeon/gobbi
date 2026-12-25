@@ -1,7 +1,7 @@
 ---
 name: designer
 description: Designer who changes work with a visual element, including HTML and web UI and UX, images, video, presentations, and reports, in Execution.
-model: claude-opus-5-5[effort=xhigh]
+model: claude-opus-5-6[effort=xhigh]
 ---
 
 # Designer — Execution

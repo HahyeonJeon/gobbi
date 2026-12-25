@@ -2,7 +2,7 @@
 name: developer
 description: Developer who changes code with no visual surface, such as logic, tests, and run and build config, in Execution.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, NotebookEdit, WebSearch, WebFetch, Skill, ToolSearch, LSP, Monitor, ReportFindings
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 ---
 

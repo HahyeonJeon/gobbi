@@ -1,6 +1,6 @@
 name = "designer"
 description = "Designer who changes work with a visual element, including HTML and web UI and UX, images, video, presentations, and reports, in Execution."
-model = "gpt-6-astra"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = '''
 # Designer — Execution

@@ -5,7 +5,7 @@
 Open-source orchestration for Antigravity, Claude Code, Codex, Cursor, and Grok.
 
 <p>
-  <a href="./CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.4.4-blue" alt="Version 1.4.4"></a>
+  <a href="./CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.4.5-blue" alt="Version 1.4.5"></a>
   <img src="https://img.shields.io/badge/runtimes-Antigravity%20%7C%20Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20Grok-black" alt="Runtimes: Antigravity, Claude Code, Codex, Cursor, and Grok">
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/HahyeonJeon/gobbi" alt="License: MIT"></a>
 </p>
@@ -159,6 +159,13 @@ Then follow the steps for your runtime. Setup is not a skill. Gobbi entry does n
   [codex.md](.gobbi/projects/gobbi/skills/gobbi/setup/codex.md).
 - Cursor: nothing further to write. See [cursor.md](.gobbi/projects/gobbi/skills/gobbi/setup/cursor.md).
 - Grok: nothing further to write. See [grok.md](.gobbi/projects/gobbi/skills/gobbi/setup/grok.md).
+
+## Update to 1.4.5
+
+Refresh the plugin on every runtime. Claude Code and Cursor specialists now use `claude-opus-5-6` and
+`claude-sonnet-5-6`. On Codex, also copy the six files from the plugin's `runtimes/codex/` into `.codex/agents/`
+again, because Codex does not load plugin agents: the assistant now uses `gpt-6.2-sol` and the other five roles use
+`gpt-6.3-astra`. This release also adds the [Workbench](#workbench) skill.
 
 ## Update to 1.4.4
 
@@ -330,6 +337,47 @@ Agents load Ontology (`gobbi:ontology`, Codex: `$ontology`) when they create, sp
 cleanse an Ontology unit of work, as Principle 8 requires. It defines an Ontology unit by six fields: definition, responsibility,
 boundary, relations, dependencies, and properties. It keeps one term, one shape, and one home for each concept.
 Each domain adds its own fields in its own skill.
+
+## Workbench
+
+Use [Workbench](.gobbi/projects/gobbi/skills/workbench/SKILL.md) (`gobbi:workbench`, Codex: `$workbench`) when a
+Coding, Authoring, or Design session under Cowork or Workflow needs figure-first visual review. This cross-domain
+`operation` skill composes a self-contained, revision-scoped HTML, CSS, and TypeScript workspace directly from
+session evidence (`file://`-safe classic bundle, zero external network dependencies) without forcing heavy
+ceremony or template cloning. Its normalized 26-unit Ontology covers 1 System, 6 optional canonical page kinds
+(`Overview`, `Topic` for multi-topic Cowork sessions, pure `Design` with clickable `Discussion` cross-link chips,
+`Codebase Structure` views, and opt-in ontology tables, `Discussion` with expanded open choices and compact
+decided summaries, task-centric `Plan` ordered as a pure topological `dependsOn` graph, and `Results`
+consolidating Deliverables, `Checks`, `Reviews` with latest verdicts plus historical review tables, Mirrors, and
+concise `Open Risks`), 5 Shell Chrome units, 3 Drafting Framing Primitives (`Title Block`, `Sheet`,
+`Summary Strip`), 6 Sheet Views (`Diagram`, `Codebase Structure`, `Decision`, `Comparison`, `Specimen Sheet`,
+`Register`), 3 Records (including structured `AgentAttribution`), and 2 Assets. A 10-factor Craft Contract
+enforces a brighter near-white neutral surface ladder (`#f6f6f6` ground, `#f7f7f7`–`#ffffff` layers), subtle
+layered CSS `drop-shadow` SVG elevation, sharp `rx=2..3` rectangular corners, semantic-only dashed strokes, pure-ink
+active focus with emerald green and crimson red 4-state opacity hierarchy (zero orange), high-signal minimalism
+with plain natural vocabulary (`Index`, `Changes since r1`, `Tasks`, `Checks`, `Reviews`, `Revisit if`),
+unconstrained overlap-free tall Figures, unstroked crisp SVG typography, editorial color syntax highlighting in
+code viewers, restrained reduced-motion-safe figure micro-motion, a 38-symbol `24x24` SVG sprite with official
+Claude, Antigravity, Codex, and Grok runtime marks (`wb-rt-*`) plus optional strictly semantic service icons,
+viewport-fixed desktop and narrow navigation, and explicit provenance and execution states. Target-addressed
+`Feedback Request` drafts bind to stable `targetId` anchors, route direction choices to Discussion and edits to
+their owning domain workflows, and reconcile each returned `commentId` as `received`, `resolved`, or `deferred` in
+the next revision.
+
+See the plugin-distributable
+[Analytics Platform showcase](.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/README.md)
+(`.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/`) for a complete multi-domain reference
+workspace (illustrative only—sessions compose only the pages backed by real evidence) spanning seven pages across
+five page kinds, containing 21 numbered sheets (`01–02` on `Overview` plus 19 across `Design`, `Discussion`,
+`Plan`, and `Results`), semantic official open-source icons on architecture nodes and specimens, official runtime
+marks beside agent attribution, 8 verification check tiers (`576` executed checks plus `1` live tier `not run`),
+historical reviews, and an end-to-end `r1` to `r2` reconciliation proof. It bundles zero font binaries, linking
+`../../assets/workbench.css` and `../../engine/dist/workbench-engine.js` with system `Inter` and `JetBrains Mono`
+fallbacks. Open
+`.gobbi/projects/gobbi/skills/workbench/examples/analytics-platform/index.html` directly over `file://`, or serve
+the skill directory locally with
+`python3 -m http.server 4040 --bind 0.0.0.0 --directory .gobbi/projects/gobbi/skills/workbench` and open
+`http://<host>:4040/examples/analytics-platform/`.
 
 ## Develop Gobbi
 

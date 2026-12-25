@@ -1,7 +1,7 @@
 ---
 name: developer
 description: Developer who changes code with no visual surface, such as logic, tests, and run and build config, in Execution.
-model: claude-sonnet-5-5[effort=high]
+model: claude-sonnet-5-6[effort=high]
 ---
 
 # Developer — Execution

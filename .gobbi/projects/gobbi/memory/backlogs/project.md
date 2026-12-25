@@ -334,3 +334,18 @@ most two sentences.
 
 **Context:** See the `sentences` check in [Repository guard](../design/architecture/repository-guard.md) and
 `skill_checks/checks.py`.
+
+## Wire tests/workbench into guard CI workflow
+
+**Backlogged at:** 2026-12-14T07:10:00Z
+
+**What:** Run `python3 -m unittest discover -s tests/workbench -t .` in `.github/workflows/guard.yml` and list
+`tests/workbench/` under `README.md` (`## Develop Gobbi`).
+
+**Why backlogged:** Raised as non-blocking follow-up `F2` during `review-02` of the workbench skill delivery; CI
+workflow updates were outside the accepted workbench skill scope.
+
+**Context:** The 55 unit tests in `tests/workbench/` pass locally alongside `tests/guard`, `tests/entry`, and
+`tests/skill_checks`, but `.github/workflows/guard.yml` does not yet invoke them automatically. See
+[Workbench skill](../design/feature/workbench-skill.md) and
+[Repository guard](../design/architecture/repository-guard.md).
