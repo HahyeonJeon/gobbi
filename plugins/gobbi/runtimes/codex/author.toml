@@ -1,6 +1,6 @@
 name = "author"
 description = "Author who changes durable docs, skills, and changelog in Execution."
-model = "gpt-6-astra"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = '''
 # Author — Execution

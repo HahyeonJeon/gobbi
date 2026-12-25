@@ -2,7 +2,7 @@
 name: author
 description: Author who changes durable docs, skills, and changelog in Execution.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, NotebookEdit, WebSearch, WebFetch, Skill, ToolSearch, LSP, Monitor, ReportFindings
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 ---
 

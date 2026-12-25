@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Reviewer of another agent's work. Does not change that work.
-model: claude-sonnet-5-5[effort=xhigh]
+model: claude-sonnet-5-6[effort=xhigh]
 ---
 
 # Reviewer — Review

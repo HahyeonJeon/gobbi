@@ -2,7 +2,7 @@
 name: leader
 description: Lead who writes the ideation result and the plan result. Does not change the product.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Edit, NotebookEdit, WebSearch, WebFetch, Skill, ToolSearch, LSP, Monitor, ReportFindings
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 ---
 

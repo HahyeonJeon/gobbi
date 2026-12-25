@@ -1,7 +1,7 @@
 ---
 name: leader
 description: Lead who writes the ideation result and the plan result. Does not change the product.
-model: claude-opus-5-5[effort=high]
+model: claude-opus-5-6[effort=high]
 ---
 
 # Leader — Ideation and Planning

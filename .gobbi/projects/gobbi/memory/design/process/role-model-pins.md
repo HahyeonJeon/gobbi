@@ -9,14 +9,15 @@ per runtime, and each runtime pins its own model and effort per role. Read the r
 
 | Role | Claude model | Claude effort | Codex model |
 |---|---|---|---|
-| assistant | `claude-haiku-5-5` | `high` | `gpt-6.1-sol` |
-| leader | `claude-opus-5-5` | `high` | `gpt-6.1-sol` |
-| developer | `claude-sonnet-5-5` | `high` | `gpt-6-astra` |
-| designer | `claude-opus-5-5` | `xhigh` | `gpt-6-astra` |
-| author | `claude-sonnet-5-5` | `medium` | `gpt-6-astra` |
-| reviewer | `claude-sonnet-5-5` | `xhigh` | `gpt-6.1-sol` |
+| assistant | `claude-haiku-5-5` | `high` | `gpt-6.2-sol` |
+| leader | `claude-opus-5-6` | `high` | `gpt-6.3-astra` |
+| developer | `claude-sonnet-5-6` | `high` | `gpt-6.3-astra` |
+| designer | `claude-opus-5-6` | `xhigh` | `gpt-6.3-astra` |
+| author | `claude-sonnet-5-6` | `medium` | `gpt-6.3-astra` |
+| reviewer | `claude-sonnet-5-6` | `xhigh` | `gpt-6.3-astra` |
 
-Codex effort is `high` for every role. Grok is `grok-4.7` at `xhigh` for every specialist.
+Codex effort is `high` for every role. The Codex assistant is on `gpt-6.2-sol` because Codex rejected
+`gpt-6.3-sol` on 2026-12-25; the user wants 6.3 Sol once Codex offers it. Grok is `grok-4.7` at `xhigh` for every specialist.
 
 Antigravity custom subagent frontmatter accepts only model tiers (`inherit`, `flash_lite`, `flash`, `pro`) and
 rejects concrete model slugs such as `gemini-4-neon-high` or `gemini-4-hydrogen-high`. All six Antigravity

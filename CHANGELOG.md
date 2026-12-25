@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 1.4.5 - 2026-12-25
+
+Refresh the plugin to pick up the new specialist models and the Workbench skill. Codex projects also refresh their
+copied role files. See the [upgrade guidance](README.md#update-to-145).
+
+### Changed
+
+- Claude Code and Cursor specialists move from `claude-opus-5-5` to `claude-opus-5-6` (leader, designer) and from
+  `claude-sonnet-5-5` to `claude-sonnet-5-6` (developer, author, reviewer). Efforts, the Claude Code assistant
+  (`claude-haiku-5-5`), and the Cursor assistant (`grok-4.7`) are unchanged.
+- The Codex assistant moves to `gpt-6.2-sol`, and the other five Codex specialists move to `gpt-6.3-astra`. All six
+  stay at `high` effort.
+
 ### Added
 
 - Cross-domain `workbench` `operation` skill (`.gobbi/projects/gobbi/skills/workbench/`) that composes Coding,

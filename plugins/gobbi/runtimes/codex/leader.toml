@@ -1,6 +1,6 @@
 name = "leader"
 description = "Lead who writes the ideation result and the plan result. Does not change the product."
-model = "gpt-6.1-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = '''
 # Leader — Ideation and Planning

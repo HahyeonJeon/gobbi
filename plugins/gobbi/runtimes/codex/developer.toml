@@ -1,6 +1,6 @@
 name = "developer"
 description = "Developer who changes code with no visual surface, such as logic, tests, and run and build config, in Execution."
-model = "gpt-6-astra"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 developer_instructions = '''
 # Developer — Execution

@@ -5,7 +5,7 @@
 Open-source orchestration for Antigravity, Claude Code, Codex, Cursor, and Grok.
 
 <p>
-  <a href="./CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.4.4-blue" alt="Version 1.4.4"></a>
+  <a href="./CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.4.5-blue" alt="Version 1.4.5"></a>
   <img src="https://img.shields.io/badge/runtimes-Antigravity%20%7C%20Claude%20Code%20%7C%20Codex%20%7C%20Cursor%20%7C%20Grok-black" alt="Runtimes: Antigravity, Claude Code, Codex, Cursor, and Grok">
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/HahyeonJeon/gobbi" alt="License: MIT"></a>
 </p>
@@ -159,6 +159,13 @@ Then follow the steps for your runtime. Setup is not a skill. Gobbi entry does n
   [codex.md](.gobbi/projects/gobbi/skills/gobbi/setup/codex.md).
 - Cursor: nothing further to write. See [cursor.md](.gobbi/projects/gobbi/skills/gobbi/setup/cursor.md).
 - Grok: nothing further to write. See [grok.md](.gobbi/projects/gobbi/skills/gobbi/setup/grok.md).
+
+## Update to 1.4.5
+
+Refresh the plugin on every runtime. Claude Code and Cursor specialists now use `claude-opus-5-6` and
+`claude-sonnet-5-6`. On Codex, also copy the six files from the plugin's `runtimes/codex/` into `.codex/agents/`
+again, because Codex does not load plugin agents: the assistant now uses `gpt-6.2-sol` and the other five roles use
+`gpt-6.3-astra`. This release also adds the [Workbench](#workbench) skill.
 
 ## Update to 1.4.4
 
